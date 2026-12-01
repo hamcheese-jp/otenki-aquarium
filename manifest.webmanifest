@@ -1,0 +1,17 @@
+{
+  "name": "おてんきアクアリウム",
+  "short_name": "おてんきアクアリウム",
+  "description": "あなたの街の本物の気温と時間で、熱帯魚を育てる",
+  "lang": "ja",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#071014",
+  "theme_color": "#0e2a33",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
