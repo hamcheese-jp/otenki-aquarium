@@ -1,7 +1,7 @@
 // おてんきアクアリウム ウェブアプリ版のサービスワーカー（おてんきプランターと同じ）
 // いつもは新しいファイルを取りにいき（すぐ新しい版になる）、電波がないときだけ取っておいたものを出す。
 // サーバー（GAS）や天気への問い合わせは取っておかない。
-const CACHE = 'aqua-mx5d9zzn';
+const CACHE = 'aqua-mx5klsl5';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', e => {

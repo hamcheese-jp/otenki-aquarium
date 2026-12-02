@@ -5156,7 +5156,7 @@ function drawJumped(g, f, M) {
 // ============================================================================
 // game.html：セーブ・時計・天気・画面・手入れ・お店・魚の一覧・図鑑・設定・コイン連携・起動
 // ============================================================================
-const GAME_VERSION = 'v0.5.0';
+const GAME_VERSION = 'v0.5.1';
 const GAME_TITLE = 'おてんきアクアリウム';
 const SAVE_KEY = 'aqua_save';
 const ID_KEY = 'aqua_id';
@@ -6979,6 +6979,21 @@ function shareToday() {   // 今日ボーナスをもらった SNS
   return S.shareLog.done;
 }
 function shareCount() { return S ? Object.keys(shareToday()).length : 0; }
+// 投稿の文をコピーしておく（押したその場で。あとからだと、スマホではコピーできないことがある）
+//   TikTok・Instagram・Threads・YouTube などは、動画や画像といっしょに渡した文を使わない（X だけは使う）。
+//   なので投稿の画面で、文を入れるところを長押しして「貼り付け」してもらう
+function shareCopy(s) {
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = s; ta.readOnly = true;
+    ta.style.cssText = 'position:fixed; left:-9999px; top:0; opacity:0;';
+    document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, s.length);
+    document.execCommand('copy'); ta.remove();
+  } catch (e) {}
+  try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(s).catch(() => {}); } catch (e) {}
+}
+const SHARE_PASTE_NOTE = '📋 押すと、投稿の文も自動でコピーされます。<br>TikTok・Instagram・Threads・YouTube は文が自動で入らないので、投稿の画面で<b>文を入れるところを長押しして「貼り付け」</b>してください。';
+
 // 「投稿券」：共有・保存して SNS からもどってくると1枚（何回もどっても1枚まで）。「投稿した SNS」を1つ押すと使う。
 //   1回の投稿で、ボーナスをもらえる SNS は1つだけ（全部押せてしまわないように）。今日のぶんは S.shareLog に残る
 function shareTicket() { if (!S) return 0; shareToday(); return S.shareLog.ticket || 0; }
@@ -7388,8 +7403,9 @@ function openMovie() {
     const canFile = !!(navigator.share && navigator.canShare && MOVIE.file && navigator.canShare({ files: [MOVIE.file] }));
     body += `<video src="${MOVIE.url}" autoplay muted loop playsinline controls style="display:block; width:min(56vw, 220px); margin:4px auto; border-radius:10px; border:2px solid #2a5560; background:#000;"></video>
       ${canFile ? `<button class="big" style="background:linear-gradient(180deg,#e11d48,#9f1239); height:58px;" onclick="movieShare()">📤 動画を投稿する<br><span style="font-size:11px; font-weight:normal;">出てきた一覧から TikTok・Instagram・X などを選ぶ</span></button>` : ''}
-      <a href="${MOVIE.url}" download="${MOVIE.name}" onclick="shareGo()" style="display:flex; align-items:center; justify-content:center; height:46px; margin-top:6px; border-radius:12px; text-decoration:none; color:#fff; font-weight:900; font-size:14.5px; background:#1d5560;">💾 動画を保存する</a>
-      <div class="note">TikTok・Instagram・YouTube ショートは、保存した動画をアプリで選んで投稿してください（音楽もアプリでつけられます）。</div>
+      ${canFile ? `<div class="note" style="color:#ffd76a; font-weight:800; margin-top:4px;">${SHARE_PASTE_NOTE}</div>` : ''}
+      <a href="${MOVIE.url}" download="${MOVIE.name}" onclick="shareCopy(MOVIE.text); toast('📋 投稿の文もコピーしました'); shareGo()" style="display:flex; align-items:center; justify-content:center; height:46px; margin-top:6px; border-radius:12px; text-decoration:none; color:#fff; font-weight:900; font-size:14.5px; background:#1d5560;">💾 動画を保存する</a>
+      <div class="note">TikTok・Instagram・YouTube ショートは、保存した動画をアプリで選んで投稿してください（音楽もアプリでつけられます）。文はコピーしてあるので、投稿の画面で長押しして「貼り付け」してください。</div>
       <textarea readonly style="width:100%; height:110px; margin-top:6px; font-size:12px; border-radius:8px; border:1px solid var(--line); background:#0b171b; color:var(--ink); padding:6px; font-family:inherit;">${esc(MOVIE.text)}</textarea>
       <div class="note">下のボタンは文とURLだけを開きます（動画は SNS の画面でつけてください）。LINE は投稿ボーナスの対象外です。</div>
       <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
@@ -7432,11 +7448,12 @@ async function movieStart() {
   }
 }
 function movieShare() {
+  shareCopy(MOVIE.text);   // 文が入らない SNS のために、先にコピーしておく
   const data = { text: MOVIE.text, files: [MOVIE.file] };
   let p;
   try { p = navigator.share(data); } catch (e) { p = Promise.reject(e); }
   const msg = s => { const el = document.getElementById('share-msg'); if (el) el.innerHTML = s; };
-  p.then(() => { msg('📤 共有しました！投稿した SNS を下で1つ押してください'); MOVIE.sharedDay = shareDay(); setShareTicket(); }).catch(err => {
+  p.then(() => { msg('📤 共有しました！文はコピーしてあります（投稿の画面で長押し→貼り付け）。投稿した SNS を下で1つ押してください'); MOVIE.sharedDay = shareDay(); setShareTicket(); }).catch(err => {
     if (err && err.name === 'AbortError') return;
     copyText(MOVIE.text);
     msg('この画面からは共有できませんでした。文をコピーしたので、「💾 動画を保存する」で保存して、SNS のアプリで動画をつけて貼りつけてください。');
