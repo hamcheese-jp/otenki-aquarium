@@ -24,7 +24,7 @@
 <meta name="apple-mobile-web-app-title" content="おてんきアクアリウム">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <script src="/ads-banner.js" defer></script>
-<script>if ('serviceWorker' in navigator) window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });</script>
+<script>if ('serviceWorker' in navigator && !/[?&]live=1/.test(location.search)) window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });</script>
 <style>
   :root { --bg: #0b1418; --card: #12222a; --card2: #183039; --ink: #e6f1f2; --sub: #93adb3; --accent: #2fa4b8; --line: #23404a; --good: #4cb87a; }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -220,10 +220,11 @@
 <div id="start-screen"><div class="inner" id="start-inner"></div></div>
 
 <script>const SERVER_BOOT = (function () {
-  var q = new URLSearchParams(location.search).get('id') || '';
+  var p = new URLSearchParams(location.search);   // 住所を書きかえる前に読む
+  var q = p.get('id') || '';
   var id = /^[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(q) ? q : '';
-  if (q) { try { history.replaceState(null, '', location.pathname); } catch (e) {} }
-  return { id: id, url: location.origin + location.pathname.replace(/index\.html$/, ''), web: '', api: "https://script.google.com/macros/s/AKfycbzqRSVuSOfmG7pRr7d32B32IoOmPUswg0BoSBhQS1Je4frdCUVnz38AqhuDSusbqH7T/exec", preview: false };
+  if (q) { try { history.replaceState(null, '', location.pathname + (p.get('live') === '1' ? '?live=1' : '')); } catch (e) {} }
+  return { id: id, url: location.origin + location.pathname.replace(/index\.html$/, ''), web: '', api: "https://script.google.com/macros/s/AKfycbzqRSVuSOfmG7pRr7d32B32IoOmPUswg0BoSBhQS1Je4frdCUVnz38AqhuDSusbqH7T/exec", preview: false, live: p.get('live') === '1', liveUrl: p.get('relay') || '' };
 })();</script>
 <script>
 // ============================================================================
@@ -416,9 +417,11 @@ const PLANTS = {
   moss: { name: 'ウィローモス', price: 400, light: 0.5, grow: 0.6, no3: 0.6, cover: 0.45, where: 'wood', desc: 'こまかいコケの水草。稚魚のいちばんのかくれ家。' },
   vallis: { name: 'バリスネリア', price: 300, light: 0.8, grow: 0.8, no3: 1.0, cover: 0.2, where: 'back', desc: '細長いリボンのような葉。水面までのびてゆれる。' },
   rotala: { name: 'ロタラ・ロトンディフォリア', price: 350, light: 1.1, grow: 1.2, no3: 1.3, cover: 0.25, where: 'back', trim: true, desc: '茎の水草。光が強いと先が赤くなる。のびたら切る（トリミング）。' },
-  sword: { name: 'アマゾンソード', price: 700, light: 0.9, grow: 0.6, no3: 1.2, cover: 0.2, where: 'mid', desc: '大きな葉を広げる。根から栄養をすう。' }
+  sword: { name: 'アマゾンソード', price: 700, light: 0.9, grow: 0.6, no3: 1.2, cover: 0.2, where: 'mid', desc: '大きな葉を広げる。根から栄養をすう。' },
+  // 前景草（2026-12-07）：手前の砂利の上に、小さな丸い葉がじゅうたんのように広がる。育つほど横に広がって、ふわふわの草原になる
+  montecarlo: { name: 'ニューラージパールグラス', price: 600, light: 0.95, grow: 0.7, no3: 0.9, cover: 0.3, where: 'front', trim: true, desc: '手前に植える前景草。小さな丸い葉が横にはうように広がって、ふわふわのじゅうたんになる。のびたら切る（トリミング）。' }
 };
-const PLANT_ORDER = ['anubias', 'javafern', 'moss', 'vallis', 'rotala', 'sword'];
+const PLANT_ORDER = ['anubias', 'javafern', 'moss', 'vallis', 'rotala', 'sword', 'montecarlo'];
 // 育った水草を売る：at（この育ちになったら）→ back（切ったあとの育ち）。price：1回分の引き取り値段
 //   本物と同じふやし方：ロタラ・モスはトリミング、アヌビアスは根茎を切って株分け、ミクロソリウムは葉にできる子株、バリスネリア・ソードはランナーの子株
 const PLANT_SELL = {
@@ -427,7 +430,8 @@ const PLANT_SELL = {
   moss: { at: 1.1, back: 0.6, price: 80, how: 'トリミング', act: 'のびたモスをトリミング' },
   vallis: { at: 1.1, back: 0.75, price: 70, how: '子株', act: 'ランナーの子株をとる' },
   rotala: { at: 1.05, back: 0.65, price: 40, how: 'トリミング', act: 'のびた茎をトリミング' },
-  sword: { at: 1.15, back: 0.75, price: 180, how: '子株', act: 'ランナーの子株をとる' }
+  sword: { at: 1.15, back: 0.75, price: 180, how: '子株', act: 'ランナーの子株をとる' },
+  montecarlo: { at: 1.35, back: 0.85, price: 90, how: 'トリミング', act: 'のびたじゅうたんをトリミング' }
 };
 
 // ---------------------------------------------------------------------------
@@ -799,6 +803,7 @@ function makePlant(k, t, x, z, g) {
   if (x == null) {
     if (where === 'wood') { x = 0.25 + r() * 0.25; z = 0.45 + r() * 0.25; }
     else if (where === 'back') { x = 0.08 + r() * 0.84; z = 0.72 + r() * 0.2; }
+    else if (where === 'front') { x = 0.15 + r() * 0.7; z = 0.12 + r() * 0.16; }
     else { x = 0.15 + r() * 0.7; z = 0.4 + r() * 0.3; }
   }
   return { k, seed: newSeed(), x, z, g: g == null ? 0.45 : g, hp: 100 };
@@ -1592,9 +1597,12 @@ function fishShape(f, st) {
     up = [[0, 0.02], [0.05, -0.12], [0.15, -0.3], [0.3, -0.42], [0.45, -0.44], [0.62, -0.36], [0.8, -0.2], [0.92, -0.1], [1, -0.075]];
     lo = [[0, 0.05], [0.07, 0.16], [0.2, 0.36], [0.35, 0.45], [0.5, 0.43], [0.66, 0.33], [0.82, 0.18], [0.93, 0.1], [1, 0.075]];
     const ff = 0.9 + g.fin * 0.25;
-    fins.push(finFwd([0.33, 0.95], 'up', [[0.42, -0.74], [0.56, -1.02 * ff], [0.66, -1.14 * ff], [0.7, -1.12 * ff], [0.78, -0.86 * ff], [0.88, -0.45], [0.97, -0.13]], 16, { k: 'dorsal' }));
-    fins.push(finFwd([0.42, 0.95], 'lo', [[0.5, 0.78], [0.62, 1.08 * ff], [0.71, 1.18 * ff], [0.75, 1.15 * ff], [0.82, 0.86 * ff], [0.9, 0.42], [0.97, 0.13]], 15, { k: 'anal' }));
-    fins.push(finFwd([0.2, 0.25], 'lo', [[0.32, 0.72], [0.55, 1.22 * ff], [0.58, 1.24 * ff], [0.36, 0.6]], 2, { k: 'pelvic' }));
+    //   背びれ・しりびれは先がとがって、糸のようにのびる
+    fins.push(finFwd([0.33, 0.95], 'up', [[0.42, -0.74], [0.56, -1.02 * ff], [0.66, -1.17 * ff], [0.715, -1.24 * ff], [0.735, -1.13 * ff], [0.8, -0.86 * ff], [0.88, -0.45], [0.97, -0.13]], 16, { k: 'dorsal' }));
+    fins.push(finFwd([0.42, 0.95], 'lo', [[0.5, 0.78], [0.62, 1.08 * ff], [0.72, 1.23 * ff], [0.77, 1.29 * ff], [0.785, 1.16 * ff], [0.84, 0.86 * ff], [0.9, 0.42], [0.97, 0.13]], 15, { k: 'anal' }));
+    //   腹びれ：根もとに小さな膜があって、その先は糸のように細長い（左右の2本）
+    fins.push(finFwd([0.2, 0.245], 'lo', [[0.255, 0.58], [0.37, 0.88], [0.49, 1.16 * ff], [0.478, 1.17 * ff], [0.35, 0.9], [0.255, 0.64]], 2, { k: 'pelvic' }));
+    fins.push(finFwd([0.215, 0.25], 'lo', [[0.27, 0.58], [0.4, 0.86], [0.53, 1.08 * ff], [0.518, 1.09 * ff], [0.38, 0.87], [0.27, 0.63]], 2, { k: 'pelvic', back: true }));
     const c = 0.36;
     fins.push(finFwd([1, 1], 'tail', [[1, -0.075], [1.14, -0.22], [1 + c + 0.12 * ff, -0.4 * ff], [1 + c * 0.9, -0.2], [1 + c * 0.86, 0], [1 + c * 0.9, 0.2], [1 + c + 0.12 * ff, 0.4 * ff], [1.14, 0.22], [1, 0.075]], 14, { k: 'caudal' }));
     eye = { u: 0.14, v: -0.1, r: 0.068 }; width = 0.06; pect = { u: 0.27, v: 0.06, l: 0.17 };
@@ -1625,19 +1633,22 @@ function fishShape(f, st) {
     up = [[0, 0.01], [0.05, -0.08], [0.15, -0.2], [0.3, -0.28], [0.48, -0.3], [0.66, -0.25], [0.82, -0.16], [0.93, -0.11], [1, -0.1]];
     lo = [[0, 0.03], [0.06, 0.1], [0.18, 0.22], [0.34, 0.29], [0.52, 0.3], [0.7, 0.25], [0.86, 0.16], [1, 0.1]];
     fins.push(finFwd([0.55, 0.78], 'up', [[0.6, -0.42], [0.72, -0.44 - (male ? 0.12 * m : 0)], [0.86 + (male ? 0.08 * m : 0), -0.32 - (male ? 0.06 * m : 0)], [0.82, -0.17]], 8, { k: 'dorsal' }));
-    fins.push(finFwd([0.3, 0.98], 'lo', [[0.36, 0.36], [0.6, 0.44], [0.85, 0.46 + (male ? 0.1 * m : 0)], [1.06 + (male ? 0.1 * m : 0), 0.42], [0.99, 0.14]], 22, { k: 'anal' }));
+    //   しりびれ：長い。オスは うしろのふちの骨が糸のようにのびる
+    const mm = male ? m : 0;
+    fins.push(finFwd([0.3, 0.98], 'lo', [[0.36, 0.36], [0.6, 0.44], [0.76, 0.46 + 0.04 * mm], [0.8, 0.46 + 0.1 * mm], [0.84, 0.47 + 0.04 * mm], [0.89, 0.46 + 0.1 * mm], [0.93, 0.46 + 0.03 * mm], [0.98 + 0.05 * mm, 0.45 + 0.07 * mm], [1.06 + 0.1 * mm, 0.42], [0.99, 0.14]], 22, { k: 'anal' }));
     const c = 0.34;
     fins.push(finFwd([1, 1], 'tail', [[1, -0.1], [1 + c * 0.55, -0.26], [1 + c, -0.27], [1 + c * 0.9, -0.06], [1 + c * 0.88, 0], [1 + c * 0.9, 0.06], [1 + c, 0.27], [1 + c * 0.55, 0.26], [1, 0.1]], 16, { k: 'caudal' }));
     // 腹びれ：糸のように長い（さわってさぐるひげ）
-    fins.push(finFwd([0.27, 0.3], 'lo', [[0.34, 0.33], [0.6, 0.56], [0.95, 0.76], [1.06, 0.82], [0.97, 0.79], [0.6, 0.59], [0.33, 0.31]], 1, { k: 'pelvic' }));
+    fins.push(finFwd([0.27, 0.295], 'lo', [[0.31, 0.33], [0.56, 0.55], [0.9, 0.75], [1.04, 0.82], [1.035, 0.83], [0.89, 0.765], [0.55, 0.564], [0.3, 0.345]], 1, { k: 'pelvic' }));
     eye = { u: 0.12, v: -0.06, r: 0.065 }; width = 0.07; pect = { u: 0.25, v: 0.06, l: 0.16 };
   } else if (sp === 'altum') {
     up = [[0, 0.02], [0.04, -0.12], [0.1, -0.2], [0.15, -0.22], [0.22, -0.34], [0.32, -0.47], [0.45, -0.52], [0.62, -0.42], [0.8, -0.22], [0.92, -0.11], [1, -0.08]];
     lo = [[0, 0.05], [0.07, 0.17], [0.2, 0.4], [0.35, 0.52], [0.5, 0.5], [0.66, 0.38], [0.82, 0.2], [0.93, 0.1], [1, 0.08]];
     const ff = 0.9 + g.fin * 0.25;
-    fins.push(finFwd([0.33, 0.95], 'up', [[0.42, -0.9], [0.56, -1.3 * ff], [0.66, -1.48 * ff], [0.7, -1.46 * ff], [0.78, -1.1 * ff], [0.88, -0.55], [0.97, -0.15]], 18, { k: 'dorsal' }));
-    fins.push(finFwd([0.42, 0.95], 'lo', [[0.5, 0.92], [0.62, 1.36 * ff], [0.71, 1.52 * ff], [0.75, 1.48 * ff], [0.82, 1.1 * ff], [0.9, 0.5], [0.97, 0.15]], 17, { k: 'anal' }));
-    fins.push(finFwd([0.2, 0.25], 'lo', [[0.32, 0.85], [0.55, 1.55 * ff], [0.58, 1.58 * ff], [0.36, 0.7]], 2, { k: 'pelvic' }));
+    fins.push(finFwd([0.33, 0.95], 'up', [[0.42, -0.9], [0.56, -1.3 * ff], [0.66, -1.5 * ff], [0.72, -1.6 * ff], [0.745, -1.45 * ff], [0.8, -1.1 * ff], [0.88, -0.55], [0.97, -0.15]], 18, { k: 'dorsal' }));
+    fins.push(finFwd([0.42, 0.95], 'lo', [[0.5, 0.92], [0.62, 1.36 * ff], [0.72, 1.55 * ff], [0.775, 1.64 * ff], [0.79, 1.5 * ff], [0.84, 1.1 * ff], [0.9, 0.5], [0.97, 0.15]], 17, { k: 'anal' }));
+    fins.push(finFwd([0.2, 0.245], 'lo', [[0.255, 0.7], [0.38, 1.1], [0.52, 1.5 * ff], [0.507, 1.51 * ff], [0.36, 1.12], [0.255, 0.76]], 2, { k: 'pelvic' }));
+    fins.push(finFwd([0.215, 0.25], 'lo', [[0.27, 0.7], [0.41, 1.06], [0.56, 1.4 * ff], [0.547, 1.41 * ff], [0.39, 1.08], [0.27, 0.75]], 2, { k: 'pelvic', back: true }));
     const c = 0.4;
     fins.push(finFwd([1, 1], 'tail', [[1, -0.08], [1.16, -0.26], [1 + c + 0.2 * ff, -0.52 * ff], [1 + c * 0.9, -0.22], [1 + c * 0.86, 0], [1 + c * 0.9, 0.22], [1 + c + 0.2 * ff, 0.52 * ff], [1.16, 0.26], [1, 0.08]], 16, { k: 'caudal' }));
     eye = { u: 0.15, v: -0.1, r: 0.065 }; width = 0.06; pect = { u: 0.27, v: 0.06, l: 0.17 };
@@ -1650,17 +1661,20 @@ function fishShape(f, st) {
     const c = 0.32;
     fins.push(finFwd([1, 1], 'tail', [[1, -0.065], [1 + c * 0.6, -0.2], [1 + c, -0.27], [1 + c * 0.85, -0.05], [1 + c * 0.85, 0.04], [1 + c * 1.15, 0.3], [1 + c * 0.6, 0.2], [1, 0.065]], 12, { k: 'caudal' }));
     fins.push(finFwd([0.45, 0.55], 'lo', [[0.56, 0.28], [0.64, 0.27], [0.62, 0.18]], 5, { k: 'pelvic' }));
-    eye = { u: 0.2, v: -0.05, r: 0.04 }; width = 0.2; pect = { u: 0.18, v: 0.12, l: 0.26, spine: true };
+    //   胸びれ：大きくて、太いとげがある。しま模様（絵の中に描く。泳ぐときの胸びれは描かない）
+    fins.push(finFwd([0.14, 0.21], 'lo', [[0.2, 0.22], [0.33, 0.29], [0.4, 0.3], [0.38, 0.25], [0.3, 0.19]], 6, { k: 'pect' }));
+    eye = { u: 0.2, v: -0.05, r: 0.04 }; width = 0.2; pect = null;
   } else if (sp === 'arowana') {
     // 細長い体・まっすぐな背中・ななめ上を向いた大きな口。背びれとしりびれは尾の近く
-    up = [[0, -0.01], [0.03, -0.052], [0.1, -0.078], [0.25, -0.093], [0.45, -0.098], [0.65, -0.094], [0.82, -0.08], [0.92, -0.06], [1, -0.05]];
-    lo = [[0, 0.0], [0.05, 0.055], [0.15, 0.11], [0.3, 0.15], [0.5, 0.158], [0.7, 0.135], [0.85, 0.095], [1, 0.05]];
-    fins.push(finFwd([0.68, 0.95], 'up', [[0.72, -0.16], [0.8, -0.23], [0.9, -0.22], [1.0, -0.13], [0.98, -0.065]], 12, { k: 'dorsal' }));
-    fins.push(finFwd([0.58, 0.95], 'lo', [[0.62, 0.23], [0.75, 0.3], [0.9, 0.28], [1.01, 0.16], [0.98, 0.065]], 14, { k: 'anal' }));
-    const c = 0.26;
-    fins.push(finFwd([1, 1], 'tail', [[1, -0.05], [1 + c * 0.5, -0.13], [1 + c * 0.95, -0.13], [1 + c * 1.1, -0.04], [1 + c * 1.12, 0.02], [1 + c * 1.08, 0.09], [1 + c * 0.9, 0.15], [1 + c * 0.45, 0.13], [1, 0.05]], 14, { k: 'caudal' }));
-    fins.push(finFwd([0.4, 0.44], 'lo', [[0.47, 0.21], [0.5, 0.2]], 4, { k: 'pelvic' }));
-    eye = { u: 0.07, v: -0.04, r: 0.03 }; width = 0.065; pect = { u: 0.19, v: 0.1, l: 0.2 };
+    //   口の先は上（下あごがつき出て、口の線は目の下までななめに下がる）。背中はほぼまっすぐ、腹はゆるい弧
+    up = [[0, -0.046], [0.03, -0.062], [0.08, -0.073], [0.16, -0.082], [0.3, -0.091], [0.45, -0.096], [0.62, -0.095], [0.78, -0.087], [0.9, -0.07], [1, -0.052]];
+    lo = [[0, -0.034], [0.03, -0.004], [0.07, 0.036], [0.14, 0.082], [0.25, 0.122], [0.4, 0.148], [0.55, 0.151], [0.7, 0.13], [0.85, 0.095], [1, 0.052]];
+    fins.push(finFwd([0.7, 0.94], 'up', [[0.73, -0.145], [0.8, -0.19], [0.88, -0.2], [0.95, -0.17], [0.995, -0.1]], 13, { k: 'dorsal' }));
+    fins.push(finFwd([0.6, 0.95], 'lo', [[0.635, 0.2], [0.74, 0.25], [0.86, 0.26], [0.95, 0.22], [1.0, 0.12]], 16, { k: 'anal' }));
+    const c = 0.28;
+    fins.push(finFwd([1, 1], 'tail', [[1, -0.052], [1 + c * 0.45, -0.118], [1 + c * 0.85, -0.135], [1 + c * 1.05, -0.08], [1 + c * 1.12, 0], [1 + c * 1.05, 0.085], [1 + c * 0.85, 0.14], [1 + c * 0.45, 0.122], [1, 0.052]], 18, { k: 'caudal' }));
+    fins.push(finFwd([0.4, 0.445], 'lo', [[0.46, 0.2], [0.5, 0.205], [0.49, 0.17]], 5, { k: 'pelvic' }));
+    eye = { u: 0.085, v: -0.044, r: 0.031 }; width = 0.065; pect = { u: 0.17, v: 0.1, l: 0.21 };
   } else { // discus
     up = [[0, 0.03], [0.04, -0.12], [0.14, -0.32], [0.3, -0.45], [0.48, -0.48], [0.66, -0.42], [0.82, -0.28], [0.94, -0.14], [1, -0.085]];
     lo = [[0, 0.07], [0.06, 0.2], [0.18, 0.38], [0.35, 0.47], [0.52, 0.47], [0.7, 0.38], [0.85, 0.24], [0.95, 0.13], [1, 0.085]];
@@ -1678,7 +1692,7 @@ function fishShape(f, st) {
     fins.push(finFwd([0.4, 0.99], 'lo', fr(0.4, loF, 1), 18, { k: 'anal' }));
     const c = 0.24;
     fins.push(finFwd([1, 1], 'tail', [[1, -0.085], [1 + c * 0.6, -0.2], [1 + c, -0.16], [1 + c * 1.04, 0], [1 + c, 0.16], [1 + c * 0.6, 0.2], [1, 0.085]], 12, { k: 'caudal' }));
-    fins.push(finFwd([0.3, 0.34], 'lo', [[0.38, 0.6], [0.42, 0.58]], 3, { k: 'pelvic' }));
+    fins.push(finFwd([0.29, 0.355], 'lo', [[0.36, 0.56], [0.455, 0.7], [0.48, 0.715], [0.44, 0.58]], 5, { k: 'pelvic' }));
     eye = { u: 0.13, v: -0.1, r: 0.06 }; width = 0.08; pect = { u: 0.26, v: 0.08, l: 0.15 };
   }
   // 体の高さの個体差・やせ・年
@@ -1823,7 +1837,16 @@ function texKey(f, tier) {
 }
 function makeCanvas(w, h) { const c = document.createElement('canvas'); c.width = Math.max(1, Math.ceil(w)); c.height = Math.max(1, Math.ceil(h)); return c; }
 
+// 1枚の絵の画素の数の上限（エンゼル・アルタムはヒレが高くて絵が縦に長いので、細かさを下げる）
+const TEX_MAX_PX = 1.1e6;
 function buildFishTex(f, ppu) {
+  const it = buildFishTexGen(f, ppu);
+  let r;
+  do { r = it.next(); } while (!r.done);
+  return r.value;
+}
+// 少しずつ作る（大きな絵は 0.1〜0.3 秒かかるので、1コマに数ミリ秒ずつ。配信の画面が止まらないように）
+function* buildFishTexGen(f, ppu) {
   const st = fishState(f);
   const S0 = fishShape(f, st);
   const col = fishColors(f, st);
@@ -1832,6 +1855,8 @@ function buildFishTex(f, ppu) {
   for (let u = 0; u <= 1; u += 0.05) { ymin = Math.min(ymin, S0.up(u)); ymax = Math.max(ymax, S0.lo(u)); }
   S0.fins.forEach(fn => fn.edge.forEach(([, y]) => { ymin = Math.min(ymin, y); ymax = Math.max(ymax, y); }));
   ymin -= 0.05; ymax += 0.05;
+  const area = (umax - umin) * (ymax - ymin);
+  if (area * ppu * ppu > TEX_MAX_PX) ppu = Math.max(TIERS[4], Math.sqrt(TEX_MAX_PX / area));
   const pad = 2;
   const W = (umax - umin) * ppu + pad * 2, H = (ymax - ymin) * ppu + pad * 2;
   const c = makeCanvas(W, H), g = c.getContext('2d');
@@ -1839,7 +1864,7 @@ function buildFishTex(f, ppu) {
     ppu, ox: pad - umin * ppu, oy: pad - ymin * ppu, w: c.width, h: c.height, S: S0, col, st, f,
     X: u => P.ox + u * ppu, Y: y => P.oy + y * ppu
   };
-  const iri = paintFishPixels(g, P);
+  const iri = yield* paintFishPixels(g, P);
   const ichN = Math.round((f.ich || 0) * 0.7);
   if (ichN > 0) paintIch(g, P, ichN);
   // 死んだ魚：色をぬいて白っぽく・カビ
@@ -2043,9 +2068,16 @@ function eyeColors(f) {
 // ---------------------------------------------------------------------------
 // テクスチャを取り出す（細かさは画面での大きさで決める。作り直しは1フレームに少しずつ）
 // ---------------------------------------------------------------------------
-const TIERS = [40, 72, 120, 190, 300];
+//   300 より上（460・680）は、大きく映したとき（配信で魚に寄る・1匹の写真）だけ。重いので数を決めて古いものから消す
+const TIERS = [40, 72, 120, 190, 300, 460, 680];
+const TEX_HIGH = 5;                       // この番号から上が「大きな絵」
+let TEX_HIGH_PX = 4.5e6;                  // 大きな絵の画素の合計の上限（スマホは少なめ）
+try { if (typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0 && Math.min(screen.width, screen.height) < 900) TEX_HIGH_PX = 2.2e6; } catch (e) { }
+let TEX_JOB = null;                       // 今作っている絵（少しずつ）
 function texFor(f, screenLenPx) {
-  let tier = TIERS.findIndex(t => t >= screenLenPx * 1.1);
+  // 300 までは画面の 1.5 倍くらいの細かさ。それより大きいときは、画面と同じくらいで十分（作るのが重い）
+  const need = screenLenPx * 1.1;
+  let tier = TIERS.findIndex(t => t >= (need <= TIERS[4] ? need : Math.max(TIERS[4] + 1, screenLenPx * 0.82)));
   if (tier < 0) tier = TIERS.length - 1;
   const key = texKey(f, tier);
   let T = TEX_CACHE.get(key);
@@ -2054,25 +2086,45 @@ function texFor(f, screenLenPx) {
   const prefix = f.id + '|' + f.seed + '|';
   let best = null;
   for (const [k, v] of TEX_CACHE) if (k.startsWith(prefix) && (!best || v.used > best.used)) best = v;
-  if (!TEX_QUEUE.some(q => q.key === key)) TEX_QUEUE.push({ key, f, tier, urgent: !best });
+  if (!TEX_QUEUE.some(q => q.key === key) && !(TEX_JOB && TEX_JOB.key === key)) TEX_QUEUE.push({ key, f, tier, urgent: !best });
   if (!best) { // はじめての魚はすぐ作る（小さめ）
     const q = TEX_QUEUE.pop();
     T = buildFishTex(f, TIERS[Math.min(tier, 2)]);
-    T.used = performance.now();
+    T.used = performance.now(); T.tier = Math.min(tier, 2);
     TEX_CACHE.set(texKey(f, Math.min(tier, 2)), T);
     if (Math.min(tier, 2) !== tier) TEX_QUEUE.push(q);
     return T;
   }
+  best.used = performance.now();
   return best;
 }
 function texWork(budgetMs) {
   const t0 = performance.now();
-  while (TEX_QUEUE.length && performance.now() - t0 < budgetMs) {
-    const q = TEX_QUEUE.shift();
-    if (TEX_CACHE.has(q.key)) continue;
-    const T = buildFishTex(q.f, TIERS[q.tier]);
-    T.used = performance.now();
-    TEX_CACHE.set(q.key, T);
+  while (performance.now() - t0 < budgetMs) {
+    if (!TEX_JOB) {
+      const q = TEX_QUEUE.shift();
+      if (!q) break;
+      if (TEX_CACHE.has(q.key)) continue;
+      TEX_JOB = { key: q.key, tier: q.tier, gen: buildFishTexGen(q.f, TIERS[q.tier]) };
+    }
+    const r = TEX_JOB.gen.next();
+    if (r.done) {
+      const T = r.value;
+      T.used = performance.now(); T.tier = TEX_JOB.tier;
+      TEX_CACHE.set(TEX_JOB.key, T);
+      TEX_JOB = null;
+    }
+  }
+  texTrim();
+}
+function texTrim() {
+  const now = performance.now();
+  // 大きな絵：画素の合計が上限をこえたら、しばらく使っていないものから消す
+  const hi = [...TEX_CACHE.entries()].filter(([, T]) => T.tier >= TEX_HIGH).sort((a, b) => a[1].used - b[1].used);
+  let px = hi.reduce((s, [, T]) => s + T.w * T.h, 0);
+  for (const [k, T] of hi) {
+    if (px <= TEX_HIGH_PX || now - T.used < 1500) break;
+    TEX_CACHE.delete(k); px -= T.w * T.h;
   }
   // 古いものは消す
   if (TEX_CACHE.size > 220) {
@@ -2131,7 +2183,6 @@ function drawFish(g, f, A, V, opt) {
   }
   // 頭が左（ふつうの絵）か右（左右反転の絵）か
   const facingLeft = pts[pts.length - 1].X > pts[0].X;
-  const sideA = clamp((Math.abs(cy) - 0.12) / 0.3, 0, 1);
   const alpha = (A.alpha == null ? 1 : A.alpha);
   const belly = A.roll > 0.5;
   if (belly && !T.cv) { T.cv = mirror(T.c, false, true); T.cfv = mirror(T.c, true, true); }   // 腹を上にした絵（なければ作る）
@@ -2139,18 +2190,27 @@ function drawFish(g, f, A, V, opt) {
   const sil = facingLeft ? T.sil : T.silf;
   const iri = facingLeft ? T.iri : T.irif;
   const flat = A.flat || 0;
+  // 体の厚み：真横からは見えないが、頭やしっぽをこちらに向けると、体の断面（だ円）が見える。
+  //   手前のわき腹は、厚みのぶんだけ「奥の端」のほうへずれて見える（D）。断面のだ円の横の半径は R。
+  const VT = volTable(T);
+  const thW = S0.width * SL * V.ppc * Math.abs(V.sx);
+  const vol = !belly && Math.abs(sy) * thW * pc.s > 0.5;
+  const D = new Float32Array(us.length), R = new Float32Array(us.length);
+  if (vol) for (let i = 0; i < us.length; i++) { const t = vtAt(VT, us[i]).th * thW * pts[i].s; D[i] = Math.sign(cy) * sy * t * Math.sign(V.sx); R[i] = Math.abs(sy) * t; }
   // 帯をまとめる：背骨がまっすぐ（曲がりも傾きもほとんどない）ところは、となりの帯とまとめて1回で描く。
   //   まとめても、どの点のずれも 0.3 画素より小さいので、見た目は同じ（描く回数が半分くらいになる）
+  //   厚みが見えるときは、断面を細かく重ねるので、u で 0.05 より長くはまとめない
   const segs = [];
   for (let i = 0; i < N;) {
     let j = i + 1;
     while (j < N) {
       const c = j + 1, a = pts[i], b = pts[c];
       if (us[c] > 0.88 || Math.abs(b.Y - a.Y) > 0.6 || Math.abs(b.s - a.s) > a.s * 0.004 || c - i > 10) break;
+      if (vol && us[c] - us[i] > 0.05) break;
       let ok = true;
       for (let m = i + 1; m < c && ok; m++) {
         const k = (us[m] - us[i]) / (us[c] - us[i]);
-        if (Math.abs(pts[m].X - lerp(a.X, b.X, k)) > 0.3 || Math.abs(pts[m].Y - lerp(a.Y, b.Y, k)) > 0.3) ok = false;
+        if (Math.abs(pts[m].X + D[m] - lerp(a.X + D[i], b.X + D[c], k)) > 0.3 || Math.abs(pts[m].Y - lerp(a.Y, b.Y, k)) > 0.3) ok = false;
       }
       if (!ok) break;
       j = c;
@@ -2161,46 +2221,142 @@ function drawFish(g, f, A, V, opt) {
   // 帯ごとに描く（となりとの境目は整数のピクセルにそろえて、すき間や重なりをなくす）
   g.save();
   g.setTransform(1, 0, 0, 1, 0, 0);
-  const drawStrip = (img, ga, comp) => {
-    g.globalAlpha = ga; if (comp) g.globalCompositeOperation = comp;
-    for (let q = 0; q < segs.length; q += 2) {
-      const i = segs[q], i1 = segs[q + 1];
-      const a = pts[i], b = pts[i1];
-      let x0 = Math.round(a.X), x1 = Math.round(b.X);
-      if (x0 === x1) continue;
-      let su0 = us[i], su1 = us[i1];
-      let sx0 = T.ox + su0 * T.ppu, sx1 = T.ox + su1 * T.ppu;
-      if (!facingLeft) { sx0 = T.w - sx0; sx1 = T.w - sx1; }
-      if (x0 > x1) { const t = x0; x0 = x1; x1 = t; const s = sx0; sx0 = sx1; sx1 = s; }
-      const sxa = Math.min(sx0, sx1), sxb = Math.max(sx0, sx1);
-      const scY = ((a.s + b.s) / 2) * V.ppc * V.sy * SL / T.ppu * (1 - flat * 0.62);
-      const um = (su0 + su1) / 2;
-      const flow = (A.flow || 0) * Math.max(0, um - 0.9) * Math.sin(Math.PI * 2 * um * 0.7 - A.phase * 0.8) * SL * V.ppc * a.s * V.sy * 0.25;
-      const ym = (a.Y + b.Y) / 2 + flow;
-      const oy = belly ? (T.h - T.oy) : T.oy;
-      g.drawImage(img, sxa, 0, Math.max(0.01, sxb - sxa), T.h, x0, ym - oy * scY, x1 - x0, T.h * scY);
-    }
-    g.globalCompositeOperation = 'source-over';
+  const oyT = belly ? (T.h - T.oy) : T.oy;
+  const colX = u => { const sx = T.ox + u * T.ppu; return facingLeft ? sx : T.w - sx; };
+  const strip = (img, i, i1, ga, comp) => {
+    const a = pts[i], b = pts[i1];
+    let x0 = Math.round(a.X + D[i]), x1 = Math.round(b.X + D[i1]);
+    let sx0 = colX(us[i]), sx1 = colX(us[i1]);
+    if (x0 === x1) { if (!vol) return; x1 = x0 + 1; }     // 正面からはヒレがうすい線に見える
+    if (x0 > x1) { const t = x0; x0 = x1; x1 = t; const s = sx0; sx0 = sx1; sx1 = s; }
+    const sxa = Math.min(sx0, sx1), sxb = Math.max(sx0, sx1);
+    const scY = ((a.s + b.s) / 2) * V.ppc * V.sy * SL / T.ppu * (1 - flat * 0.62);
+    const um = (us[i] + us[i1]) / 2;
+    const flow = (A.flow || 0) * Math.max(0, um - 0.9) * Math.sin(Math.PI * 2 * um * 0.7 - A.phase * 0.8) * SL * V.ppc * a.s * V.sy * 0.25;
+    const ym = (a.Y + b.Y) / 2 + flow;
+    g.globalAlpha = ga; g.globalCompositeOperation = comp || 'source-over';
+    g.drawImage(img, sxa, 0, Math.max(0.01, sxb - sxa), T.h, x0, ym - oyT * scY, x1 - x0, T.h * scY);
   };
-  if (sideA > 0.01) {
-    drawStrip(imgs, alpha * sideA);
-    // 体のうねりで光の当たり方が変わる（かげ）＋ 暗さ（夜・ストレス）
-    const dark = clamp((A.dark || 0), 0, 0.85);
-    if (dark > 0.02 && sil) drawStrip(sil, alpha * sideA * dark);
-    if (iri && A.iri > 0.01) drawStrip(iri, alpha * sideA * A.iri, 'lighter');
+  // 体の断面（2つのだ円とそのあいだ）を、その場所の体の色（絵のたての1列）でぬる。丸みのかげもつける
+  const pat = vol ? fishPattern(g, imgs) : null;
+  const uFace = Math.max(0.02, S0.eye.u - S0.eye.r * 1.2), uHead = S0.eye.u + S0.eye.r * 2.2;
+  //   手前の端は画面の左（-1）か右（1）か
+  const nearSign = (pts[0].z < pts[pts.length - 1].z) === (pts[0].X < pts[pts.length - 1].X) ? -1 : 1;
+  let shadeG = null;
+  if (vol && Math.abs(sy) > 0.3) {
+    let xa = 1e9, xb = -1e9, rm = 0;
+    for (let i = 0; i < us.length; i++) { if (us[i] < 0 || us[i] > 1) continue; xa = Math.min(xa, pts[i].X - R[i]); xb = Math.max(xb, pts[i].X + R[i]); rm = Math.max(rm, R[i]); }
+    if (xb - xa > 2) {
+      const k = 0.36 * (Math.abs(sy) - 0.3) / 0.7, kf = k * clamp(1 - Math.abs(cy) / 0.15, 0, 1);
+      const nearX = nearSign < 0 ? xa : xb, farX = nearSign < 0 ? xb : xa, w = clamp(rm * 1.6 / (xb - xa), 0.05, 0.5);
+      shadeG = g.createLinearGradient(nearX, 0, farX, 0);
+      shadeG.addColorStop(0, `rgba(0,0,0,${k})`); shadeG.addColorStop(w * 0.9, 'rgba(0,0,0,0)');
+      shadeG.addColorStop(1 - w * 0.9, 'rgba(0,0,0,0)'); shadeG.addColorStop(1, `rgba(0,0,0,${kf})`);
+    }
   }
-  // 頭や尾がこちらを向いているとき：正面（後ろ）から見た形
-  if (sideA < 0.99) drawFishEnd(g, f, T, pts, us, A, V, SL, 1 - sideA, alpha, sy);
-  // 目
-  if (sideA > 0.25 && !opt.noEye) drawEye(g, f, T, pts, us, A, V, SL, facingLeft, belly, flat, alpha * clamp((sideA - 0.25) * 2, 0, 1));
-  // 胸びれ
-  if (sideA > 0.3 && !f.dead && !opt.noPect) drawPectoral(g, f, T, pts, us, A, V, SL, facingLeft, alpha * sideA);
+  const endAt = k => {
+    const u = us[k];
+    if (u < 0 || u > 1) return null;
+    const v = vtAt(VT, u), sc = pts[k].s * V.ppc * V.sy * SL * (1 - flat * 0.62);
+    return { X: pts[k].X, Y: pts[k].Y + (v.up + v.lo) / 2 * sc, rx: R[k], ry: (v.lo - v.up) / 2 * sc, u, k };
+  };
+  const hull = (i, i1, ga, dark) => {
+    let e0 = endAt(i), e1 = endAt(i1);
+    if (!e0 && !e1) return;
+    if (!e0) e0 = e1; if (!e1) e1 = e0;
+    if (e0.rx < 0.3 && e1.rx < 0.3) return;
+    const big = e0.ry >= e1.ry ? e0 : e1;
+    const L = e0.X <= e1.X ? e0 : e1, Rr = L === e0 ? e1 : e0;
+    g.beginPath();
+    g.ellipse(e0.X, e0.Y, Math.max(0.2, e0.rx), Math.max(0.2, e0.ry), 0, 0, Math.PI * 2);
+    g.moveTo(e1.X + Math.max(0.2, e1.rx), e1.Y);
+    g.ellipse(e1.X, e1.Y, Math.max(0.2, e1.rx), Math.max(0.2, e1.ry), 0, 0, Math.PI * 2);
+    if (Rr.X - L.X > 0.5) { g.moveTo(L.X, L.Y - L.ry); g.lineTo(Rr.X, Rr.Y - Rr.ry); g.lineTo(Rr.X, Rr.Y + Rr.ry); g.lineTo(L.X, L.Y + L.ry); g.closePath(); }
+    const x0 = Math.min(e0.X - e0.rx, e1.X - e1.rx), x1 = Math.max(e0.X + e0.rx, e1.X + e1.rx);
+    // 顔（えらぶたより前）は、目の前のきれいな1列を使う（えらぶたの線・うろこ・腹の赤がすじにならないように）。
+    //   その列の体の上下を、この断面の上下にのばす
+    const uc = big.u <= uHead ? uFace : big.u, vc = vtAt(VT, uc), vup = vc.up, vlo = vc.lo, vb = vtAt(VT, big.u);
+    const sc = pts[big.k].s * V.ppc * V.sy * SL * (1 - flat * 0.62);
+    const yT = pts[big.k].Y + vb.up * sc, kY = (vb.lo - vb.up) * sc / Math.max(1e-3, (vlo - vup) * T.ppu);
+    const sx = Math.floor(colX(uc)), wX = Math.max(0.5, x1 - x0);
+    pat.setTransform(new DOMMatrix([wX, 0, 0, kY, x0 - sx * wX, yT - (oyT + vup * T.ppu) * kY]));
+    g.globalAlpha = ga; g.globalCompositeOperation = 'source-over';
+    g.fillStyle = pat; g.fill();
+    // 丸み：魚全体で1つのかげ（手前の端のふちほど暗い）。断面ごとにつけると、重なりがすじに見える
+    if (shadeG) { g.fillStyle = shadeG; g.fill(); }
+    if (dark > 0.02) { g.globalAlpha = ga * dark; g.fillStyle = '#000'; g.fill(); }
+  };
+  const dark = clamp((A.dark || 0), 0, 0.85);
+  // 遠いほうの端から順に描く（近いところが上にのる）
+  const headNear = pts[0].z < pts[pts.length - 1].z;
+  const nq = segs.length / 2;
+  for (let n = 0; n < nq; n++) {
+    const q = (vol && headNear ? nq - 1 - n : n) * 2;
+    const i = segs[q], i1 = segs[q + 1];
+    if (vol) hull(i, i1, alpha, dark);
+    strip(imgs, i, i1, alpha);
+    // 体のうねりで光の当たり方が変わる（かげ）＋ 暗さ（夜・ストレス）
+    if (dark > 0.02 && sil) strip(sil, i, i1, alpha * dark);
+    if (iri && A.iri > 0.01) strip(iri, i, i1, alpha * A.iri, 'lighter');
+  }
+  g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
+  // 目：左右の目の場所（3D）。こちらに向いている目だけ見える（正面からは両目）
+  if (!opt.noEye) {
+    if (!vol) drawEye(g, f, T, pts, us, A, V, SL, facingLeft, belly, flat, alpha);
+    else {
+      const E = S0.eye, ie = uIndex(us, E.u), ke = clamp((E.u - us[ie]) / (us[ie + 1] - us[ie]), 0, 1);
+      const P0 = posAt[ie], P1 = posAt[ie + 1];
+      const ex = lerp(P0[0], P1[0], ke), ey = lerp(P0[1], P1[1], ke) - E.v * SL * (1 - flat * 0.62), ez = lerp(P0[2], P1[2], ke);
+      // 目は頭の横にうめこまれていて（少しだけふくらむ）、横を向いている：正面からは細く見える
+      const th = S0.width * vtAt(VT, E.u).th * SL * 0.86;
+      for (const s of [1, -1]) {
+        const nx = nrm[0] * s, nz = nrm[2] * s;
+        const lat = -nz, face = lat * 0.95 + dirB[2] * 0.3;
+        const ea = clamp(face * 4 - 0.25, 0, 1);
+        if (ea <= 0) continue;
+        const p = V.proj(ex + nx * th, ey, ez + nz * th);
+        drawEye(g, f, T, pts, us, A, V, SL, facingLeft, belly, flat, alpha * ea,
+          { x: V.ox + p.X * V.sx, y: V.oy + p.Y * V.sy, s: p.s, k: clamp(0.22 + 0.8 * lat, 0.3, 1), dir: clamp(-dirB[0] * Math.sign(V.sx) * 2, -1, 1) });
+      }
+    }
+  }
+  // 胸びれ（手前のわき腹につく）
+  const pk = clamp((Math.abs(cy) - 0.1) / 0.35, 0, 1);
+  if (pk > 0 && !f.dead && !opt.noPect && S0.pect) {
+    const ip = uIndex(us, S0.pect.u), kp = clamp((S0.pect.u - us[ip]) / (us[ip + 1] - us[ip]), 0, 1);
+    drawPectoral(g, f, T, pts, us, A, V, SL, facingLeft, alpha * pk, lerp(D[ip], D[ip + 1], kp));
+  }
   g.restore();
   // 当たり判定用の箱
   let bx0 = 1e9, bx1 = -1e9, by0 = 1e9, by1 = -1e9;
   for (const p of pts) { bx0 = Math.min(bx0, p.X); bx1 = Math.max(bx1, p.X); by0 = Math.min(by0, p.Y); by1 = Math.max(by1, p.Y); }
   const hh = SL * V.ppc * pc.s * V.sy * 0.3;
   return { x0: bx0 - 4, x1: bx1 + 4, y0: by0 - hh, y1: by1 + hh, cx: pc.X, cy: pc.Y };
+}
+// 体の上下と厚み（u ごとの表。厚みは体の高さに合わせて細くなる）
+function volTable(T) {
+  if (T.vt) return T.vt;
+  const S0 = T.S, n = 64, up = new Float32Array(n + 1), lo = new Float32Array(n + 1), th = new Float32Array(n + 1);
+  let hm = 1e-6;
+  for (let k = 0; k <= n; k++) { const u = k / n; up[k] = S0.up(u); lo[k] = S0.lo(u); hm = Math.max(hm, lo[k] - up[k]); }
+  for (let k = 0; k <= n; k++) th[k] = Math.pow(clamp((lo[k] - up[k]) / hm, 0, 1), 0.8);
+  return (T.vt = { n, up, lo, th });
+}
+const VT_OUT = { up: 0, lo: 0, th: 0 }, VT_O = { up: 0, lo: 0, th: 0 };
+function vtAt(vt, u) {
+  if (u < 0 || u > 1) return VT_OUT;
+  const x = u * vt.n, k = Math.min(vt.n - 1, Math.floor(x)), t = x - k;
+  VT_O.up = vt.up[k] + (vt.up[k + 1] - vt.up[k]) * t; VT_O.lo = vt.lo[k] + (vt.lo[k + 1] - vt.lo[k]) * t; VT_O.th = vt.th[k] + (vt.th[k + 1] - vt.th[k]) * t;
+  return VT_O;
+}
+// 魚の絵の模様（断面をぬる）。描く先の canvas ごとに作る
+const FISH_PAT = new WeakMap();
+function fishPattern(g, img) {
+  let m = FISH_PAT.get(img);
+  if (!m) { m = new WeakMap(); FISH_PAT.set(img, m); }
+  let p = m.get(g);
+  if (!p) { p = g.createPattern(img, 'no-repeat'); m.set(g, p); }
+  return p;
 }
 const TEX_SHAPE_HINT = { neon: 0.3, guppy: 0.8, platy: 0.4, cory: 0.35, oto: 0.3, betta: 0.95, angel: 0.5, discus: 0.27, cardinal: 0.3, rummy: 0.33, ram: 0.36, pearl: 0.36, altum: 0.6, pleco: 0.37, arowana: 0.29 };
 function uIndex(us, u) { let i = 0; while (i < us.length - 2 && us[i + 1] < u) i++; return i; }
@@ -2213,61 +2369,108 @@ const EYE_IRIS = {
   cory: [[150, 150, 148], [50, 54, 58], null], oto: [[185, 150, 90], [90, 66, 35], null], betta: [[80, 70, 62], [26, 22, 20], [50, 100, 190]],
   angel: [[190, 188, 182], [90, 90, 88], [210, 50, 30]], discus: [[215, 60, 35], [120, 24, 16], [240, 100, 50]],
   cardinal: [[150, 160, 160], [60, 66, 70], [70, 150, 220]], rummy: [[210, 70, 60], [100, 24, 22], [240, 90, 70]], ram: [[210, 40, 30], [110, 14, 10], [245, 100, 60]],
-  pearl: [[190, 170, 120], [80, 62, 40], null], altum: [[205, 60, 40], [100, 22, 16], [235, 95, 55]], pleco: [[70, 70, 74], [22, 22, 24], null], arowana: [[232, 205, 120], [150, 112, 40], [252, 225, 150]]
+  pearl: [[190, 170, 120], [80, 62, 40], null], altum: [[205, 60, 40], [100, 22, 16], [235, 95, 55]], pleco: [[150, 146, 128], [62, 60, 54], null], arowana: [[214, 182, 104], [118, 84, 30], [240, 205, 120]]
 };
-function drawEye(g, f, T, pts, us, A, V, SL, facingLeft, belly, flat, a) {
+// 目の絵（前もって描く）：目のまわりのくぼみのかげ・虹彩（すじ・まだら・ふちは暗い・上は明るく色がつく）・
+//   ひとみ（真っ黒ではなく、奥にうすく青み）・角膜にうつる水面のやわらかい光。頭が左向きの絵
+const EYE_PAD = 1.32, EYE_CACHE = new Map();
+function eyeSprite(sp, ir, r) {
+  const R = r <= 5 ? 6 : r <= 10 ? 12 : r <= 20 ? 24 : r <= 40 ? 48 : 96;
+  const key = sp + '|' + ir.map(c => c ? c.join(',') : '').join('/') + '|' + R;
+  let c = EYE_CACHE.get(key);
+  if (c) return c;
+  const W = Math.ceil(R * EYE_PAD * 2);
+  c = makeCanvas(W, W);
+  const g = c.getContext('2d'), im = g.createImageData(W, W), D = im.data;
+  const pleco = sp === 'pleco', pr = pleco ? 0.6 : 0.56, pcx = -0.07, pcy = 0.02;
+  const [c0, c1, c2] = ir;
+  const sm = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+  for (let py = 0; py < W; py++) for (let px = 0; px < W; px++) {
+    const X = (px + 0.5 - W / 2) / R, Y = (py + 0.5 - W / 2) / R, d = Math.hypot(X, Y);
+    let rr = 0, gg = 0, bb = 0, al = 0;
+    // くぼみのかげ（目のまわりが少し暗い＝頭にうまっている）
+    if (d > 0.84) { const t = clamp((d - 0.95) / (EYE_PAD - 0.95), 0, 1); al = 0.3 * Math.pow(1 - t, 1.6) * (Y < 0 ? 1 : 0.7); rr = 8; gg = 10; bb = 12; }
+    // ふちは黒い輪にしない：外がわ14%で皮ふにとけこむ
+    const edge = Math.min(clamp((1 - d) * R + 0.5, 0, 1), sm(1.0, 0.86, d) * 0.85 + 0.15 * clamp((1 - d) * R + 0.5, 0, 1));
+    if (edge > 0) {
+      // 虹彩
+      const ang = Math.atan2(Y, X);
+      const t = sm(-0.9, 0.9, Y);
+      let cr = c0[0] + (c1[0] - c0[0]) * t, cg = c0[1] + (c1[1] - c0[1]) * t, cb = c0[2] + (c1[2] - c0[2]) * t;
+      if (c2) { const w = sm(0.15, -0.55, Y) * 0.7; cr += (c2[0] - cr) * w; cg += (c2[1] - cg) * w; cb += (c2[2] - cb) * w; }
+      // 魚の虹彩は金属のようになめらか（人の目のようなすじは、ほんの少し）。上の前が明るく光り、下は暗い。まだら
+      const fib = 0.97 + 0.03 * Math.sin(ang * 46 + 3 * Math.sin(ang * 7)) + 0.2 * (vnoise(Math.cos(ang) * 2.2 + 20, Math.sin(ang) * 2.2 + d * 3, 11) - 0.5);
+      let m = fib * (1 - 0.25 * sm(0.75, 1.0, d)) * (1 - 0.3 * sm(-0.1, 1, Y));
+      m += 0.3 * sm(0.25, -0.75, Y) * sm(0.5, -0.4, X);       // 金属の光（上の前）
+      m += 0.14 * sm(pr + 0.08, pr + 0.01, d);                 // ひとみのまわりの明るい輪
+      cr *= m; cg *= m; cb *= m;
+      // ひとみ
+      let dp = Math.hypot(X - pcx, Y - pcy) / pr;
+      if (pleco) { const lobe = Math.hypot((X - pcx) / 0.24, (Y + 0.32) / 0.42); if (lobe < 1) dp = Math.max(dp, 1 + (1 - lobe) * 0.5); }
+      const pk = clamp((1 - dp) * pr * R + 0.5, 0, 1);
+      if (pk > 0) {
+        const deep = sm(0.9, 0, Math.hypot(X - pcx - 0.12, Y - pcy - 0.18) / pr) * 0.6;
+        const qr = 5 + 8 * deep, qg = 8 + 16 * deep, qb = 11 + 22 * deep;
+        cr += (qr - cr) * pk; cg += (qg - cg) * pk; cb += (qb - cb) * pk;
+      }
+      // 角膜：上はうっすら水面がうつる・やわらかい光（横長）・下にもう1つ小さな光
+      //   魚の角膜は平らなので、ガラス玉のような丸い光はつけない。小さな光と、上にうっすら水面
+      const sheen = 0.05 * sm(0.3, -0.95, Y) * Math.sqrt(Math.max(0, 1 - d * d));
+      const hx = (X + 0.2) / 0.13, hy = (Y + 0.36) / 0.085, h1 = Math.exp(-(hx * hx + hy * hy) * 2.2) * 0.75;
+      const h2x = (X - 0.3) / 0.06, h2y = (Y - 0.4) / 0.045, h2 = Math.exp(-(h2x * h2x + h2y * h2y) * 2) * 0.12;
+      const hl = Math.min(1, sheen + h1 + h2);
+      cr += (255 - cr) * hl; cg += (255 - cg) * hl; cb += (255 - cb) * hl;
+      // ふちをなめらかに、かげと重ねる
+      rr = rr * (1 - edge) + cr * edge; gg = gg * (1 - edge) + cg * edge; bb = bb * (1 - edge) + cb * edge;
+      al = al * (1 - edge) + edge;
+    }
+    const o = (py * W + px) * 4;
+    D[o] = clamp(rr, 0, 255); D[o + 1] = clamp(gg, 0, 255); D[o + 2] = clamp(bb, 0, 255); D[o + 3] = clamp(al * 255, 0, 255);
+  }
+  g.putImageData(im, 0, 0);
+  EYE_CACHE.set(key, c);
+  return c;
+}
+//   at：体に厚みがあるとき、目の場所（3D から計算）・見える向き k（1 真横 〜 0 ふちから）・ひとみの向き dir
+function drawEye(g, f, T, pts, us, A, V, SL, facingLeft, belly, flat, a, at) {
   const E = T.S.eye;
-  const p = ptAt(pts, us, E.u);
-  const sc = p.s * V.ppc * V.sy * SL;
-  const vy = (belly ? -E.v : E.v) * sc * (1 - flat * 0.62);
-  const x = p.X, y = p.Y + vy;
+  let x, y, sc, kx;
+  if (at) { sc = at.s * V.ppc * V.sy * SL; x = at.x; y = at.y; kx = at.k; }
+  else {
+    const p = ptAt(pts, us, E.u);
+    sc = p.s * V.ppc * V.sy * SL;
+    x = p.X; y = p.Y + (belly ? -E.v : E.v) * sc * (1 - flat * 0.62);
+    kx = clamp(Math.abs(Math.cos(A.yaw)) * 1.05, 0.35, 1);
+  }
   const r = E.r * sc;
   if (r < 0.6) return;
-  const rx = r * clamp(Math.abs(Math.cos(A.yaw)) * 1.05, 0.35, 1), ry = r * (1 - flat * 0.5);
+  const rx = r * kx, ry = r * (1 - flat * 0.5);
   let ir = EYE_IRIS[f.sp] || EYE_IRIS.guppy;
   if (f.sp === 'guppy' && f.gen.v === 'albino') ir = [[230, 90, 100], [150, 30, 40], null];
   if (f.sp === 'discus' && f.gen.v === 'snowwhite') ir = [[240, 60, 60], [150, 20, 20], null];
-  const dir = facingLeft ? -1 : 1;
+  const dir = at ? at.dir : (facingLeft ? -1 : 1);
+  // 目の絵は前もって1枚に描いておき（eyeSprite）、のばして置く。頭が右を向くときは左右を反転
+  const spr = eyeSprite(f.sp, ir, r);
   g.globalAlpha = a;
-  // 虹彩：金属のような輪（上が明るい）
-  const gr = g.createRadialGradient(x, y - ry * 0.2, rx * 0.5, x, y, rx);
-  gr.addColorStop(0, `rgb(${ir[0][0]},${ir[0][1]},${ir[0][2]})`); gr.addColorStop(1, `rgb(${ir[1][0]},${ir[1][1]},${ir[1][2]})`);
-  g.fillStyle = gr;
-  g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); g.fill();
-  if (ir[2]) {   // 上半分の色（ネオンの青・エンゼルの赤など）
-    g.strokeStyle = `rgba(${ir[2][0]},${ir[2][1]},${ir[2][2]},0.7)`; g.lineWidth = Math.max(0.4, r * 0.22);
-    g.beginPath(); g.ellipse(x, y, rx * 0.86, ry * 0.86, 0, Math.PI * 1.08, Math.PI * 1.92); g.stroke();
-  }
-  // ふち
-  g.strokeStyle = 'rgba(10,12,14,0.35)'; g.lineWidth = Math.max(0.3, r * 0.08);
-  g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); g.stroke();
-  // ひとみ：大きくて黒い（少し前寄り）
-  g.fillStyle = '#030405';
-  g.beginPath(); g.ellipse(x + dir * rx * 0.05, y + ry * 0.03, rx * 0.7, ry * 0.7, 0, 0, Math.PI * 2); g.fill();
+  g.save(); g.translate(x, y); if (dir > 0) g.scale(-1, 1);
+  g.drawImage(spr, -rx * EYE_PAD, -ry * EYE_PAD, rx * EYE_PAD * 2, ry * EYE_PAD * 2);
+  g.restore();
   if (f.dead) {
     const dd = 0.55 + (f.dead.decay || 0) * 0.4;
     const cg2 = g.createRadialGradient(x, y, 0, x, y, rx);
     cg2.addColorStop(0, `rgba(230,232,226,${dd})`); cg2.addColorStop(1, `rgba(200,205,200,${dd * 0.8})`);
     g.fillStyle = cg2;
     g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); g.fill();
-  } else {
-    // 角膜の光：小さく、やわらかく
-    const hx = x - dir * rx * 0.28, hy = y - ry * 0.34, hr = Math.max(0.5, r * 0.2);
-    const hg = g.createRadialGradient(hx, hy, 0, hx, hy, hr);
-    hg.addColorStop(0, 'rgba(255,255,255,0.95)'); hg.addColorStop(1, 'rgba(255,255,255,0)');
-    g.fillStyle = hg; g.beginPath(); g.arc(hx, hy, hr, 0, Math.PI * 2); g.fill();
-    g.strokeStyle = 'rgba(255,255,255,0.16)'; g.lineWidth = Math.max(0.3, r * 0.08);
-    g.beginPath(); g.ellipse(x, y, rx * 0.82, ry * 0.82, 0, Math.PI * 0.15, Math.PI * 0.75); g.stroke();
   }
   g.globalAlpha = 1;
 }
-function drawPectoral(g, f, T, pts, us, A, V, SL, facingLeft, a) {
+function drawPectoral(g, f, T, pts, us, A, V, SL, facingLeft, a, shift) {
   const pe = T.S.pect;
   if (!pe) return;
   const p = ptAt(pts, us, pe.u);
   const sc = p.s * V.ppc * V.sy * SL;
   const dir = facingLeft ? 1 : -1;  // 尾の方向（画面の左右）
-  const x = p.X, y = p.Y + pe.v * sc * (A.roll > 0.5 ? -1 : 1);
+  const x = p.X + (shift || 0), y = p.Y + pe.v * sc * (A.roll > 0.5 ? -1 : 1);
   const clampK = f.hp < 35 || (f.stress || 0) > 70 ? 0.4 : 1;
   const beat = Math.sin(A.pphase || 0) * 0.5 * clampK;
   const L = pe.l * sc * (pe.dumbo ? 1 : 1) * Math.abs(Math.cos(A.yaw) * 0.6 + 0.4);
@@ -2290,55 +2493,6 @@ function drawPectoral(g, f, T, pts, us, A, V, SL, facingLeft, a) {
   }
   g.globalAlpha = 1;
 }
-// 正面・うしろから見た形（体の厚み・左右の目・たてのヒレ）
-function drawFishEnd(g, f, T, pts, us, A, V, SL, k, alpha, sy) {
-  const p = ptAt(pts, us, 0.42);
-  const sc = p.s * V.ppc * V.sy * SL;
-  const S0 = T.S, col = T.col;
-  let hu = 0, hl = 0;
-  for (let u = 0.1; u <= 0.9; u += 0.1) { hu = Math.min(hu, S0.up(u)); hl = Math.max(hl, S0.lo(u)); }
-  const rx = Math.max(0.8, S0.width * sc), ryu = -hu * sc, ryl = hl * sc;
-  const cx = p.X, cyy = p.Y + (hl + hu) / 2 * sc;
-  const toward = sy < 0; // こちらに向かってくる（顔が見える）
-  g.globalAlpha = alpha * k;
-  // たてのヒレ（うすい）
-  const fins = S0.fins;
-  const dor = fins.find(x => x.k === 'dorsal'), ana = fins.find(x => x.k === 'anal'), cau = fins.find(x => x.k === 'caudal');
-  g.fillStyle = col.fin || 'rgba(220,220,220,0.3)';
-  const finV = (fn, sgn) => {
-    if (!fn) return;
-    const h = Math.max(...fn.edge.map(e => Math.abs(e[1]))) * sc;
-    g.beginPath(); g.moveTo(cx - rx * 0.25, cyy); g.lineTo(cx + Math.sin(A.phase) * rx * 0.2, cyy + sgn * h); g.lineTo(cx + rx * 0.25, cyy); g.fill();
-  };
-  finV(dor, -1); finV(ana, 1);
-  if (!toward && cau) { // 尾びれがうしろに見える
-    const h = Math.max(...cau.edge.map(e => Math.abs(e[1]))) * sc;
-    const sw = Math.sin(A.phase) * rx * 1.4;
-    g.beginPath(); g.moveTo(cx + sw - rx * 0.12, cyy - h); g.lineTo(cx + sw + rx * 0.12, cyy - h); g.lineTo(cx + sw + rx * 0.12, cyy + h); g.lineTo(cx + sw - rx * 0.12, cyy + h); g.fill();
-  }
-  // 体
-  const gr = g.createLinearGradient(cx - rx, 0, cx + rx, 0);
-  gr.addColorStop(0, col.back); gr.addColorStop(0.5, col.side); gr.addColorStop(1, col.back);
-  g.fillStyle = gr;
-  g.beginPath(); g.ellipse(cx, cyy, rx, (ryu + ryl) / 2, 0, 0, Math.PI * 2); g.fill();
-  const g2 = g.createLinearGradient(0, cyy - ryu, 0, cyy + ryl);
-  g2.addColorStop(0, 'rgba(0,0,0,0.25)'); g2.addColorStop(0.5, 'rgba(255,255,255,0.1)'); g2.addColorStop(1, 'rgba(255,255,255,0.2)');
-  g.fillStyle = g2; g.fill();
-  if (toward) {
-    // 両目と口
-    const E = S0.eye, er = E.r * sc;
-    for (const s of [-1, 1]) {
-      g.fillStyle = '#0a0c0e';
-      g.beginPath(); g.ellipse(cx + s * rx * 0.92, cyy + (E.v - (hl + hu) / 2) * sc, er * 0.45, er, 0, 0, Math.PI * 2); g.fill();
-      g.fillStyle = f.dead ? 'rgba(220,220,215,0.8)' : 'rgba(255,255,255,0.8)';
-      g.beginPath(); g.arc(cx + s * rx * 0.92, cyy + (E.v - (hl + hu) / 2) * sc - er * 0.4, Math.max(0.4, er * 0.2), 0, Math.PI * 2); g.fill();
-    }
-    g.fillStyle = 'rgba(30,20,20,0.6)';
-    g.beginPath(); g.ellipse(cx, cyy + ryl * 0.1, rx * 0.3, rx * 0.22 * (1 + Math.sin(performance.now() / 300) * 0.3), 0, 0, Math.PI * 2); g.fill();
-  }
-  g.globalAlpha = 1;
-}
-
 // ---------------------------------------------------------------------------
 // 1匹の「写真」（図鑑・魚の一覧・お店で使う）
 // ---------------------------------------------------------------------------
@@ -2367,7 +2521,7 @@ function fishPortrait(canvas, f, opt) {
   const ppc = SLpx / SL;
   const t = opt.t == null ? performance.now() / 1000 : opt.t;
   const cxu = (1 + shape.cap) / 2 - 0.42;
-  const A = { x: 0, y: 0, z: 0, yaw: Math.PI + (opt.turn || 0), pitch: 0, phase: t * 2 * Math.PI * (opt.beat || 1.2), amp: opt.amp == null ? 0.05 : opt.amp, bend: 0, roll: f.dead && (f.dead.decay || 0) > 0.15 ? 1 : 0, flat: 0, alpha: 1,
+  const A = { x: 0, y: 0, z: 0, yaw: Math.PI + (opt.turn || 0), pitch: 0, phase: t * 2 * Math.PI * (opt.beat || 1.2), amp: opt.amp == null ? 0.05 : opt.amp, bend: opt.bend || 0, roll: f.dead && (f.dead.decay || 0) > 0.15 ? 1 : 0, flat: 0, alpha: 1,
     iri: 0.35 + 0.25 * Math.sin(t * 1.3), dark: 0, pphase: t * 6, flow: 0.6 };
   const V = { proj: (x, y, z) => ({ X: x * ppc, Y: -y * ppc, s: 1 }), ox: W / 2 - cxu * SLpx, oy: H / 2 - (ymin + ymax) / 2 * SLpx, sx: 1, sy: 1, ppc };
   drawFish(g, f, A, V);
@@ -2444,21 +2598,21 @@ const HL = Math.hypot(HX, HY, HZ);
 // --- 種類ごとの「皮ふ」の設定 ----------------------------------------------------
 //   scale：うろこの大きさ（体長に対して）・sa：うろこのふちの濃さ・flat：体の平たさ（大きいほど平たい）
 const SKIN = {
-  neon: { scale: 0.045, sa: 0.18, flat: 1.4, mel: 0.6 },
+  neon: { scale: 0.045, sa: 0.1, flat: 1.4, mel: 0.45, amb: 0.6, lit: 1.16, gloss: 0.8 },
   guppy: { scale: 0.05, sa: 0.22, flat: 1.3, mel: 0.5 },
   platy: { scale: 0.055, sa: 0.2, flat: 1.4, mel: 0.3 },
   cory: { scale: 0, sa: 0, flat: 1.0, mel: 0.1 },
   oto: { scale: 0, sa: 0, flat: 1.1, mel: 0.6 },
   betta: { scale: 0.06, sa: 0.32, flat: 1.5, mel: 0.3 },
-  angel: { scale: 0.034, sa: 0.1, flat: 3.0, mel: 0.15 },
-  discus: { scale: 0, sa: 0, flat: 3.2, mel: 0.05 },
-  cardinal: { scale: 0.045, sa: 0.18, flat: 1.4, mel: 0.6 },
+  angel: { scale: 0.034, sa: 0.1, flat: 3.0, mel: 0.15, gloss: 0.7 },
+  discus: { scale: 0, sa: 0, flat: 5.5, mel: 0.05, gloss: 0.45, rim: 0.08 },   // 平たい円ばん：ふちを暗くしない（ヒレと体が1つの円に見える）
+  cardinal: { scale: 0.045, sa: 0.1, flat: 1.4, mel: 0.45, amb: 0.6, lit: 1.16, gloss: 0.8 },
   rummy: { scale: 0.045, sa: 0.2, flat: 1.4, mel: 0.3 },
   ram: { scale: 0.05, sa: 0.18, flat: 2.0, mel: 0.2 },
-  pearl: { scale: 0.035, sa: 0.12, flat: 2.2, mel: 0.15 },
-  altum: { scale: 0.03, sa: 0.1, flat: 3.0, mel: 0.15 },
+  pearl: { scale: 0.035, sa: 0.12, flat: 2.2, mel: 0.15, gloss: 0.6 },
+  altum: { scale: 0.03, sa: 0.1, flat: 3.0, mel: 0.15, gloss: 0.7 },
   pleco: { scale: 0, sa: 0, flat: 0.8, mel: 0 },
-  arowana: { scale: 0.085, sa: 0.42, flat: 1.6, mel: 0.05 }
+  arowana: { scale: 0, sa: 0, flat: 1.6, mel: 0 }      // うろこは arowanaScale（大きなうろこが重なる）
 };
 
 // 品種などから、計算に使う色をそろえる
@@ -2467,11 +2621,11 @@ function skinSetup(P) {
   const K = { m: P.col.m };
   if (sp === 'neon' || sp === 'cardinal') {
     const ih0 = 222 - g.irid * 34;
-    K.stripe = hslRgb(ih0, 0.95, 0.5); K.stripe2 = hslRgb(ih0 - 40, 1, 0.62);
-    K.red = [205 * (0.75 + g.red * 0.25), 22, 38];
-    K.back = [86, 82, 56]; K.belly = [208, 212, 210];
+    K.stripe = hslRgb(ih0 + 4, 0.95, 0.42); K.stripe2 = hslRgb(ih0 - 24, 1, 0.6);
+    K.red = [228 * (0.8 + g.red * 0.2), 30, 36];
+    K.back = [96, 88, 60]; K.belly = [212, 216, 214];
     if (v === 'golden') { K.stripe = [230, 220, 170]; K.stripe2 = [255, 245, 200]; K.back = [170, 160, 110]; K.belly = [235, 232, 215]; K.red = [230, 150, 140]; }
-    if (sp === 'cardinal') { K.red = [220 * (0.8 + g.red * 0.2), 24, 36]; if (v === 'platinum') { K.back = [200, 200, 190]; K.belly = [240, 240, 236]; K.red = [235, 200, 195]; K.stripe = hslRgb(ih0, 0.5, 0.75); } }
+    if (sp === 'cardinal') { K.red = [236 * (0.85 + g.red * 0.15), 30, 34]; if (v === 'platinum') { K.back = [200, 200, 190]; K.belly = [240, 240, 236]; K.red = [235, 200, 195]; K.stripe = hslRgb(ih0, 0.5, 0.75); } }
   } else if (sp === 'rummy') {
     const gd = v === 'golden';
     K.back = gd ? [200, 180, 120] : [128, 132, 104]; K.belly = gd ? [240, 232, 205] : [222, 224, 214];
@@ -2486,16 +2640,22 @@ function skinSetup(P) {
     K.belly = [238, 205, 175];
     K.finC = v === 'electric' ? [90, 150, 235] : v === 'gold' ? [240, 190, 90] : [225, 175, 100];
   } else if (sp === 'pearl') {
-    K.back = [96, 82, 62]; K.belly = [228, 218, 200];
+    K.back = [84, 72, 62]; K.side = [150, 136, 128]; K.belly = [222, 212, 206];
   } else if (sp === 'altum') {
     K.back = [150, 145, 120]; K.side = [205, 202, 190]; K.belly = [232, 230, 222]; K.barA = g.bars;
-    K.bars = [[0.14, 0.07], [0.47, 0.1], [0.8, 0.07], [0.3, 0.018], [0.64, 0.018]];
+    K.bars = [[0.14, 0.07], [0.47, 0.1], [0.8, 0.07], [0.3, 0.018], [0.64, 0.018]]; K.hb = 0.45; K.barC = [58, 36, 24];
   } else if (sp === 'pleco') {
     // しまは種の番号でゆがみがちがう（1匹ずつちがう模様）
   } else if (sp === 'arowana') {
     const rd = { superred: [[205, 28, 30], [190, 30, 26]], chili: [[230, 70, 24], [220, 70, 30]], blood: [[150, 12, 24], [135, 16, 24]] }[v] || [[205, 28, 30], [190, 30, 26]];
     K.rim = rd[0]; K.fin = rd[1]; K.redK = 0.55 + g.red * 0.45;
-    K.back = [150, 140, 80]; K.belly = [232, 215, 170]; K.top = [60, 72, 40];
+    K.back = [128, 124, 74]; K.belly = [236, 222, 190]; K.top = [46, 58, 34];
+    K.silver = [226, 214, 186];
+    // うろこの列：体にそって6列。尾のほうは体が細くなるので、うろこも小さくなる（1列 約22枚）
+    const S0 = P.S, hh = uu => S0.lo(uu) - S0.up(uu), h0 = hh(0.45);
+    const tab = new Float32Array(202); let X = 0;
+    for (let i = 0; i <= 201; i++) { tab[i] = X; const uu = Math.min(1, i / 200); X += (1 / 200) / (0.041 * clamp(hh(uu) / h0, 0.42, 1)); }
+    K.scX = tab; K.scX0 = tab[44] - 0.3; K.rows = 5.4;
   } else if (sp === 'guppy') {
     K.h1 = hslRgb(g.h1, 0.85 * g.sat, 0.48); K.h1d = hslRgb(g.h1, 0.8 * g.sat, 0.25); K.h1l = hslRgb(g.h1 + 12, 0.9 * g.sat, 0.68);
     K.h2 = hslRgb(g.h2, 0.85 * g.sat, 0.52);
@@ -2542,7 +2702,7 @@ function skinSetup(P) {
     const map = { wild: [[150, 148, 120], [208, 208, 196], [232, 232, 224], 1], marble: [[190, 190, 180], [222, 222, 214], [238, 238, 232], 0.35], zebra: [[150, 148, 120], [208, 208, 196], [232, 232, 224], 1],
       gold: [[200, 160, 70], [226, 200, 130], [238, 225, 185], 0], black: [[20, 20, 24], [30, 30, 36], [42, 42, 48], 0], platinum: [[215, 222, 228], [236, 240, 244], [246, 248, 250], 0] }[v] || [[150, 148, 120], [208, 208, 196], [232, 232, 224], 1];
     K.back = map[0]; K.side = map[1]; K.belly = map[2]; K.barA = map[3] * g.bars;
-    K.bars = [[0.13, 0.085], [0.46, 0.11], [0.8, 0.085]];
+    K.bars = [[0.13, 0.085], [0.46, 0.11], [0.8, 0.085]]; K.hb = 0.4; K.barC = [22, 20, 18];
     if (v === 'zebra' || g.extra > 0.75) K.bars.push([0.3, 0.045], [0.63, 0.045]);
   } else if (sp === 'discus') {
     const h = g.hue;
@@ -2564,17 +2724,35 @@ function skinSetup(P) {
 // --- 体の色（種類ごと）。o.u, o.yb（体長の単位）, o.v（-1 背 〜 1 腹）, o.yu, o.yl を見て o.r,g,b,a,metal,irid,ir,ig,ib を決める ---
 const BODY = {
   neon(o, P, K) {
-    const g = P.f.gen, m = K.m, u = o.u, yb = o.yb;
+    const g = P.f.gen, m = K.m, u = o.u, yb = o.yb, card = P.f.sp === 'cardinal';
     const yc = o.yu + (o.yl - o.yu) * 0.36 - 0.005;
     const w = (0.042 + g.stripe * 0.022) / 2;
     const taper = u < 0.17 || u > 0.85 ? 0 : Math.min(1, (u - 0.17) / 0.06, (0.85 - u) / 0.12 + 0.25);
-    if (yb < yc) { const k = sst(o.yu, yc, yb); o.r = lerp(62, K.back[0], k); o.g = lerp(58, K.back[1], k); o.b = lerp(40, K.back[2], k); o.metal = 0.22; o.mel = 1; }
-    else { const k = sst(yc, o.yl, yb); o.r = lerp(170, K.belly[0], k); o.g = lerp(176, K.belly[1], k); o.b = lerp(172, K.belly[2], k); o.metal = 0.62; o.a = 0.86; o.mel = 0.1; }
-    const r0 = P.f.sp === 'cardinal' ? 0.16 : 0.5 - g.redLen * 0.14;   // カージナルは赤が前までつながる
-    const rk = sst(r0, r0 + 0.08, u) * sst(yc + w * 0.1, yc + w + 0.02, yb) * (0.25 + 0.75 * m);
-    if (rk > 0) { mixc(o, K.red, rk); o.metal = lerp(o.metal, 0.18, rk); o.a = lerp(o.a, 1, rk); o.mel *= 1 - rk; }
-    const sk = taper > 0 ? sst(w * taper + 0.008, w * taper - 0.003, Math.abs(yb - yc)) * (0.35 + 0.65 * m) : 0;
-    if (sk > 0) { mixc(o, K.stripe, sk); o.metal = lerp(o.metal, 0.75, sk); o.a = 1; o.irid = sk; o.ir = K.stripe2[0]; o.ig = K.stripe2[1]; o.ib = K.stripe2[2]; o.mel *= 1 - sk; }
+    const aa = 1.2 / P.ppu;
+    // 線より上：オリーブがかった茶色（少しすける）。線より下：銀白
+    if (yb < yc) { const k = sst(o.yu, yc, yb); o.r = lerp(70, K.back[0], k); o.g = lerp(64, K.back[1], k); o.b = lerp(44, K.back[2], k); o.metal = 0.2; o.mel = 1; }
+    else { const k = sst(yc, o.yl, yb); o.r = lerp(188, K.belly[0], k); o.g = lerp(194, K.belly[1], k); o.b = lerp(194, K.belly[2], k); o.metal = 0.48; o.a = 0.9; o.mel = 0.1; }
+    // 赤：カージナルは頭のうしろから尾まで、ネオンは体のまん中から尾まで（線より下ぜんぶ）
+    const r0 = card ? 0.16 : 0.5 - g.redLen * 0.14;
+    const rk = sst(r0, r0 + 0.08, u) * sst(yc + w * 0.2, yc + w + 0.012, yb) * (0.3 + 0.7 * m);
+    if (rk > 0) {
+      // 赤は腹のふちに向かって少し濃く、線のすぐ下は明るい（平らな赤一色に見えないように）
+      const dv = sst(0.25, 1.05, o.v), up = sst(yc + w + 0.05, yc + w + 0.01, yb);
+      const rc = [K.red[0] * (1 - dv * 0.3) + up * 14, K.red[1] * (1 - dv * 0.4) + up * 8, K.red[2] * (1 - dv * 0.2) + up * 6];
+      mixc(o, rc, rk); o.metal = lerp(o.metal, 0.08, rk); o.a = lerp(o.a, 1, rk); o.mel *= 1 - rk; o.scl = 1 - rk * 0.45;
+    }
+    // 青い線：ふちは濃い青、まん中は明るい水色（銀色の反射で白くとばない）
+    const ww = w * taper;
+    // 線のまわりのうすい青い光（光る線に見える）
+    const halo = taper > 0 ? sst(ww + 0.03, ww, Math.abs(yb - yc)) * 0.22 * m : 0;
+    if (halo > 0) { mixc(o, K.stripe, halo); o.irid = Math.max(o.irid || 0, halo * 0.6); o.ir = K.stripe[0]; o.ig = K.stripe[1]; o.ib = K.stripe[2]; }
+    const sk = taper > 0 ? sst(ww + aa + 0.004, ww - aa - 0.001, Math.abs(yb - yc)) * (0.35 + 0.65 * m) : 0;
+    if (sk > 0) {
+      const core = sst(ww * 0.95, ww * 0.15, Math.abs(yb - (yc - ww * 0.12)));
+      const c = [lerp(K.stripe[0], K.stripe2[0], core), lerp(K.stripe[1], K.stripe2[1], core), lerp(K.stripe[2], K.stripe2[2], core)];
+      mixc(o, c, sk); o.metal = lerp(o.metal, 0.22, sk); o.a = 1;
+      o.irid = sk * (0.55 + 0.45 * core); o.ir = K.stripe2[0]; o.ig = K.stripe2[1]; o.ib = K.stripe2[2]; o.mel *= 1 - sk; o.scl = 1 - sk * 0.85;
+    }
     if (g.v === 'diamond' && yb < yc + 0.01 && u > 0.05) {
       const n = pn(u * 40 + K.sx, yb * 40 + K.sy);
       if (n > 0.35) { const k = sst(0.35, 0.6, n) * 0.8; mixc(o, K.stripe2, k); o.irid = Math.max(o.irid, k); o.ir = 160; o.ig = 230; o.ib = 255; o.metal = 0.8; }
@@ -2666,7 +2844,10 @@ const BODY = {
     const k = sst(-0.9, 0.7, o.v);
     o.r = lerp(K.back[0], K.side[0], k); o.g = lerp(K.back[1], K.side[1], k); o.b = lerp(K.back[2], K.side[2], k);
     if (o.v > 0.5) mixc(o, K.belly, sst(0.5, 1, o.v));
-    o.metal = v === 'black' ? 0.25 : 0.62; o.mel = 0.15;
+    o.metal = v === 'black' ? 0.22 : 0.44; o.mel = 0.15;
+    // 背中は黄土色がかり、目の上は少し赤い（ワイルド）
+    if (P.f.sp === 'angel' && (v === 'wild' || v === 'zebra')) { const t = sst(0.2, 0.05, u) * sst(0.0, -0.6, o.v); mixc(o, [170, 110, 60], t * 0.45); }
+    const nn = fbm2(u * 4 + K.sx, yb * 4 + K.sy, 2); o.r *= 0.96 + nn * 0.08; o.g *= 0.96 + nn * 0.08; o.b *= 0.96 + nn * 0.08;
     angelBarsPx(o, u, yb, K, P.f, 1);
     if (v === 'marble') { const n = fbm2(u * 5 + K.sx, yb * 5 + K.sy, 4); const t = sst(0.02 + (g.marble - 0.5) * 0.1, 0.14, n); mixc(o, [14, 14, 16], t * 0.9); o.metal *= 1 - t * 0.6; }
     if (v === 'gold') { const t = sst(0.25, 0.05, Math.hypot(u - 0.16, yb + 0.3)); mixc(o, [255, 120, 20], t * 0.75); }
@@ -2706,79 +2887,166 @@ const BODY = {
     if (bk > 0) mixc(o, f.sex === 'f' ? [235, 105, 140] : [238, 120, 50], bk * (f.sex === 'f' ? 0.75 : 0.5));
   },
   pearl(o, P, K) {
-    const f = P.f, g = f.gen, u = o.u, yb = o.yb;
-    const k = sst(-0.8, 0.9, o.v);
-    o.r = lerp(K.back[0], K.belly[0], k); o.g = lerp(K.back[1], K.belly[1], k); o.b = lerp(K.back[2], K.belly[2], k);
-    o.metal = 0.35; o.mel = 0.2;
-    // 口から尾のつけ根までの黒いジグザグの線
-    const yc = (o.yu + o.yl) * 0.5 + 0.01 + Math.sin(u * 38 + K.sx) * 0.006 + pn(u * 9 + K.sx, 2) * 0.008;
-    const lk = sst(0.016 * g.line + 0.008, 0.008 * g.line, Math.abs(yb - yc)) * sst(0.1, 0.18, u) * sst(1.0, 0.93, u);
-    // 真珠の点
-    const w = worley(u * 30 * (0.8 + g.dens * 0.4) + K.sx, yb * 30 + K.sy, 31);
-    const pk = sst(0.26 * g.pearl, 0.14 * g.pearl, w[0]) * sst(0.0, 0.12, u) * (1 - lk);
-    if (pk > 0) { mixc(o, [252, 250, 242], pk * 0.9); o.metal = lerp(o.metal, 0.7, pk); o.irid = pk * 0.5; o.ir = 230; o.ig = 240; o.ib = 255; }
-    if (lk > 0) mixc(o, [22, 18, 16], lk * 0.85);
-    // 尾のつけ根の黒い点
-    const tb = sst(1, 0.7, Math.hypot((u - 0.94) / 0.05, (yb - yc) / 0.045));
-    if (tb > 0) mixc(o, [20, 16, 14], tb * 0.85);
+    const f = P.f, g = f.gen, u = o.u, yb = o.yb, v = o.v;
+    const k = sst(-0.85, 0.2, v), k2 = sst(0.2, 0.95, v);
+    o.r = lerp(lerp(K.back[0], K.side[0], k), K.belly[0], k2); o.g = lerp(lerp(K.back[1], K.side[1], k), K.belly[1], k2); o.b = lerp(lerp(K.back[2], K.side[2], k), K.belly[2], k2);
+    o.metal = 0.22; o.mel = 0.25;
+    // 口から目を通って尾のつけ根までの黒い線：うしろ半分はとぎれとぎれ、最後に黒い点
+    const yc = (o.yu + o.yl) * 0.5 + 0.012 + Math.sin(u * 30 + K.sx) * 0.005 + pn(u * 8 + K.sx, 2) * 0.008;
+    const wl = 0.011 * g.line + 0.005, aaL = 1.2 / P.ppu;
+    let lk = sst(wl + aaL, wl - aaL, Math.abs(yb - yc)) * sst(0.0, 0.05, u) * sst(1.0, 0.94, u);
+    const brk = 0.5 + 0.5 * Math.sin(u * 52 + pn(u * 6 + K.sy, 4) * 3);
+    lk *= lerp(1, sst(0.35, 0.6, brk), sst(0.42, 0.62, u));
+    // 真珠の点：まるい白い点がびっしり。腹と頭のほうは小さく・うすい
+    const sc = 27 * (0.85 + g.dens * 0.3) * (1 + 0.45 * sst(0.26, 0.06, u));
+    const w = worley(u * sc + K.sx, yb * sc + K.sy, 31);
+    const f1 = w[0], rad = 0.33 * g.pearl, aa = sc / P.ppu * 1.1;
+    const pk = sst(rad + aa, rad - aa, f1) * sst(0.03, 0.12, u) * (1 - 0.75 * sst(0.35, 0.95, v)) * (1 - lk);
+    if (pk > 0) {
+      const c = sst(rad, 0, f1);
+      mixc(o, [lerp(222, 252, c), lerp(222, 250, c), lerp(232, 244, c)], pk * 0.9);
+      o.metal = lerp(o.metal, 0.5, pk); o.irid = pk * 0.45; o.ir = 225; o.ig = 235; o.ib = 255;
+    }
+    // 点のあいだは少し暗い（あみの目のように見える）
+    const net = (1 - pk) * 0.18 * (1 - k2); o.r *= 1 - net; o.g *= 1 - net; o.b *= 1 - net;
+    if (lk > 0) { mixc(o, [20, 16, 14], lk * 0.9); o.irid *= 1 - lk; }
+    const tb = sst(1, 0.7, Math.hypot((u - 0.95) / 0.045, (yb - yc) / 0.04));
+    if (tb > 0) mixc(o, [20, 16, 14], tb * 0.88);
     // オス：のどから胸がオレンジ〜赤
-    if (f.sex === 'm') { const ok = sst(0.1, 0.6, o.v) * sst(0.08, 0.2, u) * sst(0.55, 0.35, u) * K.m; if (ok > 0) mixc(o, [232, 92, 40], ok * 0.78); }
+    if (f.sex === 'm') { const ok = sst(0.1, 0.6, v) * sst(0.06, 0.18, u) * sst(0.56, 0.36, u) * K.m; if (ok > 0) { mixc(o, [232, 88, 38], ok * 0.8); o.irid *= 1 - ok * 0.6; } }
   },
   altum(o, P, K) { BODY.angel(o, P, K); },
   pleco(o, P, K) {
     const g = P.f.gen, u = o.u, yb = o.yb;
-    const s = plecoStripe(u, yb, K, g);
+    const s = plecoStripe(u, yb, K, g, P.ppu);
     const k = sst(-0.8, 0.9, o.v);
     o.r = lerp(lerp(222, 238, k), 14, s); o.g = lerp(lerp(226, 240, k), 14, s); o.b = lerp(lerp(232, 244, k), 18, s);
     o.metal = 0.08; o.mel = 0;
     // よろいの板（コリドラスと同じ）
-    if (u > 0.3) { const pu = (u - 0.3) / 0.055, fr = pu - Math.floor(pu + yb * 0.6); o.bump = (fr - 0.5) * 0.1; const line = sst(0.06, 0, Math.min(fr, 1 - fr)) * 0.12; o.r *= 1 - line; o.g *= 1 - line; o.b *= 1 - line; }
+    if (u > 0.3) { const pu = (u - 0.3) / 0.055, fr = pu - Math.floor(pu + yb * 0.6); o.bump = Math.sin(fr * Math.PI * 2) * 0.03 * sst(0.3, 0.36, u); const line = sst(0.05, 0, Math.min(fr, 1 - fr)) * 0.06 * sst(0.3, 0.36, u); o.r *= 1 - line; o.g *= 1 - line; o.b *= 1 - line; }
     // 小さなとげでざらざら
     const n = pn(u * 120 + K.sx, yb * 120 + K.sy); if (n > 0.5) { const t = (n - 0.5) * 0.25; o.r *= 1 - t; o.g *= 1 - t; o.b *= 1 - t; }
   },
   arowana(o, P, K) {
-    const u = o.u, yb = o.yb;
-    const k = sst(-0.9, 0.9, o.v);
+    const u = o.u, v = o.v, m = K.m;
+    const k = sst(-0.95, 0.9, v);
     o.r = lerp(K.back[0], K.belly[0], k); o.g = lerp(K.back[1], K.belly[1], k); o.b = lerp(K.back[2], K.belly[2], k);
-    o.metal = 0.78; o.mel = 0.05;
-    // うろこのふちが赤い（紅龍）。並びは bodyPixels のうろこと同じ
-    if (u > 0.2) {
-      const sc = SKIN.arowana.scale, yy = yb - (o.yu + o.yl) / 2;
-      const rowH = sc * 0.6, colW = sc * 0.74;
-      const ry = (yy + 2) / rowH, row = Math.floor(ry);
-      const cx = u / colW + (row & 1) * 0.5, col = Math.floor(cx);
-      const a = cx - col, bb = ry - row;
-      const dd = Math.hypot((a - 0.15) / 0.85, (bb - 0.5) / 0.62);
-      const rim = sst(0.5, 0.9, dd) * K.redK * K.m * sst(-0.95, 0.1, o.v + 0.25);
-      if (rim > 0) { mixc(o, K.rim, rim); o.metal = lerp(o.metal, 0.45, rim); }
+    o.metal = 0.54; o.mel = 0;
+    // 頭：うろこがなく、骨の板。えらぶたは赤〜金（紅龍）
+    const hs = sst(0.205, 0.24, u);
+    if (hs < 1) {
+      const n = fbm2(u * 26 + K.sx, v * 3 + K.sy, 3);
+      mixc(o, K.silver, (0.35 + n * 0.25) * sst(-0.7, -0.1, v) * (1 - hs));
+      // えらぶたの形（まん中がうしろへふくらむ丸い板）にそって、まだらに赤い
+      const gx = (u - 0.163 - 0.018 * (1 - v * v)) / 0.052, gy = (v - 0.28) / 0.78;
+      const gill = sst(1, 0.45, gx * gx + gy * gy) * (0.7 + n * 0.5) * K.redK * m;
+      if (gill > 0) { mixc(o, K.rim, gill * 0.7); o.metal = lerp(o.metal, 0.5, gill); }
+      const cheek = sst(0.03, 0.08, u) * sst(0.12, 0.09, u) * sst(-0.2, 0.4, v) * K.redK * m;   // ほおも少し赤い
+      if (cheek > 0) mixc(o, K.rim, cheek * 0.45);
     }
-    // えらぶた・頭も赤く
-    const gill = sst(0.24, 0.15, u) * sst(0.04, 0.1, u) * sst(-0.6, 0.2, o.v) * K.redK * K.m;
-    if (gill > 0) mixc(o, K.rim, gill * 0.8);
-    // 背中は暗い緑がかった色
-    if (o.v < -0.55) { mixc(o, K.top, sst(-0.55, -0.92, o.v) * 0.8); o.metal *= 0.6; }
+    // 大きなうろこ：うしろのふちが赤い。前のうろこの下のところはかげ、まん中は鏡のように光る
+    if (hs > 0) {
+      const sc = arowanaScale(u, v, K);
+      const rowF = clamp((sc.row + 0.5) / K.rows, 0, 1);
+      const flash = ih(sc.col, sc.row, 5);
+      const top = sst(0.34, 0.08, rowF);                    // 背中の列は暗い緑
+      const cen = [lerp(K.silver[0], K.top[0] * 1.6, top), lerp(K.silver[1], K.top[1] * 1.6, top), lerp(K.silver[2], K.top[2] * 1.4, top)];
+      mixc(o, cen, hs * (0.75 - Math.abs(v) * 0.15));
+      const redRow = K.redK * m * sst(0.08, 0.4, rowF);     // 赤は5列目・6列目まで（背中の列はうすい）
+      if (redRow > 0) mixc(o, K.rim, redRow * 0.4 * hs);    // うろこの地も少し赤い（色がのった紅龍）
+      const frame = sst(0.46, 0.84, sc.s) * hs;
+      if (frame > 0) { mixc(o, top > 0.5 ? [30, 38, 24] : K.rim, frame * (top > 0.5 ? 0.6 : 0.4 + redRow * 0.55)); o.metal = lerp(o.metal, 0.3, frame); }
+      o.metal *= 1 - top * 0.45;
+      const sh = sst(0.24, 0.0, sc.s) * hs;
+      if (sh > 0) { o.r *= 1 - sh * 0.55; o.g *= 1 - sh * 0.58; o.b *= 1 - sh * 0.55; o.metal *= 1 - sh * 0.5; }
+      o.metal *= 0.75 + flash * 0.35;
+      // うろこ1枚ずつの細かいもよう（本物のうろこ）：根もと（かくれた中心）からうしろのふちへ広がる細いすじと、年輪のような輪。
+      //   うしろのふちのすぐ内がわに明るい細い線（うろこのふちが少し持ち上がって光る）。小さく映るときは描かない
+      const spx = 0.033 * P.ppu;
+      if (spx > 9) {
+        const fade = sst(9, 16, spx) * hs;
+        const ang = Math.atan2(sc.dy, sc.dx), rr = Math.hypot(sc.dx, sc.dy);
+        const rad = 0.5 + 0.5 * Math.cos(ang * 21 + ih(sc.col, sc.row, 7) * 6.28 + pn(ang * 3 + sc.col * 7.1, rr * 3 + sc.row * 3.3) * 1.1);
+        const exp = sst(0.25, 0.6, sc.s) * sst(0.95, 0.8, sc.s);
+        const stri = (Math.pow(rad, 6) * 0.12 + (0.5 + 0.5 * Math.sin(rr * 38)) * 0.04) * exp * fade;
+        o.r *= 1 - stri; o.g *= 1 - stri * 1.05; o.b *= 1 - stri * 1.1;
+        const lip = sst(0.88, 0.95, sc.s) * sst(1.0, 0.965, sc.s) * fade;
+        if (lip > 0) mixc(o, [255, 236, 205], lip * 0.38);
+        const mot = fbm2(u * 60 + K.sx, v * 9 + K.sy, 2);   // うろこの中のうすいまだら
+        o.r *= 0.95 + mot * 0.1; o.g *= 0.95 + mot * 0.1; o.b *= 0.95 + mot * 0.1;
+      }
+      // かたむき：うろこはまん中が平らで、うしろのふちが少し持ち上がる（ガラス玉のような丸い光にしない）
+      o.bx = (sst(0.7, 1, sc.s) * 0.26 - sst(0.25, 0, sc.s) * 0.18 + (flash - 0.5) * 0.2) * hs;
+      o.bump = (sc.dy * 0.05 + (ih(sc.col, sc.row, 13) - 0.5) * 0.22) * hs;
+    }
+    // 背中のすじ
+    if (v < -0.8) mixc(o, K.top, sst(-0.8, -0.97, v) * 0.75);
   },
   discus(o, P, K) {
-    const g = P.f.gen, u = o.u, yb = o.yb, v = g.v;
-    const k = sst(-0.9, 0.9, o.v);
+    const g = P.f.gen, u = o.u, yb = o.yb, v = g.v, E = P.S.eye;
+    const k = sst(-0.95, 0.95, o.v);
     o.r = lerp(K.back[0], K.belly[0], k); o.g = lerp(K.back[1], K.belly[1], k); o.b = lerp(K.back[2], K.belly[2], k);
-    o.metal = 0.25; o.mel = 0.2;
+    o.metal = 0.1; o.mel = 0.15;
+    // うすい明るさのむら（体のふくらみ）
+    const nn = fbm2(u * 3 + K.sx, yb * 3 + K.sy, 2);
+    o.r *= 0.95 + nn * 0.1; o.g *= 0.95 + nn * 0.1; o.b *= 0.95 + nn * 0.1;
     if (v !== 'bluediamond' && v !== 'snowwhite') {
-      const t = discusLine(u, yb, K, g);
-      if (t > 0) { const c = v === 'pigeon' ? K.line : K.line; mixc(o, c, t * (v === 'pigeon' ? 0.55 : 0.92)); if (v !== 'pigeon') { o.metal = lerp(o.metal, 0.6, t); o.irid = t * 0.8; o.ir = 150; o.ig = 250; o.ib = 255; } }
-    } else if (v === 'bluediamond') { o.metal = 0.6; o.irid = 0.4; o.ir = 150; o.ig = 240; o.ib = 255; }
-    if (v === 'pigeon') { const wv = worley(u * 60 + K.sx, yb * 60 + K.sy, 9); if (wv[0] < 0.1 + g.pepper * 0.12) mixc(o, [24, 12, 8], 0.8); }
-    if (v === 'heckel') { const t = sst(0.06, 0.02, Math.abs(u - 0.5 - yb * 0.05)); mixc(o, [18, 10, 6], t * 0.9); }
+      let t = discusLine(u, yb, K, g, P.ppu);
+      if (v === 'redmelon') { mixc(o, [K.back[0] * 0.8, K.back[1] * 0.68, K.back[2] * 0.68], t * 0.22); t *= 0.55 * sst(0.3, 0.12, u); }   // レッドメロンは赤一色（濃い赤のうすい線・頭にだけ青い線）
+      if (t > 0) { const lk = DLINE.k; mixc(o, [K.line[0] * lk, K.line[1] * lk, K.line[2] * lk], t * (v === 'pigeon' ? 0.62 : 0.94)); if (v !== 'pigeon') { o.metal = lerp(o.metal, 0.42, t); o.irid = t * 0.7 * lk; o.ir = 140; o.ig = 245; o.ib = 255; } }
+    } else if (v === 'bluediamond') { o.metal = 0.22; o.irid = 0.3; o.ir = 150; o.ig = 240; o.ib = 255; const t = discusLine(u, yb, K, g, P.ppu); mixc(o, [150, 230, 245], t * 0.16); }
+    else { const n = fbm2(u * 4 + K.sx, yb * 4 + K.sy, 3); mixc(o, [250, 200, 185], sst(0.05, 0.35, n) * 0.3); }
+    // ピジョンブラッドのこしょう（黒い小さな点）：ふちとうしろに多い
+    if (v === 'pigeon') {
+      const wv = worley(u * 95 + K.sx, yb * 95 + K.sy, 9);
+      const where = Math.max(sst(0.55, 0.95, Math.abs(o.v)), sst(0.7, 0.95, u)) * (0.3 + g.pepper * 0.7);
+      if (wv[0] < 0.17 * where) mixc(o, [28, 14, 10], 0.75 * sst(0.17 * where, 0.1 * where, wv[0]));
+    }
+    if (v === 'heckel') { const t = sst(0.06, 0.03, Math.abs(u - 0.5 - yb * 0.05 + pn(yb * 5, 3) * 0.01)); mixc(o, [18, 10, 6], t * 0.9); }
+    // 目を通るたてのすじ（ディスカスはいつもうっすら見える）と、ストレスの9本のすじ
+    const eb = sst(0.042, 0.022, Math.abs(u - E.u - (yb - E.v) * 0.08)) * sst(0.32, 0.12, yb);
+    if (eb > 0) mixc(o, [24, 12, 8], eb * (0.4 + K.stressA * 0.6));
     if (K.stressA > 0) { const b = 0.5 + 0.5 * Math.cos(Math.PI * 2 * (u * 9 - 0.1)); mixc(o, [20, 10, 6], sst(0.55, 0.85, b) * K.stressA); }
   }
 };
+// 重なった丸いうろこ：前のうろこが上にのる（本物と同じ屋根がわらの重なり）。X・Y はうろこの数で数えた場所
+//   s：0＝前のうろこのふちのすぐうしろ（かげ）〜 1＝そのうろこのうしろのふち。dy：うろこの中の上下の位置
+const AROW = { s: 0, col: 0, row: 0, dy: 0, dx: 0 };
+function arowanaScale(u, v, K) {
+  const fi = clamp(u, 0, 1) * 200, i0 = Math.min(200, fi | 0);
+  const X = K.scX[i0] + (K.scX[i0 + 1] - K.scX[i0]) * (fi - i0) - K.scX0;
+  const Y = (v + 1) * 0.5 * K.rows;
+  return scaleLap(X, Y);
+}
+const LAP = new Float64Array(18);
+function scaleLap(X, Y) {
+  const R = 0.8, r0 = Math.floor(Y);
+  let wc = 1e9, wd = 2, wcol = 0, wrow = 0, wcy = 0, n = 0;
+  for (let r = r0 - 1; r <= r0 + 1; r++) {
+    const st = (r & 1) * 0.5, cy = r + 0.5, c0 = Math.floor(X - st);
+    for (let c = c0 - 1; c <= c0 + 1; c++) {
+      const cx = c + st + 0.5;
+      const d = Math.hypot(X - cx, (Y - cy) * 1.05) / R;
+      LAP[n++] = cx; LAP[n++] = d;
+      if (d < 1 && cx < wc) { wc = cx; wd = d; wcol = c; wrow = r; wcy = cy; }
+    }
+  }
+  let da = 1.6;
+  for (let i = 0; i < n; i += 2) if (LAP[i] < wc - 1e-6) da = Math.min(da, LAP[i + 1]);
+  const a = Math.max(0, da - 1), b = Math.max(0, 1 - wd);
+  AROW.s = a / (a + b + 1e-6); AROW.col = wcol; AROW.row = wrow; AROW.dy = (Y - wcy) / R; AROW.dx = (X - wc) / R;
+  return AROW;
+}
 // インペリアルゼブラプレコのしま：体にそって斜めに走る太い黒しま。頭の上で V の字。ゆがみは魚ごとにちがう
-function plecoStripe(u, yb, K, g) {
+function plecoStripe(u, yb, K, g, ppu) {
   const warp = fbm2(u * 2.2 + K.sx, yb * 2.2 + K.sy, 3) * (0.06 + g.warp * 0.06);
-  const yy = yb + warp - (u - 0.4) * 0.12;
-  const head = u < 0.24 ? Math.abs(yb + 0.02) * 9 + (0.24 - u) * 6 : 0;
-  const s = Math.sin((yy * 13.5 * g.sw + g.ph + head) * Math.PI);
-  return sst(0.14, -0.14, s);
+  const body = (yb + warp - (u - 0.4) * 0.12) * 13.5 * g.sw;
+  // 頭：しまは鼻の線（前下がり）にそって走る。体のしまへ なめらかにつながる
+  const head = (yb + warp * 0.7 + (u - 0.3) * 0.95) * 13.5 * g.sw;
+  const F = lerp(head, body, sst(0.1, 0.4, u)) + g.ph;
+  const fr = F - Math.floor(F), d = Math.abs(fr - 0.5);
+  const aa = Math.max(0.02, 13.5 * g.sw / (ppu || 200) * 1.2);
+  return sst(0.25 - aa, 0.25 + aa, d);   // 1＝黒
 }
 function bettaPatches(o, u, yb, K, g) {
   if (K.k === 'koi') {
@@ -2794,27 +3062,36 @@ function bettaPatches(o, u, yb, K, g) {
   }
 }
 function angelBarsPx(o, u, yb, K, f, finMul) {
-  if (K.barA <= 0.01) return;
+  if (K.barA <= 0.01) return 0;
   const sa = (0.7 + 0.3 * Math.min(1, (f.stress || 0) / 50 + 0.5)) * K.barA * finMul;
+  const warp = yb < 0 ? Math.max(0, -yb - K.hb) * 0.42 : Math.max(0, yb - K.hb) * 0.3;
+  let tt = 0;
   for (const [bu, bw] of K.bars) {
-    const x = u - yb * 0.07 - bu;
-    const t = sst(bw / 2 + 0.012, bw / 2 - 0.012, Math.abs(x + pn(yb * 6, bu * 9) * 0.008));
-    if (t > 0) { mixc(o, [18, 18, 18], t * 0.88 * sa); o.metal *= 1 - t * 0.7 * sa; }
+    const x = u - yb * 0.07 - warp - bu;
+    const t = sst(bw / 2 + 0.014, bw / 2 - 0.01, Math.abs(x + pn(yb * 6, bu * 9) * 0.008));
+    if (t > 0) { mixc(o, K.barC, t * 0.86 * sa); o.metal *= 1 - t * 0.7 * sa; tt = Math.max(tt, t * sa); }
   }
+  return tt;
 }
-function discusLine(u, yb, K, g) {
-  const N = 9 + g.lines * 9;
-  const wob = fbm2(u * 3.2 + K.sx, yb * 3.2 + K.sy, 3) * 0.9 + Math.sin(u * 9 + K.sx) * 0.12;
-  const s = (yb + 0.62) * N / 1.24 + wob;
+// ディスカスの線：体を横に走る、波打つ線。頭のほうは細かくくねる。ところどころ切れる
+function discusLine(u, yb, K, g, ppu) {
+  const N = 12 + g.lines * 8;
+  const head = sst(0.34, 0.08, u);
+  const w1 = fbm2(u * 3.1 + K.sx, yb * 3.1 + K.sy, 3) * 1.25;
+  const w2 = fbm2(u * 7.5 + K.sy, yb * 7.5 + K.sx, 2) * (0.3 + head * 0.9);
+  const s = (yb + 0.62) * N / 1.24 + w1 + w2 + Math.sin(u * 7 + K.sx) * 0.2;
   const fr = s - Math.floor(s);
   const d = Math.abs(fr - 0.5);
-  const w = 0.17 + pn(u * 6, yb * 6 + 3) * 0.05;
-  let t = sst(w, w - 0.08, d);
-  // ところどころ切れて、まだらになる
+  const w = 0.15 + g.lines * 0.1 + pn(u * 5, yb * 5 + 3) * 0.07;
+  const aa = Math.max(0.03, 1.4 * N / 1.24 / (ppu || 200));
+  let t = sst(w + aa * 0.5, w - aa * 0.5, d);
   const br = pn(u * 7 + K.sy, yb * 7 + K.sx);
-  t *= sst(-0.35, -0.15, br);
+  t *= sst(-0.48, -0.3, br);
+  // 線ごとの明るさのちがい（同じ線の中でも少しずつ変わる）
+  DLINE.k = 0.8 + 0.3 * (ih(Math.floor(s), 3, 77) - 0.5) + fbm2(u * 9 + K.sx, yb * 4, 2) * 0.25;
   return t;
 }
+const DLINE = { k: 1 };
 
 // --- ヒレの色（種類ごと）。t：ヒレの左右の位置 0〜1・rn：根もとから先 0〜1・ray：骨のすじ 0〜1 ---
 const FIN = {
@@ -2881,14 +3158,28 @@ const FIN = {
     if (K.k === 'white') o.a = 0.55 - rn * 0.25;
   },
   angel(o, P, K, fn, t, rn, u, yb) {
-    if (fn.k === 'pelvic') { o.r = 238; o.g = 238; o.b = 232; o.a = 0.6; return; }
-    o.r = 222; o.g = 224; o.b = 220; o.a = 0.2 * (1 - rn * 0.4);
-    if (P.f.gen.v === 'black') { o.r = 22; o.g = 22; o.b = 26; o.a = 0.7; }
-    if (P.f.gen.v === 'gold') { o.r = 240; o.g = 215; o.b = 140; }
-    const o0 = o.a; angelBarsPx(o, u, yb, K, P.f, 0.9);
-    if (o.r < 120) o.a = Math.max(o0, 0.6 - rn * 0.2);
-    if (fn.k === 'caudal') { const s = 0.5 + 0.5 * Math.sin((yb * 40)); if (rn > 0.2) mixc(o, [40, 40, 40], sst(0.85, 1, s) * 0.4); }
-    if (P.f.gen.v === 'marble') { const n = fbm2(u * 5 + K.sx, yb * 5 + K.sy, 3); if (n > 0.1) { mixc(o, [14, 14, 16], 0.85); o.a = Math.max(o.a, 0.6); } }
+    const v = P.f.gen.v;
+    if (fn.k === 'pelvic') {   // 白い糸。根もとは少し黒い（しまの続き）
+      o.r = 240; o.g = 240; o.b = 234; o.a = (fn.back ? 0.5 : 0.78) * (1 - rn * 0.25);
+      if (v === 'black') { o.r = 30; o.g = 30; o.b = 34; }
+      if (K.barA > 0.2 && rn < 0.3) mixc(o, K.barC, sst(0.3, 0.1, rn) * 0.6 * K.barA);
+      return;
+    }
+    // 根もとは体の銀色、先へいくほどすきとおる。骨（すじ）は少し濃い
+    o.r = lerp(K.side[0], 205, sst(0.1, 0.6, rn)); o.g = lerp(K.side[1], 210, sst(0.1, 0.6, rn)); o.b = lerp(K.side[2], 206, sst(0.1, 0.6, rn));
+    o.a = 0.58 * (1 - rn * 0.5) + (o.ray || 0) * 0.12;
+    if (v === 'black') { o.r = 22; o.g = 22; o.b = 26; o.a = 0.78 - rn * 0.2; }
+    if (v === 'gold') { o.r = 240; o.g = 212; o.b = 140; }
+    if (v === 'platinum') { o.r = 238; o.g = 242; o.b = 246; o.a = 0.5 * (1 - rn * 0.4); }
+    const bt = angelBarsPx(o, u, yb, K, P.f, 0.95);
+    if (bt > 0) o.a = Math.max(o.a, (0.82 - rn * 0.3) * bt);
+    if (fn.k === 'caudal' && K.barA > 0.2) {   // 尾びれ：小さな点がたての列に並ぶ
+      const w = worley(u * 34 + K.sx, yb * 34 + K.sy, 51);
+      const col = 0.5 + 0.5 * Math.sin((u - 1) * 46);
+      const dk = sst(0.26, 0.14, w[0]) * sst(0.5, 0.9, col) * sst(0.15, 0.3, rn);
+      if (dk > 0) { mixc(o, [40, 36, 30], dk * 0.7); o.a = Math.max(o.a, 0.5 * dk); }
+    }
+    if (v === 'marble') { const n = fbm2(u * 5 + K.sx, yb * 5 + K.sy, 3); if (n > 0.1) { mixc(o, [14, 14, 16], 0.85); o.a = Math.max(o.a, 0.6); } }
   },
   cardinal(o, P, K, fn, t, rn, u, yb) { FIN.neon(o, P, K, fn, t, rn, u, yb); },
   rummy(o, P, K, fn, t, rn, u, yb) {
@@ -2912,20 +3203,24 @@ const FIN = {
     if (rn > 0.8) { mixc(o, [232, 60, 40], sst(0.8, 0.96, rn) * 0.65); o.a += 0.12; }
   },
   pearl(o, P, K, fn, t, rn, u, yb) {
-    const male = P.f.sex === 'm';
-    if (fn.k === 'pelvic') { o.r = male ? 240 : 228; o.g = male ? 140 : 214; o.b = male ? 80 : 190; o.a = 0.78; return; }
-    o.r = 205; o.g = 195; o.b = 175; o.a = 0.32 * (1 - rn * 0.35);
-    const w = worley(u * 34 + K.sx, yb * 34 + K.sy, 33);
-    const pk = sst(0.24, 0.13, w[0]);
-    if (pk > 0) { mixc(o, [252, 250, 242], pk * 0.85); o.a += pk * 0.35; }
-    if (male && fn.k === 'anal' && rn > 0.7) { mixc(o, [235, 110, 50], sst(0.7, 0.95, rn) * 0.7 * K.m); o.a += 0.2; }
+    const male = P.f.sex === 'm', g = P.f.gen;
+    if (fn.k === 'pelvic') { o.r = male ? 238 : 226; o.g = male ? 132 : 210; o.b = male ? 70 : 186; o.a = 0.85 - rn * 0.25; return; }
+    // 膜はうすい茶色ですける。体と同じ真珠の点
+    o.r = 168; o.g = 152; o.b = 132; o.a = 0.42 * (1 - rn * 0.3) + (o.ray || 0) * 0.15;
+    const sc = 30 * (0.85 + g.dens * 0.3);
+    const w = worley(u * sc + K.sx, yb * sc + K.sy, 33);
+    const rad = 0.31 * g.pearl, aa = sc / P.ppu * 1.1;
+    const pk = sst(rad + aa, rad - aa, w[0]) * sst(0.02, 0.12, rn);
+    if (pk > 0) { const c = sst(rad, 0, w[0]); mixc(o, [lerp(225, 252, c), lerp(225, 250, c), lerp(232, 244, c)], pk * 0.88); o.a = Math.max(o.a, 0.55 + c * 0.3); o.irid = pk * 0.3; o.ir = 225; o.ig = 235; o.ib = 255; }
+    if (male && fn.k === 'anal') { const ok = sst(0.45, 0.85, rn) * K.m; if (ok > 0) { mixc(o, [232, 96, 42], ok * 0.75); o.a += ok * 0.2; } }
   },
   altum(o, P, K, fn, t, rn, u, yb) {
     const g = P.f.gen;
-    if (fn.k === 'pelvic') { o.r = 238; o.g = 228; o.b = 212; o.a = 0.6; if (rn > 0.7) mixc(o, [200, 60, 40], 0.4); return; }
-    o.r = 222; o.g = 222; o.b = 214; o.a = 0.22 * (1 - rn * 0.4);
-    const o0 = o.a; angelBarsPx(o, u, yb, K, P.f, 0.9);
-    if (o.r < 120) o.a = Math.max(o0, 0.6 - rn * 0.2);
+    if (fn.k === 'pelvic') { o.r = 238; o.g = 228; o.b = 212; o.a = (fn.back ? 0.5 : 0.78) * (1 - rn * 0.25); if (rn > 0.6) mixc(o, [205, 70, 45], sst(0.6, 0.9, rn) * 0.5); if (rn < 0.3) mixc(o, K.barC, sst(0.3, 0.1, rn) * 0.6); return; }
+    o.r = lerp(K.side[0], 210, sst(0.1, 0.6, rn)); o.g = lerp(K.side[1], 204, sst(0.1, 0.6, rn)); o.b = lerp(K.side[2], 196, sst(0.1, 0.6, rn));
+    o.a = 0.56 * (1 - rn * 0.5) + (o.ray || 0) * 0.12;
+    const bt = angelBarsPx(o, u, yb, K, P.f, 0.95);
+    if (bt > 0) o.a = Math.max(o.a, (0.8 - rn * 0.3) * bt);
     const w = worley(u * 26 + K.sx, yb * 26 + K.sy, 41);
     const dk = sst(0.2, 0.1, w[0]) * (0.5 + 0.5 * g.dots) * sst(0.1, 0.3, rn);
     if (dk > 0) { mixc(o, [150, 60, 40], dk * 0.7); o.a += dk * 0.2; }
@@ -2933,24 +3228,59 @@ const FIN = {
   },
   pleco(o, P, K, fn, t, rn, u, yb) {
     const g = P.f.gen;
-    const s = fn.k === 'caudal' ? sst(0.15, -0.15, Math.sin((yb * 14 * g.sw + g.ph) * Math.PI + rn * 0.6)) : sst(0.15, -0.15, Math.sin((rn * 4.2 + t * 0.8 + g.ph * 0.3) * Math.PI));
+    if (fn.k === 'pect') {
+      const s = sst(0.15, -0.15, Math.sin((rn * 3.6 + g.ph * 0.3) * Math.PI));
+      o.r = lerp(232, 16, s); o.g = lerp(234, 16, s); o.b = lerp(238, 20, s); o.a = 0.9 - rn * 0.15;
+      return;
+    }
+    // 尾びれ：体のしまがそのまま続き、ヒレの先へいくほど扇のように広がる
+    const s = fn.k === 'caudal' ? plecoStripe(u, yb / (1 + Math.max(0, u - 1) * 2.6), K, g, P.ppu) : sst(0.15, -0.15, Math.sin((rn * 4.2 + t * 0.8 + g.ph * 0.3) * Math.PI));
     o.r = lerp(236, 16, s); o.g = lerp(238, 16, s); o.b = lerp(242, 20, s); o.a = 0.8 - rn * 0.2;
   },
-  arowana(o, P, K, fn, t, rn) {
-    o.r = K.fin[0]; o.g = K.fin[1]; o.b = K.fin[2]; o.a = (0.5 + 0.3 * K.m) - rn * 0.22;
-    if (rn > 0.82) mixc(o, [40, 10, 10], sst(0.82, 1, rn) * 0.5);
-    if (fn.k === 'pelvic') o.a = 0.55;
+  arowana(o, P, K, fn, t, rn, u, yb) {
+    // 根もとは金色がかった赤 → まん中は濃い赤 → ふちは黒っぽい赤。膜はうすくすける
+    const m = K.m, base = sst(0.35, 0.0, rn);
+    o.r = K.fin[0]; o.g = K.fin[1]; o.b = K.fin[2];
+    mixc(o, [205, 150, 80], base * 0.45 * (1 - m * 0.5));
+    mixc(o, [170, 160, 120], (1 - m) * 0.5);
+    const edge = sst(0.78, 0.97, rn);
+    if (edge > 0) mixc(o, [70, 12, 12], edge * 0.6);
+    o.a = (0.5 + 0.24 * m) * (1 - rn * 0.16);
+    // すじ（骨）は濃い赤で、はっきり見える
+    if (o.ray > 0) { o.r *= 1 - o.ray * 0.32; o.g *= 1 - o.ray * 0.5; o.b *= 1 - o.ray * 0.5; o.a += o.ray * 0.3; }
+    const n = pn(u * 18 + K.sx, yb * 18 + K.sy);
+    o.r *= 0.94 + n * 0.08; o.g *= 0.94 + n * 0.06;
+    if (fn.k === 'pelvic') o.a *= 0.8;
   },
   discus(o, P, K, fn, t, rn, u, yb) {
     const g = P.f.gen;
     if (fn.k === 'dorsal' || fn.k === 'anal') {
-      o.r = K.back[0]; o.g = K.back[1]; o.b = K.back[2]; o.a = 0.72 - rn * 0.25;
-      if (g.v !== 'bluediamond' && g.v !== 'snowwhite') { const l = discusLine(u, yb, K, g); mixc(o, K.line, l * 0.8); }
-      const e = sst(0.75, 0.92, rn); mixc(o, [80, 210, 235], e * 0.75);
-      if (rn > 0.95) o.a *= 0.6;
+      // 体と同じ色・同じ線がヒレまで続く。ふちに明るい色（青・オレンジ）と、その内側に暗い線
+      const plain = g.v === 'bluediamond' || g.v === 'snowwhite';
+      const kk = plain ? 0.5 : fn.k === 'dorsal' ? 0.1 : 0.85;
+      o.r = lerp(K.back[0], K.belly[0], kk); o.g = lerp(K.back[1], K.belly[1], kk); o.b = lerp(K.back[2], K.belly[2], kk);
+      if (g.v === 'bluediamond') { const l = discusLine(u, yb, K, g, P.ppu); mixc(o, [150, 230, 245], l * 0.16); o.irid = 0.25; o.ir = 150; o.ig = 240; o.ib = 255; }
+      o.a = 0.95 - rn * 0.08;
+      if (g.v !== 'bluediamond' && g.v !== 'snowwhite') { const l = discusLine(u, yb, K, g, P.ppu) * (g.v === 'redmelon' ? 0.08 : 1); const lk = DLINE.k; mixc(o, [K.line[0] * lk, K.line[1] * lk, K.line[2] * lk], l * 0.85); if (g.v !== 'pigeon') { o.irid = l * 0.5; o.ir = 140; o.ig = 245; o.ib = 255; } }
+      if (g.v === 'pigeon') { const wv = worley(u * 80 + K.sx, yb * 80 + K.sy, 19); if (wv[0] < 0.1 + g.pepper * 0.12) mixc(o, [24, 12, 8], 0.85); }
+      const fringe = g.v === 'pigeon' ? [245, 150, 70] : g.v === 'snowwhite' ? [250, 228, 215] : [95, 215, 240];
+      // ヒレには光の計算がないので、体のまん中と同じくらいの明るさに（上は明るめ・下は暗め）
+      const shade = g.v === 'snowwhite' ? (fn.k === 'dorsal' ? 0.86 : 0.74) : (fn.k === 'dorsal' ? 0.8 : 0.66);
+      o.r *= shade; o.g *= shade; o.b *= shade;
+      const dk = sst(0.74, 0.82, rn) * sst(0.92, 0.85, rn);
+      if (dk > 0) mixc(o, [40, 22, 16], dk * 0.5);
+      const e = sst(0.87, 0.94, rn);
+      if (e > 0) { mixc(o, fringe, e * 0.85); if (g.v !== 'pigeon' && g.v !== 'snowwhite') { o.irid = Math.max(o.irid, e * 0.6); o.ir = 150; o.ig = 240; o.ib = 255; } }
+      if (rn > 0.96) o.a *= 0.55;
       return;
     }
-    o.r = 210; o.g = 170; o.b = 130; o.a = 0.22 * (1 - rn * 0.5);
+    if (fn.k === 'pelvic') {   // 腹びれ：赤〜オレンジで、前のふちが青
+      o.r = 215; o.g = 90; o.b = 45; o.a = 0.86 - rn * 0.2;
+      if (t < 0.3) mixc(o, [90, 210, 240], sst(0.3, 0.1, t) * 0.8);
+      return;
+    }
+    o.r = 214; o.g = 176; o.b = 132; o.a = 0.26 * (1 - rn * 0.5);
+    if (g.v === 'pigeon') { const wv = worley(u * 70 + K.sx, yb * 70 + K.sy, 23); if (wv[0] < 0.08 + g.pepper * 0.1) { mixc(o, [24, 12, 8], 0.8); o.a += 0.3; } }
   }
 };
 
@@ -2988,7 +3318,7 @@ function blendPx(d, i, r, gg, b, a) {
   d[i] = r * k1 + d[i] * k2; d[i + 1] = gg * k1 + d[i + 1] * k2; d[i + 2] = b * k1 + d[i + 2] * k2; d[i + 3] = oa * 255;
 }
 // ヒレを1枚、ピクセルで描く
-function finPixels(img, iriImg, P, K, fn) {
+function* finPixels(img, iriImg, P, K, fn) {
   const M = finMask(P, fn);
   if (!M) return;
   const shader = FIN[P.f.sp];
@@ -3025,7 +3355,7 @@ function finPixels(img, iriImg, P, K, fn) {
       const rw = rayW * (1.3 - rn * 0.6);
       let ray = sst(rw, 0, dist1);
       if (rn > 0.55) ray = Math.max(ray * (1 - sst(0.55, 0.75, rn) * 0.5), sst(rw * 0.8, 0, dist2) * sst(0.55, 0.75, rn) * 0.8);
-      o.r = 220; o.g = 220; o.b = 220; o.a = 0.2; o.irid = 0;
+      o.r = 220; o.g = 220; o.b = 220; o.a = 0.2; o.irid = 0; o.ray = ray;
       shader(o, P, K, fn, t, rn, (x + 0.5 - P.ox) / ppu, (y + 0.5 - P.oy) / ppu);
       // 膜のしわ（ベタ・グッピーの尾）
       let lum = 1;
@@ -3037,18 +3367,20 @@ function finPixels(img, iriImg, P, K, fn) {
       blendPx(d, i, rr, rg, rb, aa);
       if (di && o.irid > 0) blendPx(di, i, o.ir, o.ig, o.ib, o.irid * aa);
     }
+    yield;
   }
 }
 
 // 体を1ピクセルずつ描く
-function bodyPixels(img, iriImg, P, K) {
+function* bodyPixels(img, iriImg, P, K) {
   const S0 = P.S, f = P.f, sp = f.sp;
   const sk = SKIN[sp];
   const shader = BODY[sp];
   const d = img.data, di = iriImg ? iriImg.data : null;
   const W = P.w, ppu = P.ppu;
-  const flat = sk.flat;
-  const o = { u: 0, yb: 0, v: 0, yu: 0, yl: 0, r: 0, g: 0, b: 0, a: 1, metal: 0, irid: 0, ir: 0, ig: 0, ib: 0, mel: 0, bump: 0 };
+  const flat = sk.flat, gloss = sk.gloss == null ? 1 : sk.gloss, rimK = sk.rim == null ? 0.25 : sk.rim;
+  const amb = sk.amb == null ? 0.38 : sk.amb, lit = sk.lit || 1;   // かげの明るさ・全体の明るさ
+  const o = { u: 0, yb: 0, v: 0, yu: 0, yl: 0, r: 0, g: 0, b: 0, a: 1, metal: 0, irid: 0, ir: 0, ig: 0, ib: 0, mel: 0, bump: 0, bx: 0 };
   const sc = sk.scale, scA = sk.sa;
   const melK = sk.mel;
   const x0 = Math.max(0, Math.floor(P.X(-0.02))), x1 = Math.min(W, Math.ceil(P.X(1.005)));
@@ -3073,29 +3405,26 @@ function bodyPixels(img, iriImg, P, K) {
       const v = (y + 0.5 - c) / hh;
       const yb = (y + 0.5 - P.oy) / ppu;
       o.u = u; o.yb = yb; o.v = v; o.yu = yu; o.yl = yl;
-      o.r = 150; o.g = 150; o.b = 150; o.a = 1; o.metal = 0.3; o.irid = 0; o.mel = 0.5; o.bump = 0;
+      o.r = 150; o.g = 150; o.b = 150; o.a = 1; o.metal = 0.3; o.irid = 0; o.mel = 0.5; o.bump = 0; o.bx = 0; o.scl = 1;
       shader(o, P, K);
       // 面の向き
       const av = Math.min(0.999, Math.abs(v));
       const ve = Math.sign(v) * Math.pow(av, flat);
       let nx = nxHead, ny = ve, nz = Math.sqrt(Math.max(0.0004, 1 - ve * ve - nx * nx));
       // うろこ：1枚ずつ小さくかたむいている
-      let scaleEdge = 0;
-      let scaleHi = 0;
+      let scaleEdge = 0, scaleHi = 0, scaleShade = 0;
       if (sc > 0 && ppu * sc > 3 && u > 0.2) {
-        // うろこの列は体のまん中の線にそって並ぶ。1枚ずつ少しふくらみ、後ろのふちが重なる
+        // うろこの列は体のまん中の線にそって並ぶ。前のうろこのうしろのふちが、うしろのうろこの上に重なる
         const yy = yb - (yu + yl) / 2;
-        const rowH = sc * 0.6, colW = sc * 0.74;
-        const ry = (yy + 2) / rowH, row = Math.floor(ry);
-        const cx = u / colW + (row & 1) * 0.5, col = Math.floor(cx);
-        const a = cx - col, bb = ry - row;
-        const dd = Math.hypot((a - 0.15) / 0.85, (bb - 0.5) / 0.62);
-        scaleEdge = sst(0.84, 0.98, dd) * sst(0.1, 0.35, a);
-        scaleHi = sst(0.62, 0.84, dd) * (1 - scaleEdge) * sst(0.15, 0.45, a);
-        const tx = (ih(col, row, 11) - 0.5) * 0.1, ty = (ih(col, row, 13) - 0.5) * 0.1;
-        nx += tx + (a - 0.5) * 0.08; ny += ty + (bb - 0.5) * 0.1;
+        const q = scaleLap(u / (sc * 0.74), (yy + 2) / (sc * 0.6));
+        const fade = sst(0.2, 0.26, u) * (o.scl == null ? 1 : o.scl);
+        scaleEdge = sst(0.82, 0.98, q.s) * fade;
+        scaleShade = sst(0.2, 0, q.s) * fade;
+        scaleHi = sst(0.3, 0.55, q.s) * sst(0.92, 0.7, q.s) * fade;
+        const tx = (ih(q.col, q.row, 11) - 0.5) * 0.1, ty = (ih(q.col, q.row, 13) - 0.5) * 0.1;
+        nx += (tx + (q.s - 0.5) * 0.08) * fade; ny += (ty + q.dy * 0.06) * fade;
         const l = Math.hypot(nx, ny, nz); nx /= l; ny /= l; nz /= l;
-      } else if (o.bump) { ny += o.bump; const l = Math.hypot(nx, ny, nz); nx /= l; ny /= l; nz /= l; }
+      } else if (o.bump || o.bx) { nx += o.bx || 0; ny += o.bump; const l = Math.hypot(nx, ny, nz); nx /= l; ny /= l; nz /= l; }
       // 黒い色素の点
       if (melK > 0 && o.mel > 0 && ppu > 40) {
         const mv = pn(u * 140 + K.sx, yb * 140 + K.sy);
@@ -3104,22 +3433,22 @@ function bodyPixels(img, iriImg, P, K) {
       }
       // 光
       const NL = nx * LX + ny * LY + nz * LZ;
-      const dif = 0.38 + 0.62 * Math.max(0, NL);
+      const dif = amb + (1 - amb) * Math.max(0, NL);
       const Ry = 2 * nz * ny;                               // 映りこむ向き（上なら水面の光）
       const env = sst(-0.15, 0.85, -Ry);
       const envR = lerp(30, 235, env), envG = lerp(55, 245, env), envB = lerp(65, 240, env);
       const NH = (nx * HX + ny * HY + nz * HZ) / HL;
-      const spec = Math.pow(Math.max(0, NH), 48) * (0.35 + o.metal * 0.65);
+      const spec = Math.pow(Math.max(0, NH), 48) * (0.35 + o.metal * 0.65) * gloss;
       const mt = o.metal * (1 - old);
       let r = o.r * dif * (1 - mt) + envR * mt * (0.55 + 0.45 * (o.r / 255)) + 255 * spec;
       let gg = o.g * dif * (1 - mt) + envG * mt * (0.55 + 0.45 * (o.g / 255)) + 255 * spec;
       let b = o.b * dif * (1 - mt) + envB * mt * (0.55 + 0.45 * (o.b / 255)) + 255 * spec;
       // うろこのふち（後ろ側が少し暗く、その内側が光る）
-      if (scaleEdge > 0) { const k = scaleEdge * scA; r *= 1 - k; gg *= 1 - k; b *= 1 - k; }
+      if (scaleEdge > 0 || scaleShade > 0) { const k = (scaleEdge + scaleShade * 0.6) * scA; r *= 1 - k; gg *= 1 - k; b *= 1 - k; }
       if (scaleHi > 0) { const k = scaleHi * scA * 0.35 * (0.4 + mt); r += (255 - r) * k; gg += (255 - gg) * k; b += (255 - b) * k; }
       // ふち（輪郭の近く）は少し暗く：丸みが出る
-      const rim = sst(0.7, 1, av) * 0.25;
-      r *= 1 - rim; gg *= 1 - rim; b *= 1 - rim;
+      const rim = sst(0.7, 1, av) * rimK;
+      r *= (1 - rim) * lit; gg *= (1 - rim) * lit; b *= (1 - rim) * lit;
       if (old) { const l = (r + gg + b) / 3; r = lerp(r, l, old); gg = lerp(gg, l, old); b = lerp(b, l, old); }
       let a = o.a * cov;
       if (fry) a *= 0.45;
@@ -3127,19 +3456,21 @@ function bodyPixels(img, iriImg, P, K) {
       blendPx(d, i, clamp(r, 0, 255), clamp(gg, 0, 255), clamp(b, 0, 255), a);
       if (di && o.irid > 0) blendPx(di, i, o.ir, o.ig, o.ib, o.irid * cov * (0.5 + 0.5 * env));
     }
+    yield;
   }
 }
 
 // 魚1匹のテクスチャを描く（ヒレ → 体 → 腹びれ → 頭のこまかいところ）
-function paintFishPixels(g, P) {
+function* paintFishPixels(g, P) {
   const K = skinSetup(P);
   const img = g.createImageData(P.w, P.h);
   const hasIri = !P.st.dead && ['neon', 'betta', 'discus', 'guppy', 'angel', 'cardinal', 'rummy', 'ram', 'pearl', 'altum', 'arowana'].includes(P.f.sp);
   const iri = hasIri ? g.createImageData(P.w, P.h) : null;
   const fins = P.S.fins;
-  fins.filter(fn => fn.k !== 'pelvic' && fn.k !== 'gono').forEach(fn => finPixels(img, iri, P, K, fn));
-  bodyPixels(img, iri, P, K);
-  fins.filter(fn => fn.k === 'pelvic' || fn.k === 'gono').forEach(fn => finPixels(img, iri, P, K, fn));
+  const front = fn => fn.k === 'pelvic' || fn.k === 'gono' || fn.k === 'pect';
+  for (const fn of fins.filter(fn => !front(fn))) yield* finPixels(img, iri, P, K, fn);
+  yield* bodyPixels(img, iri, P, K);
+  for (const fn of fins.filter(front)) yield* finPixels(img, iri, P, K, fn);
   g.putImageData(img, 0, 0);
   if (P.st.fry) paintFryInside(g, P);
   headDetails(g, P);
@@ -3157,7 +3488,9 @@ function headDetails(g, P) {
   g.save();
   bodyPath(g, P); g.clip();
   // えらぶたのふち：暗い線と、その後ろの明るい線
-  const curve = (dx) => { g.beginPath(); g.moveTo(P.X(op - 0.03 + dx), P.Y(S0.up(op) * 0.8)); g.bezierCurveTo(P.X(op + 0.03 + dx), P.Y(S0.up(op) * 0.3), P.X(op + 0.035 + dx), P.Y(S0.lo(op) * 0.4), P.X(op - 0.005 + dx), P.Y(S0.lo(op) * 0.88)); g.stroke(); };
+  const E0 = S0.eye;
+  const yT = Math.max(S0.up(op) * 0.8, E0.v - E0.r * 2.6), yB = Math.min(S0.lo(op) * 0.88, E0.v + E0.r * 6.5);
+  const curve = (dx) => { g.beginPath(); g.moveTo(P.X(op - 0.03 + dx), P.Y(yT)); g.bezierCurveTo(P.X(op + 0.03 + dx), P.Y(lerp(yT, yB, 0.25)), P.X(op + 0.035 + dx), P.Y(lerp(yT, yB, 0.7)), P.X(op - 0.02 + dx), P.Y(yB)); g.stroke(); };
   g.lineCap = 'round';
   g.strokeStyle = 'rgba(0,0,0,0.22)'; g.lineWidth = Math.max(0.5, ppu * 0.007); curve(0);
   g.strokeStyle = 'rgba(255,255,255,0.18)'; g.lineWidth = Math.max(0.4, ppu * 0.005); curve(0.008);
@@ -3182,21 +3515,45 @@ function headDetails(g, P) {
 // プレコの口：下を向いた吸盤
 function plecoMouth(g, P) {
   const S0 = P.S, ppu = P.ppu;
-  const x = P.X(0.07), y = P.Y(S0.lo(0.07) - 0.005);
-  g.fillStyle = 'rgba(70,70,76,0.75)';
-  g.beginPath(); g.ellipse(x, y, ppu * 0.06, ppu * 0.022, 0, 0, Math.PI * 2); g.fill();
-  g.strokeStyle = 'rgba(220,222,226,0.6)'; g.lineWidth = Math.max(0.4, ppu * 0.006);
-  g.beginPath(); g.moveTo(x - ppu * 0.05, y + ppu * 0.012); g.quadraticCurveTo(x - ppu * 0.07, y + ppu * 0.04, x - ppu * 0.075, y + ppu * 0.05); g.stroke();
+  const x = P.X(0.075), y = P.Y(S0.lo(0.075) - 0.004);
+  // 吸ばん（口の円ばん）：下から少し見える
+  const gr = g.createLinearGradient(0, y - ppu * 0.02, 0, y + ppu * 0.02);
+  gr.addColorStop(0, 'rgba(150,150,156,0.9)'); gr.addColorStop(1, 'rgba(90,90,96,0.85)');
+  g.fillStyle = gr;
+  g.beginPath(); g.ellipse(x, y, ppu * 0.065, ppu * 0.02, -0.06, 0, Math.PI * 2); g.fill();
+  g.strokeStyle = 'rgba(232,232,236,0.75)'; g.lineWidth = Math.max(0.5, ppu * 0.004);
+  g.beginPath(); g.ellipse(x, y, ppu * 0.065, ppu * 0.02, -0.06, Math.PI * 0.05, Math.PI * 0.95); g.stroke();
+  // 口のすみの短いひげ
+  g.strokeStyle = 'rgba(225,225,230,0.8)'; g.lineWidth = Math.max(0.5, ppu * 0.005); g.lineCap = 'round';
+  g.beginPath(); g.moveTo(x - ppu * 0.055, y + ppu * 0.008); g.quadraticCurveTo(x - ppu * 0.075, y + ppu * 0.03, x - ppu * 0.08, y + ppu * 0.045); g.stroke();
 }
-// アロワナの頭：ななめ上を向いた大きな口と、あごの先の2本のひげ
+// アロワナの頭：目の下までななめに切れた大きな口と、下あごの先の2本のひげ（前・上を向く）
 function arowanaHead(g, P) {
   const S0 = P.S, ppu = P.ppu;
-  g.strokeStyle = 'rgba(30,24,14,0.55)'; g.lineWidth = Math.max(0.5, ppu * 0.005); g.lineCap = 'round';
-  g.beginPath(); g.moveTo(P.X(0.005), P.Y(S0.up(0.01) + 0.012)); g.quadraticCurveTo(P.X(0.07), P.Y(S0.lo(0.08) * 0.45), P.X(0.15), P.Y(S0.lo(0.15) * 0.55)); g.stroke();
-  g.strokeStyle = 'rgba(210,190,140,0.85)'; g.lineWidth = Math.max(0.6, ppu * 0.008);
-  for (const dy of [0, 0.012]) {
-    const x0 = P.X(0.012), y0 = P.Y(S0.lo(0.012) - 0.004 + dy);
-    g.beginPath(); g.moveTo(x0, y0); g.quadraticCurveTo(P.X(-0.012), P.Y(S0.lo(0.012) - 0.03 + dy), P.X(-0.034), P.Y(S0.lo(0.012) - 0.05 + dy)); g.stroke();
+  const tipY = (S0.up(0) + S0.lo(0)) / 2;
+  g.lineCap = 'round';
+  // 口の線（上あごの骨のふち）：鼻先から目のうしろの下まで
+  const mouth = () => { g.beginPath(); g.moveTo(P.X(0.002), P.Y(tipY)); g.bezierCurveTo(P.X(0.04), P.Y(tipY + 0.022), P.X(0.09), P.Y(0.012), P.X(0.128), P.Y(0.03)); g.stroke(); };
+  g.strokeStyle = 'rgba(24,18,10,0.62)'; g.lineWidth = Math.max(0.6, ppu * 0.0055); mouth();
+  g.save(); g.translate(0, -Math.max(0.6, ppu * 0.0045));
+  g.strokeStyle = 'rgba(255,240,205,0.35)'; g.lineWidth = Math.max(0.4, ppu * 0.0035); mouth();
+  g.restore();
+  // 下あごのふち
+  g.strokeStyle = 'rgba(30,22,12,0.25)'; g.lineWidth = Math.max(0.4, ppu * 0.003);
+  g.beginPath(); g.moveTo(P.X(0.004), P.Y(S0.lo(0.004) - 0.003)); g.quadraticCurveTo(P.X(0.05), P.Y(S0.lo(0.05) - 0.012), P.X(0.11), P.Y(0.05)); g.stroke();
+  // ひげ：根もとが太く先が細い。2本（奥の1本は少し暗い）
+  for (const [dy, dx, a] of [[0.004, 0.006, 0.7], [0, 0, 1]]) {
+    const x0 = P.X(0.008 + dx), y0 = P.Y(S0.lo(0.006) - 0.006 + dy);
+    const x1 = P.X(-0.062 + dx), y1 = P.Y(tipY - 0.03 + dy);
+    const cx = P.X(-0.026 + dx), cy = P.Y(tipY - 0.004 + dy);
+    const n = 10;
+    for (let i = 0; i < n; i++) {
+      const t0 = i / n, t1 = (i + 1) / n;
+      const qx = t => (1 - t) * (1 - t) * x0 + 2 * (1 - t) * t * cx + t * t * x1, qy = t => (1 - t) * (1 - t) * y0 + 2 * (1 - t) * t * cy + t * t * y1;
+      g.strokeStyle = `rgba(${Math.round(lerp(150, 235, t0))},${Math.round(lerp(120, 215, t0))},${Math.round(lerp(70, 160, t0))},${0.9 * a})`;
+      g.lineWidth = Math.max(0.5, ppu * lerp(0.009, 0.0025, t0));
+      g.beginPath(); g.moveTo(qx(t0), qy(t0)); g.lineTo(qx(t1), qy(t1)); g.stroke();
+    }
   }
 }
 function coryBarbels(g, P) {
@@ -3362,6 +3719,12 @@ function updateSwim(t, G, dt, now, light) {
         }
       }
     }
+    // 配信モード（本人だけの機能）：ギフトで魚が寄ってくる・みんなでくるっと回る。LIVE_LURE は live.html にだけある
+    //   ふだんは底の魚は寄せない。名前で呼ばれたとき（bottom: true）は、底の魚も底にそって手前へ来る
+    if (typeof LIVE_LURE !== 'undefined' && LIVE_LURE && now < LIVE_LURE.until && !A.food && (!d.bottom || LIVE_LURE.bottom) && !fry && f.hp >= 35) {
+      const w = LIVE_LURE.want(f, A, now, G);
+      if (w) { want = w; wantV = maxV * 0.55; A.rest = 0; }
+    }
     // 群れ（ネオンテトラ）
     let fx = 0, fy = 0, fz = 0;
     if (sp.school && !night) {
@@ -3434,7 +3797,7 @@ function updateSwim(t, G, dt, now, light) {
     const beatF = sp.beat * (0.35 + vk * 1.5) / Math.sqrt(sizeK) * (f.hp < 30 ? 0.6 : 1);
     A.phase += Math.PI * 2 * beatF * dt;
     A.amp = lerp(A.amp, (0.035 + vk * 0.09 + Math.abs(A.yawRate) * 0.03) * (A.rest > 0 ? 0.4 : 1) + (A.gulpT > 0 ? 0.04 : 0), clamp(dt * 4, 0, 1));
-    A.bend = lerp(A.bend, -A.yawRate * 0.12 + (A.display ? Math.sin(now / 160) * 0.12 : 0), clamp(dt * 5, 0, 1));
+    A.bend = lerp(A.bend, -A.yawRate * 0.16 + (A.display ? Math.sin(now / 160) * 0.12 : 0), clamp(dt * 5, 0, 1));
     A.pphase += dt * (lowO2 ? 16 : 7 + vk * 6);
     A.gulpT = Math.max(0, A.gulpT - dt);
     A.flow = (f.sp === 'betta' ? 1 : f.sp === 'guppy' ? 0.7 : 0.25) * (1 + A.flare * 0.5);
@@ -4079,76 +4442,193 @@ function paintSubFront(g, G, t) {
 // ---------------------------------------------------------------------------
 // 流木・石（1つずつ画像にして、奥行きの順に並べる）
 // ---------------------------------------------------------------------------
+// 流木（1画素ずつ）：枝は太さのある管（玉を引きのばした形をつないだもの）。どの画素も、いちばん手前の枝の面を描く（枝どうしが本物のように交わる）。
+//   木の皮：長さの方向に走るみぞ（割れ目）・こまかい繊維・ふし・色のむら。光は左上の前から、みぞは光の向きで明暗がつく（でこぼこ）。
+//   砂利にうまっているところは見えない。地面に近いところは暗く、砂利に影を落とす
+const WOOD_COL = [[86, 66, 50], [80, 70, 60], [98, 74, 54], [70, 58, 48], [92, 78, 62]];
 function paintWood(g, G, branches, tex) {
-  // 流木：木目の繊維を何本も重ねて、上が明るく下が暗い円柱にする
+  const res = g.getTransform().a;
+  const so = ((tex >>> 0) % 500) * 0.37;
   const r = rng32(tex ^ 0x3c);
-  const sx = ((tex >>> 0) % 500) * 0.37;
-  for (const br of branches) {
-    const P = br.map(p => { const q = G.proj(p[0], p[1], p[2]); return { X: q.X, Y: q.Y, R: p[3] * G.ppc * q.s }; });
-    const N = P.map((p, i) => {
-      const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)];
-      let dx = b.X - a.X, dy = b.Y - a.Y; const l = Math.hypot(dx, dy) || 1;
-      let nx = -dy / l, ny = dx / l;
-      if (ny > 0) { nx = -nx; ny = -ny; }   // 上向きの法線
-      return [nx, ny];
+  const base = WOOD_COL[(tex >>> 0) % WOOD_COL.length];
+  // 1) 中心線をなめらかに（3倍に細かく）して、画素の座標に
+  const BR = [];
+  let bx0 = 1e9, by0 = 1e9, bx1 = -1e9, by1 = -1e9;
+  branches.forEach((br, bi) => {
+    const sm = [];
+    for (let i = 0; i < br.length - 1; i++) {
+      const p0 = br[Math.max(0, i - 1)], p1 = br[i], p2 = br[i + 1], p3 = br[Math.min(br.length - 1, i + 2)];
+      for (let k = 0; k < 3; k++) {
+        const t = k / 3, t2 = t * t, t3 = t2 * t;
+        const cr = j => 0.5 * (2 * p1[j] + (p2[j] - p0[j]) * t + (2 * p0[j] - 5 * p1[j] + 4 * p2[j] - p3[j]) * t2 + (3 * p1[j] - p0[j] - 3 * p2[j] + p3[j]) * t3);
+        sm.push([cr(0), cr(1), cr(2), lerp(p1[3], p2[3], t)]);
+      }
+    }
+    sm.push(br[br.length - 1]);
+    let acc = 0;
+    const pts = sm.map((p, i) => {
+      if (i) acc += Math.hypot(p[0] - sm[i - 1][0], p[1] - sm[i - 1][1], p[2] - sm[i - 1][2]);
+      const q = G.proj(p[0], p[1], p[2]);
+      // こぶ：太さが少しずつ変わる（先へいくほど細く、ところどころふくらむ）
+      const knob = 1 + 0.12 * pn(acc * 0.32 + so + bi * 7.3, bi * 3.1) + 0.05 * pn(acc * 1.3 + so, bi * 5.7 + 2);
+      const rc = p[3] * knob * (i === sm.length - 1 ? 0.75 : 1);
+      const o = { X: q.X * res, Y: q.Y * res, R: rc * G.ppc * q.s * res, rc, x: p[0], y: p[1], z: p[2], s: acc };
+      bx0 = Math.min(bx0, o.X - o.R * 1.15 - 2); by0 = Math.min(by0, o.Y - o.R * 1.15 - 2);
+      bx1 = Math.max(bx1, o.X + o.R * 1.15 + 2); by1 = Math.max(by1, o.Y + o.R * 1.15 + 2);
+      return o;
     });
-    const edge = (tt) => P.map((p, i) => {
-      const rough = 1 + pn(i * 0.9 + sx, tt * 3) * 0.1;
-      return [p.X + N[i][0] * p.R * tt * rough, p.Y + N[i][1] * p.R * tt * rough];
-    });
-    const top = edge(1), bot = edge(-1);
-    g.save();
-    g.beginPath();
-    top.forEach((q, i) => i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]));
-    for (let i = bot.length - 1; i >= 0; i--) g.lineTo(bot[i][0], bot[i][1]);
-    g.closePath();
-    g.fillStyle = 'rgb(34,22,14)'; g.fill();
-    g.clip();
-    // 繊維
-    const K = clamp(Math.round(P[0].R * 1.4), 12, 60);
-    const avgR = P.reduce((s2, p) => s2 + p.R, 0) / P.length;
-    for (let k = 0; k < K; k++) {
-      const tt = 1 - 2 * (k + 0.5) / K;          // 1 上 〜 -1 下
-      const lit = 0.3 + 0.85 * Math.max(0, tt * 0.75 + Math.sqrt(Math.max(0, 1 - tt * tt)) * 0.5);
-      const tone = 0.75 + 0.5 * r();
-      const cr = clamp(98 * lit * tone, 0, 255), cgr = clamp(62 * lit * tone, 0, 255), cb = clamp(38 * lit * tone, 0, 255);
-      g.strokeStyle = 'rgb(' + (cr | 0) + ',' + (cgr | 0) + ',' + (cb | 0) + ')';
-      g.lineWidth = Math.max(0.6, avgR * 2 / K * 1.9);
-      g.beginPath();
-      P.forEach((p, i) => {
-        const j = pn(i * 0.45 + k * 0.31 + sx, k * 0.77) * 0.12;
-        const x = p.X + N[i][0] * p.R * (tt + j), y = p.Y + N[i][1] * p.R * (tt + j);
-        i ? g.lineTo(x, y) : g.moveTo(x, y);
-      });
-      g.stroke();
-    }
-    // 深いみぞ・割れ目
-    for (let k = 0; k < 7; k++) {
-      const tt = (r() - 0.5) * 1.6, i0 = Math.floor(r() * (P.length - 3)), i1 = Math.min(P.length - 1, i0 + 2 + Math.floor(r() * 4));
-      g.strokeStyle = 'rgba(14,8,4,' + (0.5 + r() * 0.4) + ')'; g.lineWidth = Math.max(0.5, avgR * 0.08);
-      g.beginPath();
-      for (let i = i0; i <= i1; i++) { const p = P[i]; const x = p.X + N[i][0] * p.R * tt, y = p.Y + N[i][1] * p.R * tt; i === i0 ? g.moveTo(x, y) : g.lineTo(x, y); }
-      g.stroke();
-    }
-    // ふし
-    for (let k = 0; k < 3; k++) {
-      const i = 1 + Math.floor(r() * (P.length - 2)), p = P[i], tt = (r() - 0.5) * 0.8;
-      const x = p.X + N[i][0] * p.R * tt, y = p.Y + N[i][1] * p.R * tt;
-      const ang = Math.atan2(N[i][1], N[i][0]) + Math.PI / 2;
-      g.fillStyle = 'rgba(20,12,6,0.45)'; g.beginPath(); g.ellipse(x, y, p.R * 0.12, p.R * 0.34, ang, 0, Math.PI * 2); g.fill();
-    }
-    // 下側の影
-    const yA = Math.min(...top.map(q => q[1])), yB = Math.max(...bot.map(q => q[1]));
-    const sh = g.createLinearGradient(0, yA, 0, yB);
-    sh.addColorStop(0, 'rgba(255,230,190,0.06)'); sh.addColorStop(1, 'rgba(0,0,0,0.35)');
-    g.fillStyle = sh; g.fillRect(G.TX0, 0, G.TW, G.LH);
-    g.restore();
-    // 先の切り口
-    const e = P[P.length - 1];
-    g.fillStyle = 'rgba(150,110,70,0.5)'; g.beginPath(); g.ellipse(e.X, e.Y, e.R * 0.5, e.R * 0.9, 0, 0, Math.PI * 2); g.fill();
+    // ふし（枝ごとに0〜2こ）：長さの位置・まわりの角度
+    const knots = [];
+    const nk = Math.floor(r() * 2.4);
+    for (let k = 0; k < nk; k++) knots.push({ s: acc * (0.2 + r() * 0.6), a: (r() - 0.5) * 1.6, sz: 0.5 + r() * 0.6 });
+    BR.push({ pts, knots, bi });
+  });
+  if (!BR.length) return;
+  // 2) 砂利に落とす影（地面に近いところだけ）
+  g.save();
+  for (const B of BR) for (let i = 0; i < B.pts.length; i += 2) {
+    const p = B.pts[i], sy = G.subAt(p.x, p.z), hgt = p.y - sy;
+    if (hgt > 3) continue;
+    const q = G.proj(p.x + 0.4 + hgt * 0.25, sy, p.z), rr = (p.rc * 1.5 + hgt * 0.5) * G.ppc * q.s;
+    const a = 0.2 * (1 - hgt / 3);
+    const sg = g.createRadialGradient(q.X, q.Y, 0, q.X, q.Y, rr);
+    sg.addColorStop(0, `rgba(0,0,0,${a})`); sg.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = sg; g.beginPath(); g.ellipse(q.X, q.Y, rr, rr * 0.4, 0, 0, Math.PI * 2); g.fill();
   }
+  g.restore();
+  // 3) どの画素に、どの枝のどこが見えるか（いちばん手前）
+  bx0 = Math.floor(bx0); by0 = Math.floor(by0);
+  const W = Math.max(1, Math.ceil(bx1) - bx0), H = Math.max(1, Math.ceil(by1) - by0);
+  const N = W * H;
+  const DEP = new Float32Array(N).fill(1e9), SEG = new Int32Array(N).fill(-1), UU = new Float32Array(N), TS = new Float32Array(N), COV = new Float32Array(N);
+  // 枝の向き（点ごと。となりの点を結ぶ向き）：直角の向きを点のあいだでなめらかに変える（つなぎ目で光がとばないように）
+  for (const B of BR) {
+    const P = B.pts;
+    P.forEach((p, i) => {
+      const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)];
+      const dx = b.X - a.X, dy = b.Y - a.Y, l = Math.hypot(dx, dy) || 1;
+      p.px = -dy / l; p.py = dx / l;
+    });
+  }
+  const SEGS = [];
+  for (const B of BR) {
+    const P = B.pts;
+    for (let j = 0; j < P.length - 1; j++) {
+      const a = P[j], b = P[j + 1], id = SEGS.length;
+      SEGS.push({ a, b, B });
+      const vx = b.X - a.X, vy = b.Y - a.Y, vl = Math.hypot(vx, vy) || 1e-3;
+      // 管を「輪切り」に分ける。輪切りの境は、点ごとの向きに直角な線（となりの輪切りと、すき間も重なりもなくつながる）。
+      //   根もとは砂利の中へのばす（うまっている）。先だけ丸める
+      const tax = a.py, tay = -a.px, tbx = b.py, tby = -b.px;   // 点ごとの長さの向き
+      const first = j === 0, last = j === P.length - 2;
+      const u0 = first ? -Math.max(a.R * 2 / vl, 0.6) : 0;
+      const Rm = Math.max(a.R, b.R) * 1.1 + 2 + (first ? a.R * 2 : 0);
+      const x0 = Math.max(0, Math.floor(Math.min(a.X, b.X) - Rm - bx0)), x1 = Math.min(W - 1, Math.ceil(Math.max(a.X, b.X) + Rm - bx0));
+      const y0 = Math.max(0, Math.floor(Math.min(a.Y, b.Y) - Rm - by0)), y1 = Math.min(H - 1, Math.ceil(Math.max(a.Y, b.Y) + Rm - by0));
+      for (let y = y0; y <= y1; y++) {
+        const py = y + by0 + 0.5;
+        for (let x = x0; x <= x1; x++) {
+          const px = x + bx0 + 0.5;
+          const da = (px - a.X) * tax + (py - a.Y) * tay, db = (px - b.X) * tbx + (py - b.Y) * tby;
+          let uf, cx, cy, nx, ny, cap = false;
+          if (da >= 0 && db < 0) uf = da / (da - db);
+          else if (first && da < 0) uf = da / vl;
+          else if (last && db >= 0) { uf = 1 + db / vl; cap = true; }
+          else continue;
+          if (uf < u0) continue;
+          const uR = uf < 0 ? 0 : uf > 1 ? 1 : uf;
+          if (cap) { cx = b.X; cy = b.Y; }
+          else { cx = a.X + vx * uf; cy = a.Y + vy * uf; }
+          nx = a.px + (b.px - a.px) * uR; ny = a.py + (b.py - a.py) * uR;
+          const nl = Math.hypot(nx, ny) || 1; nx /= nl; ny /= nl;
+          const ddx = px - cx, ddy = py - cy;
+          const sd = ddx * nx + ddy * ny;
+          const dist = cap ? Math.sqrt(ddx * ddx + ddy * ddy) : Math.abs(sd);
+          const side = sd >= 0 ? 1 : -1;
+          const R0 = a.R + (b.R - a.R) * uR;
+          let Rn = R0 * (1 + 0.035 * pn((a.s + (b.s - a.s) * uf) * 1.4 + so, side * 4.1 + B.bi * 1.7));   // ふちのでこぼこ
+          // 先は折れたように、ぎざぎざ
+          if (cap) Rn *= 0.62 + 0.38 * (0.5 + 0.5 * pn(Math.atan2(sd, db) * 2.2 + so + B.bi, B.bi * 2.9));
+          const cov = Rn - dist + 0.5;
+          if (cov <= 0) continue;
+          const tt = Math.min(1, dist / Rn);
+          const rc = a.rc + (b.rc - a.rc) * uR;
+          const dep = a.z + (b.z - a.z) * uf - Math.sqrt(1 - tt * tt) * rc;
+          const i = y * W + x;
+          if (dep < DEP[i] - 1e-4) { DEP[i] = dep; SEG[i] = id; UU[i] = uf; TS[i] = tt * side; COV[i] = Math.min(1, cov); }
+        }
+      }
+    }
+  }
+  // 4) 光と木の皮
+  const img = new ImageData(W, H), D = img.data;
+  const lx = -0.3, ly = -0.8, lz = 0.52, ll = Math.hypot(lx, ly, lz);
+  const LX = lx / ll, LY = ly / ll, LZ = lz / ll;
+  const hx = LX, hy = LY, hz = LZ + 1, hl = Math.hypot(hx, hy, hz);
+  const HX = hx / hl, HY = hy / hl, HZ = hz / hl;
+  const subMax = G.subAt(0, G.d) + 2.5;
+  // 木の皮の高さ（cm）：みぞ（長さの方向に走る割れ目）＋こまかい繊維
+  const bark = (A, Bs, bi) => {
+    const wv = 0.35 * pn(Bs * 0.21 + bi * 3.7, A * 0.4 + so);
+    const gv = Math.abs(pn(A * 1.5 + wv + bi * 13.1, Bs * 0.09 + so));
+    const groove = sst(0.2, 0.0, gv);
+    const fib = pn(A * 6.5 + bi * 2.3, Bs * 0.55 + so * 1.7);
+    return -groove * 0.09 + fib * 0.012;
+  };
+  for (let i = 0; i < N; i++) {
+    const id = SEG[i];
+    if (id < 0) continue;
+    const S1 = SEGS[id], a = S1.a, b = S1.b, B = S1.B, u = UU[i], ts = TS[i], uR = clamp(u, 0, 1);
+    let pvx = a.px + (b.px - a.px) * uR, pvy = a.py + (b.py - a.py) * uR;   // 枝の向きに直角（画面の中）
+    const pl = Math.hypot(pvx, pvy) || 1; pvx /= pl; pvy /= pl;
+    const ct = Math.sqrt(Math.max(0, 1 - ts * ts));
+    const rc = a.rc + (b.rc - a.rc) * uR, Bs = a.s + (b.s - a.s) * u;
+    const A = Math.asin(ts) * rc;                        // まわりの長さ（cm）
+    // ふし
+    let kn = 0, knR = 0;
+    for (const k of B.knots) {
+      const da = (A / Math.max(0.3, rc) - k.a) * rc, ds = Bs - k.s, sz = k.sz * Math.min(1.4, rc * 0.9 + 0.3);
+      const e = (da * da) / (sz * sz * 0.35) + (ds * ds) / (sz * sz);
+      if (e < 2.2) { kn = Math.max(kn, sst(1.0, 0.15, e)); knR = Math.max(knR, sst(2.2, 1.0, e) * sst(0.7, 1.05, e)); }
+    }
+    // でこぼこ：まわりの方向のかたむき
+    const h0 = bark(A, Bs, B.bi), h1 = bark(A + 0.05, Bs, B.bi);
+    const slope = clamp((h1 - h0) / 0.05, -2.5, 2.5) * 0.55 + knR * 0.25;
+    let nx = pvx * ts, ny = pvy * ts, nz = ct;
+    const tx = pvx * ct, ty = pvy * ct, tz = -ts;
+    nx -= slope * tx; ny -= slope * ty; nz -= slope * tz;
+    const nl = Math.hypot(nx, ny, nz) || 1; nx /= nl; ny /= nl; nz /= nl;
+    const dif = Math.max(0, nx * LX + ny * LY + nz * LZ);
+    const spec = Math.pow(Math.max(0, nx * HX + ny * HY + nz * HZ), 18) * 0.1;
+    // 色：木ごとの色＋大きなむら（色のぬけたところ・暗いところ）＋みぞの中は暗い
+    const mot = fbm2(A * 0.22 + so + B.bi * 5.1, Bs * 0.1 + B.bi, 3);
+    const groove = sst(0.2, 0.0, Math.abs(pn(A * 1.5 + 0.35 * pn(Bs * 0.21 + B.bi * 3.7, A * 0.4 + so) + B.bi * 13.1, Bs * 0.09 + so)));
+    const fib = pn(A * 6.5 + B.bi * 2.3, Bs * 0.55 + so * 1.7);
+    let m = (1 + mot * 0.45) * (1 - groove * 0.62) * (1 + fib * 0.1) * (1 - kn * 0.55);
+    const gray = sst(0.1, 0.5, mot) * 0.35;              // 色がぬけて灰色っぽいところ
+    let cr = lerp(base[0], 112, gray) * m, cg2 = lerp(base[1], 106, gray) * m, cb = lerp(base[2], 98, gray) * m;
+    // 3Dの位置（地面の近くは暗く、うまっているところは消す）
+    const x3 = a.x + (b.x - a.x) * u + pvx * ts * rc, y3 = a.y + (b.y - a.y) * u - pvy * ts * rc, z3 = a.z + (b.z - a.z) * u - ct * rc;
+    let alpha = COV[i];
+    let ao = 1;
+    if (y3 < subMax) {
+      const sy = G.subAt(clamp(x3, 0, G.w), clamp(z3, 0, G.d));
+      ao = 0.5 + 0.5 * sst(sy, sy + 1.8, y3);
+      alpha *= sst(sy - 0.45, sy - 0.05, y3);
+      if (alpha <= 0) continue;
+    }
+    const lit = (0.3 + dif * 0.95) * ao;
+    const rim = Math.pow(1 - ct, 3) * 0.6;               // ふちに水の色がうすく
+    const o = i * 4;
+    D[o] = clamp(cr * lit + spec * 255 + rim * 18, 0, 255);
+    D[o + 1] = clamp(cg2 * lit + spec * 250 + rim * 30, 0, 255);
+    D[o + 2] = clamp(cb * lit + spec * 240 + rim * 34, 0, 255);
+    D[o + 3] = alpha * 255;
+  }
+  const c = makeCanvas(W, H);
+  c.getContext('2d').putImageData(img, 0, 0);
+  g.drawImage(c, bx0 / res, by0 / res, W / res, H / res);
 }
-
 function paintRock(g, G, R, t) {
   // 青龍石：凹凸（高さ）をノイズで作り、1ピクセルずつ光を計算する。白い方解石のすじ入り
   //   溶岩石：赤黒く、小さな穴だらけ。川石：まるくなめらかで、ぬれたつや
@@ -4183,8 +4663,15 @@ function paintRock(g, G, R, t) {
     if (kind === 'river') return dome * 1.25 + fbm2(x * sc * 1.5 + so, y * sc * 1.5, 2) * 0.06;
     const rid = 1 - Math.abs(pn(x * sc + so, y * sc * 1.3));        // とがった稜線
     if (kind === 'lava') return dome * 1.1 + rid * 0.2 + fbm2(x * sc * 3 + so, y * sc * 3, 3) * 0.35;
-    return dome * 1.2 + rid * 0.45 + fbm2(x * sc * 2.5 + so, y * sc * 2.5, 3) * 0.25;
+    // 青龍石：とがった稜線＋雨や水にけずられた縦のみぞ＋層にそった細いみぞ＋ところどころ大きな割れ目
+    const X = x * sc, Y = y * sc, wv = fbm2(X * 0.7 + so, Y * 0.7, 2) * 0.5, w2 = -X * sa + Y * ca + wv;
+    const run = 1 - Math.abs(pn(X * 2.4 + wv * 1.5 + so, Y * 0.55));
+    const st = Math.abs(Math.sin(w2 * 10)), groove = sst(0.3, 0, st) * (0.5 + 0.5 * pn(X * 1.1 + so, Y * 1.1 + 3));
+    const F = worley(X * 0.55 + so, Y * 0.55, R.seed & 255), crack = (1 - sst(0, 0.05, F[1] - F[0])) * sst(0.1, 0.4, pn(X * 0.8, Y * 0.8 + so));
+    return dome * 1.2 + rid * 0.3 + run * run * 0.22 + fbm2(X * 2.5 + so, Y * 2.5, 3) * 0.2 - groove * 0.05 - crack * 0.12;
   };
+  // 層の向き（石ごとに少しななめ）
+  const ang = -0.5 + (R.seed % 100) / 100, ca = Math.cos(ang), sa = Math.sin(ang);
   const RIVER_COL = [[150, 140, 125], [120, 118, 112], [162, 150, 134], [104, 100, 96], [138, 126, 110]];
   const rc = RIVER_COL[R.seed % RIVER_COL.length];
   const LXr = -0.35, LYr = -0.82, LZr = 0.45;
@@ -4210,10 +4697,15 @@ function paintRock(g, G, R, t) {
         if (spk > 0.45) { cr *= 0.82; cgg *= 0.82; cb *= 0.82; }
         spec = Math.pow(Math.max(0, nx * -0.2 + ny * -0.55 + nz * 0.81), 24) * 90;   // ぬれたつや
       } else {
-        cr = 92 + tone * 40; cgg = 100 + tone * 40; cb = 108 + tone * 42;
-        const vein = Math.abs(pn(x * sc * 0.9 + so * 2, y * sc * 2.2 + x * sc * 0.6));
-        const vk = sst(0.05, 0.015, vein);
-        cr = lerp(cr, 225, vk); cgg = lerp(cgg, 225, vk); cb = lerp(cb, 218, vk);
+        cr = 104 + tone * 44; cgg = 112 + tone * 44; cb = 118 + tone * 44;
+        // 白い方解石のすじ：層の向きにそって長くのびる（ところどころだけ）。前の「くねくねの輪」はやめた
+        const X = x * sc, Y = y * sc, w1 = X * ca + Y * sa, w2 = -X * sa + Y * ca;
+        const vein = Math.abs(pn(w2 * 2.6 + fbm2(X * 0.9 + so, Y * 0.9 + 4, 2) * 0.9, w1 * 0.3 + so * 2));
+        const vk = sst(0.06, 0.015, vein) * sst(-0.1, 0.25, pn(w1 * 0.7 + 7 + so, w2 * 0.5));
+        cr = lerp(cr, 228, vk * 0.92); cgg = lerp(cgg, 230, vk * 0.92); cb = lerp(cb, 224, vk * 0.92);
+        // 大きな割れ目の中は暗い
+        const F = worley(X * 0.55 + so, Y * 0.55, R.seed & 255), ck = (1 - sst(0, 0.04, F[1] - F[0])) * sst(0.1, 0.4, pn(X * 0.8, Y * 0.8 + so));
+        cr *= 1 - ck * 0.5; cgg *= 1 - ck * 0.5; cb *= 1 - ck * 0.5;
       }
       d[i] = clamp(cr * dif * ao + spec, 0, 255); d[i + 1] = clamp(cgg * dif * ao + spec, 0, 255); d[i + 2] = clamp(cb * dif * ao + spec, 0, 255);
     }
@@ -4248,10 +4740,12 @@ function drawPlant(g, t, p, L, now, flow) {
   const r = rng32(p.seed);
   const T = now / 1000;
   const sick = 1 - p.hp / 100, alg = clamp((t.alg.film + t.alg.diatom * 0.6) / 140, 0, 0.6);
-  const green = (l, a) => {
-    const h = lerp(110, 60, sick * 0.8) - alg * 40, s = lerp(55, 35, sick) - alg * 20;
+  // 緑：葉ごとに少しずつちがう（黄緑〜深い緑。dh：色あいのずれ）。乱数の順は変えない（形が変わらないように hash で）
+  const green = (l, a, dh) => {
+    const h = lerp(108, 60, sick * 0.8) - alg * 40 + (dh || 0), s = lerp(48, 32, sick) - alg * 20;
     return hsl(h, s, l * 0.82 * (1 - alg * 0.25), a);
   };
+  const jit = (i, k) => hash01(p.seed, i * 7 + 3, k) - 0.5;
   const sway = (y01, ph) => Math.sin(T * 0.7 + ph + y01 * 2.2) * 0.6 * y01 + flow * 1.4 * y01 * y01;
   if (p.k === 'vallis') {
     const n = Math.round(6 + Math.min(1.25, p.g) * 16);
@@ -4269,7 +4763,8 @@ function drawPlant(g, t, p, L, now, flow) {
         if (lay) { const over = by + l - (top - 0.3); pts.push([bx + sway(1, ph) + over * (flow >= 0 ? 1 : -1) * 0.9, top - 0.3, bz + over * 0.1, wid, tw + s * 5]); }
         else pts.push([bx + sway(l / (top - by), ph) + Math.sin(s * 3 + ph) * 0.3, by + l, bz, wid * (1 - s * 0.15), tw + s * 5]);
       }
-      ribbon(g, pts, green(30 + r() * 10, 0.88), green(46 + r() * 10, 0.82), true);
+      const dh = jit(i, 1) * 22, dl = jit(i, 2) * 8;
+      ribbon(g, pts, green(28 + r() * 10 + dl, 0.86, dh), green(42 + r() * 10 + dl, 0.72, dh + 6), true);
     }
   } else if (p.k === 'rotala') {
     // 茎の水草：節ごとに2枚の丸い葉が向かい合い、1節ごとに90°ずつ回る（十字対生）。光が強いと先が赤くなる
@@ -4311,6 +4806,7 @@ function drawPlant(g, t, p, L, now, flow) {
   } else if (p.k === 'sword') {
     // アマゾンソード：長い柄の先に、ゆるく反った細長い葉
     const n = Math.round(5 + Math.min(1.25, p.g) * 7);
+    const LV = [];
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2 + r() * 0.6;
       const len = (6 + r() * 6) * Math.min(1.25, p.g) * (G.h / 24);
@@ -4318,10 +4814,17 @@ function drawPlant(g, t, p, L, now, flow) {
       const out = Math.cos(a), dep = Math.sin(a);
       const mid = [base[0] + out * pet * 0.45, base[1] + pet * 0.85, base[2] + dep * pet * 0.3];
       const tip = [mid[0] + out * len * 0.55 + sway(1, a) * 0.6, mid[1] + len * (0.55 + r() * 0.25), mid[2] + dep * len * 0.25];
-      const pb = G.proj(base[0], base[1], base[2]), pm = G.proj(mid[0], mid[1], mid[2]);
-      g.strokeStyle = green(30, 0.9); g.lineWidth = Math.max(0.5, 0.13 * G.ppc * pm.s);
+      const l1 = 30 + r() * 10, l2 = 46 + r() * 8;
+      LV.push({ i, a, len, out, dep, mid, tip, l1, l2 });
+    }
+    // 奥の葉から先に描く（奥ほど少し暗い）
+    LV.sort((A, B) => B.dep - A.dep);
+    for (const v of LV) {
+      const pb = G.proj(base[0], base[1], base[2]), pm = G.proj(v.mid[0], v.mid[1], v.mid[2]);
+      const dh = jit(v.i, 1) * 14, dl = jit(v.i, 2) * 7 - v.dep * 4;
+      g.strokeStyle = green(30 + dl, 0.9, dh); g.lineWidth = Math.max(0.5, 0.13 * G.ppc * pm.s);
       g.beginPath(); g.moveTo(pb.X, pb.Y); g.quadraticCurveTo(pb.X + (pm.X - pb.X) * 0.2, pm.Y + (pb.Y - pm.Y) * 0.3, pm.X, pm.Y); g.stroke();
-      bladeLeaf(g, mid, tip, len * 0.13, green(30 + r() * 10, 0.96), green(46 + r() * 8, 0.93), 'sword', p.seed + i, out * 0.35);
+      bladeLeaf(g, v.mid, v.tip, v.len * 0.13, green(v.l1 + dl, 0.97, dh), green(v.l2 + dl, 0.95, dh + 4), 'sword', p.seed + v.i, v.out * 0.35);
     }
   } else if (p.k === 'javafern') {
     // ミクロソリウム：細長く、ふちが波打ち、先がたれる
@@ -4349,6 +4852,9 @@ function drawPlant(g, t, p, L, now, flow) {
     const pb = G.proj(...base);
     g.fillStyle = 'rgba(60,70,40,0.95)';
     g.beginPath(); g.ellipse(pb.X, pb.Y, 0.9 * G.ppc * pb.s, 0.35 * G.ppc * pb.s, 0.2, 0, Math.PI * 2); g.fill();
+  } else if (p.k === 'montecarlo') {
+    const spr = carpetSprite(t, p, base, sick, alg);
+    if (spr) g.drawImage(spr.c, spr.x, spr.y, spr.w, spr.h);
   } else if (p.k === 'moss') {
     const pb = G.proj(...base);
     const R = (1.4 + Math.min(1.25, p.g) * 2.2) * G.ppc * pb.s;
@@ -4398,6 +4904,7 @@ const PREC = (() => {
     drawImage(img, x, y, w, h) { P(x, y); P(x + w, y + h); g.drawImage(img, x, y, w, h); },
     createLinearGradient(a, b, c, d) { return g.createLinearGradient(a, b, c, d); },
     createRadialGradient(a, b, c, d, e, f) { return g.createRadialGradient(a, b, c, d, e, f); },
+    createPattern(img, rep) { return g.createPattern(img, rep); },
     save() { g.save(); }, restore() { g.restore(); },
     get fillStyle() { return g.fillStyle; }, set fillStyle(v) { g.fillStyle = v; },
     get strokeStyle() { return g.strokeStyle; }, set strokeStyle(v) { g.strokeStyle = v; },
@@ -4418,6 +4925,7 @@ function drawPlantSprite(g, t, p, L, now, flow, M, redo, b0) {
     if (!PSCR.c || PSCR.c.width !== cvs.width || PSCR.c.height !== cvs.height) { PSCR.c = makeCanvas(cvs.width, cvs.height); PSCR.g = PSCR.c.getContext('2d'); }
     const pg = PSCR.g;
     pg.setTransform(M);
+    PLANT_RES = Math.abs(M.a) || 1;
     drawPlant(PREC.start(pg), t, p, L, now, flow);
     const b = PREC.box();
     pg.setTransform(1, 0, 0, 1, 0, 0);
@@ -4443,6 +4951,61 @@ function drawPlantSprite(g, t, p, L, now, flow, M, redo, b0) {
   g.restore();
   if (sp.clear) { PSCR.g.clearRect(sp.x, sp.y, sp.w, sp.h); sp.clear = false; }
 }
+// 葉の細かいもよう（くりかえしの画像。葉の向きにそって重ねる）：
+//   sword・anubias・fern：細い葉脈の網（細胞のさかい）とまだら・小さな明るい点。vallis：細い縦のすじ（細胞の列）とまだら
+//   黒い画素は暗く、白い画素は明るくする（どちらも半とうめい）
+const LEAFTEX = {};
+function leafTex(kind) {
+  if (LEAFTEX[kind]) return LEAFTEX[kind];
+  const N = 128, c = makeCanvas(N, N), cx = c.getContext('2d'), img = cx.createImageData(N, N), d = img.data;
+  // くりかえしのノイズ（n×n のます目でつながる）
+  const tn = (u, v, n, s) => {
+    const x = u * n, y = v * n, X = Math.floor(x), Y = Math.floor(y), fx = x - X, fy = y - Y;
+    const h = (i, j) => ih(((i % n) + n) % n, ((j % n) + n) % n, s);
+    const sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
+    return lerp(lerp(h(X, Y), h(X + 1, Y), sx), lerp(h(X, Y + 1), h(X + 1, Y + 1), sx), sy);
+  };
+  // くりかえしのセル（葉脈の網）：いちばん近い点と2番目の差
+  const cellEdge = (u, v, n, s) => {
+    const x = u * n, y = v * n, X = Math.floor(x), Y = Math.floor(y);
+    let f1 = 9, f2 = 9;
+    for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
+      const cx2 = X + i, cy2 = Y + j, mx = ((cx2 % n) + n) % n, my = ((cy2 % n) + n) % n;
+      const dx = cx2 + ih(mx, my, s) - x, dy = cy2 + ih(mx, my, s + 5) - y, dd = Math.sqrt(dx * dx + dy * dy);
+      if (dd < f1) { f2 = f1; f1 = dd; } else if (dd < f2) f2 = dd;
+    }
+    return f2 - f1;
+  };
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const u = i / N, v = j / N;
+    const mot = tn(u, v, 4, 11) * 0.6 + tn(u, v, 8, 12) * 0.4;
+    let dark, light;
+    if (kind === 'vallis') {
+      const st = 0.5 + 0.5 * Math.sin(v * Math.PI * 2 * 10 + Math.sin(u * Math.PI * 2 * 2) * 0.8);
+      dark = Math.pow(st, 8) * 0.22 + Math.max(0, mot - 0.55) * 0.35;
+      light = Math.pow(1 - st, 10) * 0.1 + Math.max(0, 0.4 - mot) * 0.2;
+    } else {
+      const big = sst(0.08, 0.0, cellEdge(u, v, 8, kind === 'fern' ? 31 : 21));       // 葉脈の網（うすく）
+      const fine = sst(0.08, 0.0, cellEdge(u, v, 20, 41));                             // こまかい網
+      dark = Math.max(0, mot - 0.5) * 0.36 + fine * 0.035;
+      light = big * (kind === 'anubias' ? 0.035 : 0.06) + fine * 0.03 + Math.max(0, 0.35 - mot) * 0.12 + (ih(i, j, 77) > 0.996 ? 0.2 : 0);
+    }
+    const o = (j * N + i) * 4;
+    if (dark > light) { d[o] = 0; d[o + 1] = 8; d[o + 2] = 0; d[o + 3] = (dark - light) * 255; }
+    else { d[o] = 230; d[o + 1] = 255; d[o + 2] = 200; d[o + 3] = (light - dark) * 255; }
+  }
+  cx.putImageData(img, 0, 0);
+  return (LEAFTEX[kind] = c);
+}
+// もようを葉の向き（x0,y0 から角度 ang）にそって、cm 大きさ cm で重ねる
+function leafPattern(g, kind, x0, y0, ang, cm, sq) {
+  const pat = g.createPattern(leafTex(kind), 'repeat');
+  if (!pat) return null;
+  const k = cm / 128;
+  const c = Math.cos(ang), s = Math.sin(ang);
+  pat.setTransform(new DOMMatrix([c * k, s * k, -s * k * (sq || 1), c * k * (sq || 1), x0, y0]));
+  return pat;
+}
 // リボンの葉（バリスネリア）：ねじれると細く見える
 function ribbon(g, pts3, c1, c2, rib) {
   const P = pts3.map(p => { const q = G.proj(p[0], p[1], p[2]); return { X: q.X, Y: q.Y, w: p[3] * G.ppc * q.s * (0.25 + 0.75 * Math.abs(Math.cos(p[4]))) / 2, tw: Math.cos(p[4]) }; });
@@ -4459,10 +5022,29 @@ function ribbon(g, pts3, c1, c2, rib) {
   const gr = g.createLinearGradient(P[0].X, P[0].Y, P[P.length - 1].X, P[P.length - 1].Y);
   gr.addColorStop(0, c1); gr.addColorStop(1, c2);
   g.fillStyle = gr; g.fill();
-  if (rib) {
-    g.strokeStyle = 'rgba(200,230,170,0.25)'; g.lineWidth = 0.5;
-    g.beginPath(); P.forEach((p, i) => i ? g.lineTo(p.X, p.Y) : g.moveTo(p.X, p.Y)); g.stroke();
+  // 細い縦のすじ・まだら（葉の幅に合わせた大きさ）
+  const wMax = Math.max(0.6, P.reduce((m, p) => Math.max(m, p.w), 0) * 2);
+  if (wMax > 2.5) {
+    const a0 = P[0], a1 = P[Math.min(P.length - 1, 5)];
+    const pat = leafPattern(g, 'vallis', a0.X, a0.Y, Math.atan2(a1.Y - a0.Y, a1.X - a0.X), wMax * 3, 1 / 3);
+    if (pat) { g.fillStyle = pat; g.fill(); }
   }
+  if (rib) {
+    // まん中のすじと、両わきのうすいすじ
+    g.strokeStyle = 'rgba(200,230,170,0.2)'; g.lineWidth = 0.5;
+    g.beginPath(); P.forEach((p, i) => i ? g.lineTo(p.X, p.Y) : g.moveTo(p.X, p.Y)); g.stroke();
+    if (wMax > 3) {
+      g.strokeStyle = 'rgba(210,240,180,0.1)'; g.lineWidth = 0.4;
+      for (const k of [0.55, -0.55]) {
+        g.beginPath();
+        for (let i = 0; i < P.length; i++) { const q = L[i], o = R[i], x = lerp(P[i].X, k > 0 ? q[0] : o[0], Math.abs(k)), y = lerp(P[i].Y, k > 0 ? q[1] : o[1], Math.abs(k)); i ? g.lineTo(x, y) : g.moveTo(x, y); }
+        g.stroke();
+      }
+    }
+  }
+  // ふちは光がすけて少し明るい
+  g.strokeStyle = 'rgba(220,255,190,0.08)'; g.lineWidth = 0.5;
+  g.beginPath(); L.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.stroke();
 }
 // 刃のような葉（ソード・ミクロソリウム・アヌビアス）
 function bladeLeaf(g, b3, t3, wid, c1, c2, kind, seed, bend) {
@@ -4495,35 +5077,171 @@ function bladeLeaf(g, b3, t3, wid, c1, c2, kind, seed, bend) {
   const lg = g.createLinearGradient(a.X, a.Y, b.X, b.Y);
   lg.addColorStop(0, 'rgba(0,0,0,0.25)'); lg.addColorStop(0.5, 'rgba(0,0,0,0)'); lg.addColorStop(1, 'rgba(255,255,200,0.08)');
   g.fillStyle = lg; g.fill();
+  // 細かい葉脈の網・まだら（葉の幅に合わせた大きさで、葉の向きにそって）
+  if (W > 1.6) {
+    const pat = leafPattern(g, kind === 'anubias' ? 'anubias' : kind === 'fern' ? 'fern' : 'sword', a.X, a.Y, Math.atan2(dy, dx), W * 3.2, 0.8);
+    if (pat) { g.fillStyle = pat; g.fill(); }
+  }
+  // 光の当たる側の半分に、ゆるいつや
+  if (W > 2) {
+    const sg = g.createLinearGradient(side[5][0], side[5][1], side[5][0] + nx * W, side[5][1] + ny * W);
+    sg.addColorStop(0, 'rgba(240,255,220,0)'); sg.addColorStop(0.45, 'rgba(240,255,220,0.07)'); sg.addColorStop(1, 'rgba(240,255,220,0)');
+    g.fillStyle = sg; g.fill();
+  }
+  // ふちは光がすけて少し明るい
+  g.strokeStyle = 'rgba(225,255,195,0.1)'; g.lineWidth = Math.max(0.3, W * 0.03);
+  g.stroke();
 
-  // 葉脈
-  g.strokeStyle = kind === 'anubias' ? 'rgba(150,180,120,0.18)' : 'rgba(170,200,130,0.16)';
-  g.lineWidth = Math.max(0.4, W * 0.08);
+  // 葉脈：まん中の太い脈
+  g.strokeStyle = kind === 'anubias' ? 'rgba(150,180,120,0.18)' : 'rgba(180,210,140,0.2)';
+  g.lineWidth = Math.max(0.4, W * 0.07);
   g.beginPath(); side.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.stroke();
   if (W > 2.5) {
-    g.lineWidth = Math.max(0.3, W * 0.035);
-    for (let i = 2; i < side.length - 1; i += 1) {
-      const [x, y, w] = side[i];
-      const nx2 = (side[i + 1][0] - side[i - 1][0]), ny2 = (side[i + 1][1] - side[i - 1][1]);
-      for (const sg of [-1, 1]) { g.beginPath(); g.moveTo(x, y); g.lineTo(x + nx * w * sg * 0.85 + nx2 * 0.3, y + ny * w * sg * 0.85 + ny2 * 0.3); g.stroke(); }
+    if (kind === 'sword') {
+      // ソード：根もとから先へ、ふちにそって弓なりにのびる脈（左右に2本ずつ）
+      g.lineWidth = Math.max(0.3, W * 0.03); g.strokeStyle = 'rgba(190,220,150,0.14)';
+      for (const k of [0.42, 0.74]) for (const sg of [-1, 1]) {
+        g.beginPath();
+        side.forEach(([x, y, w], i) => { const px = x + nx * w * sg * k, py = y + ny * w * sg * k; i ? g.lineTo(px, py) : g.moveTo(px, py); });
+        g.stroke();
+      }
+    } else {
+      // アヌビアス・ミクロソリウム：まん中から斜め前へ出る脈
+      g.lineWidth = Math.max(0.3, W * 0.03);
+      // 脈の先は、1つ先の点の葉のはばの内側（葉の外にはみ出さない）
+      for (let i = 2; i < side.length - 2; i += 1) {
+        const [x, y, w] = side[i], [x1, y1, w1] = side[i + 1];
+        const we = Math.min(w, w1) * 0.8;
+        for (const sg of [-1, 1]) { g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + nx * w * sg * 0.45, y + ny * w * sg * 0.45, x1 + nx * we * sg, y1 + ny * we * sg); g.stroke(); }
+      }
     }
   }
   // つや（アヌビアス）
   if (kind === 'anubias') {
     const [x, y, w] = side[4];
     const sh = g.createRadialGradient(x + nx * w * 0.3, y + ny * w * 0.3, 0, x, y, w * 1.4);
-    sh.addColorStop(0, 'rgba(255,255,240,0.35)'); sh.addColorStop(1, 'rgba(255,255,240,0)');
+    sh.addColorStop(0, 'rgba(255,255,240,0.16)'); sh.addColorStop(1, 'rgba(255,255,240,0)');
     g.fillStyle = sh; g.beginPath(); g.arc(x, y, w * 1.4, 0, Math.PI * 2); g.fill();
   }
   // 胞子のう（ミクロソリウムの古い葉の裏の茶色い点）
   if (kind === 'fern' && (seed % 3 === 0) && W > 2) {
-    g.fillStyle = 'rgba(90,50,20,0.6)';
+    // 小さく暗い茶色で、ならびは少しばらばら（前は大きなオレンジの水玉に見えた）
     for (let i = 3; i < side.length - 2; i++) {
       const [x, y, w] = side[i];
-      g.beginPath(); g.arc(x + nx * w * 0.45, y + ny * w * 0.45, Math.max(0.5, w * 0.12), 0, Math.PI * 2); g.fill();
-      g.beginPath(); g.arc(x - nx * w * 0.45, y - ny * w * 0.45, Math.max(0.5, w * 0.12), 0, Math.PI * 2); g.fill();
+      for (const sg of [-1, 1]) {
+        const h = ih(seed, i * 2 + (sg > 0 ? 1 : 0), 5);
+        if (h < 0.25) continue;
+        const k = 0.38 + h * 0.18, rr = Math.max(0.4, w * (0.06 + h * 0.04));
+        g.fillStyle = `rgba(70,42,20,${0.35 + h * 0.2})`;
+        g.beginPath(); g.ellipse(x + nx * w * k * sg, y + ny * w * k * sg, rr * 1.3, rr, Math.atan2(dy, dx), 0, Math.PI * 2); g.fill();
+      }
     }
   }
+}
+// 前景草（ニューラージパールグラス）：小さな丸い葉を何千枚も、こんもりした山の形に重ねた画像（取りおき）。
+//   画像は水槽の座標（論理の画素）で作るので、カメラが動いても作り直さない。拡大の段（PLANT_RES：画面の画素÷論理の画素）が
+//   変わったとき・育ったとき・動かしたときだけ作り直す。育つほど横に広がる（大きな水槽ほど広く）
+let PLANT_RES = 2;
+const CARPET = new Map();
+const CARPET_RES = [1, 1.5, 2, 3, 4, 6, 8, 12, 16, 24];
+function carpetSprite(t, p, base, sick, alg) {
+  const gg = Math.min(1.6, p.g);
+  const sc = 0.7 + G.w / 150;
+  const rx = (2 + gg * 5.5) * sc, rz = Math.min(G.d * 0.3, rx * 0.6), hgt = 0.7 + gg * 1.7;
+  const res = CARPET_RES.find(s => s >= PLANT_RES * 0.92) || 24;
+  const key = [p.seed, Math.round(gg * 20), Math.round(sick * 6), Math.round(alg * 6), res, Math.round(base[0] * 2), Math.round(base[2] * 2), G.LW, G.LH, t.size].join('|');
+  let C = CARPET.get(key);
+  if (C) return C;
+  const r = rng32(p.seed ^ 0xCA7);
+  const so = (p.seed % 997) * 0.37;
+  const gy = (x, z) => G.subAt(clamp(x, 0, G.w), clamp(z, 0, G.d));
+  // 葉：楕円の中に、こんもりした山の形に。ふちは波打つ（かたまりがいくつかある）
+  const L = [];
+  const edgeAt = a => 0.74 + 0.36 * (0.5 + 0.5 * pn(Math.cos(a) * 1.5 + so, Math.sin(a) * 1.5 + so * 0.5));
+  const n = Math.min(9000, Math.round(Math.PI * rx * rz * 30));
+  for (let i = 0; i < n; i++) {
+    const a = r() * Math.PI * 2, d = Math.sqrt(r());
+    const e = edgeAt(a);
+    if (d > e) continue;
+    const x = base[0] + Math.cos(a) * d * rx, z = base[2] + Math.sin(a) * d * rz;
+    if (x < 0.5 || x > G.w - 0.5 || z < 0.4 || z > G.d - 0.4) continue;
+    const dn = d / e, g0 = gy(x, z);
+    const lump = 0.7 + 0.6 * (0.5 + 0.5 * fbm2(x * 0.32 + so, z * 0.4, 2));
+    const top = hgt * Math.sqrt(Math.max(0, 1 - Math.pow(dn, 4))) * lump;   // ふちが急な、クッションのような山
+    const k = Math.pow(r(), 0.4);                 // 上のほうほど多い（中は見えないので）
+    // 上の葉の一部は、短い茎で少しとび出す（ふわふわ）
+    const up = k > 0.85 && r() < 0.16 ? 0.15 + r() * 0.4 : 0;
+    L.push({ x, z, y: g0 + 0.05 + top * k + up, up, h: k, rc: 0.15 + r() * 0.07, ang: r() * Math.PI, asp: 0.45 + r() * 0.55, v: r(), f: r() });
+  }
+  // ふちからはい出すランナー（細い茎に、2枚ずつの葉）
+  const stems = [];
+  const nr = Math.round(5 + gg * 8);
+  for (let i = 0; i < nr; i++) {
+    const a = r() * Math.PI * 2, e = edgeAt(a) * 0.9;
+    let x = base[0] + Math.cos(a) * e * rx, z = base[2] + Math.sin(a) * e * rz;
+    let dir = a + (r() - 0.5) * 0.8;
+    const len = 0.8 + r() * 1.6, seg = [];
+    for (let s = 0; s <= len; s += 0.3) {
+      if (x < 0.5 || x > G.w - 0.5 || z < 0.4 || z > G.d - 0.4) break;
+      const y = gy(x, z) + 0.12 + Math.sin(s * 2) * 0.05;
+      seg.push([x, y, z]);
+      for (const sg of [-1, 1]) L.push({ x: x + Math.cos(dir + sg * 1.4) * 0.16, z: z + Math.sin(dir + sg * 1.4) * 0.1, y: y + 0.08, up: 0, h: 0.6, rc: 0.12 + r() * 0.05, ang: dir + sg, asp: 0.5 + r() * 0.4, v: r(), f: r() });
+      dir += (r() - 0.5) * 0.5; x += Math.cos(dir) * 0.3; z += Math.sin(dir) * 0.18;
+    }
+    if (seg.length > 1) stems.push(seg);
+  }
+  // 画像の範囲（論理の画素）
+  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+  const P = L.map(o => { const q = G.proj(o.x, o.y, o.z); const rr = o.rc * G.ppc * q.s; x0 = Math.min(x0, q.X - rr); x1 = Math.max(x1, q.X + rr); y0 = Math.min(y0, q.Y - rr); y1 = Math.max(y1, q.Y + rr); return { q, rr }; });
+  const sh0 = G.proj(base[0], gy(base[0], base[2]), base[2] - rz), sh1 = G.proj(base[0], gy(base[0], base[2]), base[2] + rz);
+  y1 = Math.max(y1, sh0.Y + 2); x0 = Math.min(x0, sh0.X - rx * G.ppc * sh0.s); x1 = Math.max(x1, sh0.X + rx * G.ppc * sh0.s);
+  if (!(x1 > x0)) return null;
+  x0 -= 2; y0 -= 2; x1 += 2; y1 += 2;
+  const c = makeCanvas((x1 - x0) * res, (y1 - y0) * res), cx = c.getContext('2d');
+  cx.scale(res, res); cx.translate(-x0, -y0);
+  // 下の砂利に落ちるかげ
+  {
+    const cy = (sh0.Y + sh1.Y) / 2, ry = Math.max(1, (sh0.Y - sh1.Y) / 2 * 1.1), rxp = rx * G.ppc * (sh0.s + sh1.s) / 2 * 1.05;
+    cx.save(); cx.translate(sh0.X, cy); cx.scale(1, ry / rxp);
+    const gr = cx.createRadialGradient(0, 0, 0, 0, 0, rxp);
+    gr.addColorStop(0, 'rgba(0,10,0,0.42)'); gr.addColorStop(0.7, 'rgba(0,10,0,0.25)'); gr.addColorStop(1, 'rgba(0,10,0,0)');
+    cx.fillStyle = gr; cx.beginPath(); cx.arc(0, 0, rxp, 0, Math.PI * 2); cx.fill(); cx.restore();
+  }
+  // ランナーの茎
+  cx.strokeStyle = 'rgba(150,175,110,0.8)'; cx.lineWidth = Math.max(0.25, 0.04 * G.ppc);
+  for (const s of stems) { cx.beginPath(); s.forEach((v, i) => { const q = G.proj(v[0], v[1], v[2]); i ? cx.lineTo(q.X, q.Y) : cx.moveTo(q.X, q.Y); }); cx.stroke(); }
+  // 奥・下の葉から。上の葉ほど明るい黄緑、中は暗い緑。元気がないと黄色っぽく、コケがつくと茶色っぽく
+  const ord = L.map((o, i) => i).sort((a, b) => (L[b].z - L[b].y * 0.9) - (L[a].z - L[a].y * 0.9));
+  const hue0 = lerp(96, 58, sick * 0.8) - alg * 30, sat = lerp(58, 34, sick) - alg * 18;
+  const stemW = Math.max(0.2, 0.035 * G.ppc);
+  for (const i of ord) {
+    const o = L[i], { q, rr } = P[i];
+    if (rr * res < 0.35) continue;
+    // 明るさ：上の葉ほど明るく、奥の葉（すき間）はとても暗い。葉ごとに上を向いているか（f）で明るさがちがう
+    const h = hue0 + (1 - o.h) * 20 + (o.v - 0.5) * 12;
+    const l = (7 + 38 * Math.pow(o.h, 1.4)) * (0.68 + o.f * 0.5) * (1 - alg * 0.25);
+    if (o.up) {
+      const q0 = G.proj(o.x, o.y - o.up - 0.2, o.z);
+      cx.strokeStyle = `hsl(${(h + 10) | 0},${(sat * 0.6) | 0}%,${(l * 0.8).toFixed(1)}%)`; cx.lineWidth = stemW;
+      cx.beginPath(); cx.moveTo(q0.X, q0.Y); cx.lineTo(q.X, q.Y); cx.stroke();
+    }
+    // ふち（少し暗い）→ 中（明るく、上へずらす）→ まん中の細い脈
+    cx.fillStyle = `hsl(${(h + 6) | 0},${sat | 0}%,${(l * 0.7).toFixed(1)}%)`;
+    cx.beginPath(); cx.ellipse(q.X, q.Y, rr, rr * o.asp, o.ang, 0, Math.PI * 2); cx.fill();
+    if (rr * res > 1.2) {
+      cx.fillStyle = `hsl(${h | 0},${sat | 0}%,${l.toFixed(1)}%)`;
+      cx.beginPath(); cx.ellipse(q.X, q.Y - rr * o.asp * 0.08, rr * 0.84, rr * o.asp * 0.8, o.ang, 0, Math.PI * 2); cx.fill();
+      if (rr * res > 3) {
+        cx.strokeStyle = `hsla(${(h - 8) | 0},${(sat - 10) | 0}%,${Math.min(80, l * 1.5).toFixed(1)}%,0.4)`; cx.lineWidth = rr * 0.09;
+        const ca = Math.cos(o.ang) * rr * 0.7, sa = Math.sin(o.ang) * rr * 0.7;
+        cx.beginPath(); cx.moveTo(q.X - ca, q.Y - sa * o.asp); cx.lineTo(q.X + ca, q.Y + sa * o.asp); cx.stroke();
+      }
+    }
+  }
+  C = { c, x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+  CARPET.set(key, C);
+  if (CARPET.size > 16) CARPET.delete(CARPET.keys().next().value);
+  return C;
 }
 const MOSS = new Map();
 function mossSprite(p, R, sick, alg) {
@@ -5156,7 +5874,7 @@ function drawJumped(g, f, M) {
 // ============================================================================
 // game.html：セーブ・時計・天気・画面・手入れ・お店・魚の一覧・図鑑・設定・コイン連携・起動
 // ============================================================================
-const GAME_VERSION = 'v0.5.1';
+const GAME_VERSION = 'v0.6.0';
 const GAME_TITLE = 'おてんきアクアリウム';
 const SAVE_KEY = 'aqua_save';
 const ID_KEY = 'aqua_id';
@@ -5726,11 +6444,14 @@ function renderLoop(ts) {
   }
   causticsStep();
   texWork(4);
+  const liveOn = typeof LIVE !== 'undefined' && LIVE.ready;
+  if (liveOn) liveFrame();   // 配信モード：ギフトをくれた人の魚にカメラを寄せる
   const [k, ex, ey] = viewMatrix();
   cg.setTransform(1, 0, 0, 1, 0, 0);
   cg.fillStyle = '#0b0f12'; cg.fillRect(0, 0, cv.width, cv.height);
   if (!S) return;
-  const res = GESTURE || Math.abs(VIEW.zoomTo - VIEW.zoom) > 0.01 ? LAST_RES : clamp(Math.round(k * 2) / 2, 1, 3);
+  // 配信モードは背景の細かさを固定（拡大のたびに背景を描き直して止まらないように）。寄って映すので、寄ったぶん細かく
+  const res = liveOn ? liveRes() : GESTURE || Math.abs(VIEW.zoomTo - VIEW.zoom) > 0.01 ? LAST_RES : clamp(Math.round(k * 2) / 2, 1, 3);
   LAST_RES = res;
   cg.setTransform(k, 0, 0, k, ex, ey);
   const ms = gameNow();
@@ -5745,6 +6466,7 @@ function renderLoop(ts) {
   drawScene(cg, t, { now: ts, ms, res, W: LW, H: LH });
   drawTool(cg, ts);
   drawFX(cg, ts);
+  if (liveOn) liveDraw(cg);   // 配信モード：名前の魚の名札・ギフトをくれた人の名前
 }
 
 // 道具の絵（コケとりのスクレーパー・あみ）
