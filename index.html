@@ -6519,37 +6519,129 @@ function drawOutflow(g, t, now) {
   g.fillStyle = '#3a3d42'; g.beginPath(); g.moveTo(tx0 + U * 0.25, ty - U * 0.25); g.lineTo(tx1 - U * 0.25, ty - U * 0.25); g.lineTo(tx1, ty); g.lineTo(tx0, ty); g.fill();
   g.fillStyle = '#202225'; g.fillRect(tx0, ty, tx1 - tx0, U * 0.38);
   g.fillStyle = 'rgba(255,255,255,0.18)'; g.fillRect(tx0, ty, tx1 - tx0, Math.max(0.3, U * 0.05));
-  // 落ちる水：受け皿のふちで丸くまがって、弓なりに落ちる。ふちが明るく、まん中はすける。たてのすじが流れる
-  const flow = 1 - t.dirt / 220;
-  const fall = surf.Y - (ty + U * 0.38);
-  if (fall > 0) {
-    const y0 = ty + U * 0.3, x0 = lip.X - W / 2, x1 = lip.X + W / 2, out = U * 0.5;
-    const sheet = () => { g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y0); g.quadraticCurveTo(x1 + U * 0.08, y0 + fall * 0.55, x1 + U * 0.04, surf.Y); g.lineTo(x0 - U * 0.04, surf.Y); g.quadraticCurveTo(x0 - U * 0.08, y0 + fall * 0.55, x0, y0); };
-    const gr = g.createLinearGradient(x0, 0, x1, 0);
-    gr.addColorStop(0, `rgba(240,250,252,${0.55 * flow})`); gr.addColorStop(0.08, `rgba(190,218,224,${0.2 * flow})`); gr.addColorStop(0.5, `rgba(200,226,232,${0.1 * flow})`); gr.addColorStop(0.92, `rgba(190,218,224,${0.2 * flow})`); gr.addColorStop(1, `rgba(240,250,252,${0.55 * flow})`);
-    sheet(); g.fillStyle = gr; g.fill();
-    const vg = g.createLinearGradient(0, y0, 0, surf.Y);
-    vg.addColorStop(0, `rgba(255,255,255,${0.45 * flow})`); vg.addColorStop(0.18, 'rgba(255,255,255,0)'); vg.addColorStop(0.8, 'rgba(255,255,255,0)'); vg.addColorStop(1, `rgba(255,255,255,${0.3 * flow})`);
-    sheet(); g.fillStyle = vg; g.fill();
-    g.save(); sheet(); g.clip();
-    g.lineWidth = Math.max(0.35, U * 0.045);
-    const sr = rng32(31);
-    for (let i = 0; i < 22; i++) {
-      const xx = x0 + sr() * W, len = fall * (0.2 + sr() * 0.5), off = ((now / 38 * (0.8 + sr() * 0.5) + sr() * 999) % (fall + len)) - len;
-      g.strokeStyle = `rgba(255,255,255,${(0.12 + sr() * 0.3) * flow})`;
-      g.beginPath(); g.moveTo(xx, y0 + Math.max(0, off)); g.lineTo(xx, y0 + Math.min(fall, off + len)); g.stroke();
-    }
+  // 落ちる水（水面の上）
+  const y0 = ty + U * 0.3;
+  if (surf.Y - y0 > U * 0.1) {
+    const wf = G.proj(0, G.yW, 0).Y, fl = clamp(1 - t.dirt / 220, 0.15, 1), bot = surf.Y + U * 2;
+    g.save(); g.beginPath(); g.rect(G.TX0, G.TY0, G.TW, wf - G.TY0); g.clip();
+    drawWaterfall(g, lip.X, y0, surf.Y, W, U, fl, now);
     g.restore();
-    // 落ちたところ：白い泡のかたまり（ふちほどうすい）と、はじける小さな泡
-    const fg = g.createRadialGradient(lip.X, surf.Y, 0, lip.X, surf.Y, W * 0.75);
-    fg.addColorStop(0, `rgba(250,255,255,${0.42 * flow})`); fg.addColorStop(0.6, `rgba(235,248,250,${0.16 * flow})`); fg.addColorStop(1, 'rgba(235,248,250,0)');
-    g.fillStyle = fg; g.beginPath(); g.ellipse(lip.X, surf.Y, W * 0.75, U * 0.45, 0, 0, 6.283); g.fill();
-    const fr = rng32(77);
-    for (let i = 0; i < 30; i++) {
-      const ph = (now / 800 + fr()) % 1, xx = lip.X + (fr() - 0.5) * W * 1.3, yy = surf.Y + (fr() - 0.5) * U * 0.5, rr = U * (0.05 + fr() * 0.12) * (1 - ph * 0.6);
-      g.strokeStyle = `rgba(255,255,255,${0.6 * (1 - ph) * flow})`; g.lineWidth = Math.max(0.3, rr * 0.35);
-      g.beginPath(); g.arc(xx, yy, Math.max(0.3, rr), 0, 6.283); g.stroke();
+    if (bot > wf) {
+      g.save(); g.beginPath(); g.rect(G.TX0, wf, G.TW, bot - wf); g.clip();
+      g.globalAlpha = 0.5; g.translate(Math.sin(now / 310) * U * 0.06, 0);
+      drawWaterfall(g, lip.X, y0, surf.Y, W, U, fl, now);
+      g.restore();
     }
+  }
+}
+// 受け皿から落ちる水の膜：ほとんどすきとおる。ふちは表面張力で太く明るく、落ちるほど細くなる（くびれ）。
+// たてのすじ（水の束）がゆっくりゆれてちらつき、さざ波が速くなりながら下へ流れる。下のほうでふちから水の玉がちぎれる
+function drawWaterfall(g, cx, y0, y1, W, U, flow, now) {
+  const fall = y1 - y0, T = now / 1000, px = Math.max(0.35, U * 0.03), ga = g.globalAlpha;
+  const neck = 0.15 + (1 - flow) * 0.35;
+  const hw = v => W / 2 * (1 - neck * Math.pow(v, 1.2));
+  const sway = v => (Math.sin(T * 1.9 + v * 2.2) * 0.022 + Math.sin(T * 0.7 + 1.3) * 0.015) * U * v;
+  const N = 8, at = (u, v) => cx + sway(v) + (u * 2 - 1) * hw(v);   // u：左0〜右1、v：上0〜下1
+  const line = (u, wob, ph) => { g.beginPath(); for (let i = 0; i <= N; i++) { const v = i / N, X = at(u, v) + Math.sin(T * 5.3 + v * 7 + ph) * wob * v * U, Y = y0 + fall * v; if (i) g.lineTo(X, Y); else g.moveTo(X, Y); } };
+  const sheet = () => { g.beginPath(); for (let i = 0; i <= N; i++) g.lineTo(at(0, i / N), y0 + fall * i / N); for (let i = N; i >= 0; i--) g.lineTo(at(1, i / N), y0 + fall * i / N); g.closePath(); };
+  // 膜：うしろの景色が少し暗くゆがんで見える（屈折）。上のふちと下は明るい
+  sheet();
+  const vg = g.createLinearGradient(0, y0, 0, y1);
+  vg.addColorStop(0, `rgba(215,236,240,${0.34 * flow})`); vg.addColorStop(0.14, `rgba(40,70,80,${0.13 * flow})`);
+  vg.addColorStop(0.6, `rgba(120,160,170,${0.09 * flow})`); vg.addColorStop(1, `rgba(225,242,246,${0.32 * flow})`);
+  g.fillStyle = vg; g.fill();
+  g.save(); sheet(); g.clip();
+  // たてのすじ（水の束）：上のふちの近くはなめらかなガラスのよう。下へ行くほどすじがはっきりして、くねる
+  const sg = (c, a) => { const gr = g.createLinearGradient(0, y0, 0, y1); gr.addColorStop(0, `rgba(${c},0)`); gr.addColorStop(0.22, `rgba(${c},${a * 0.5})`); gr.addColorStop(0.7, `rgba(${c},${a})`); gr.addColorStop(1, `rgba(${c},${a * 0.7})`); return gr; };
+  const bri = sg('255,255,255', 0.34 * flow), drk = sg('10,30,40', 0.2 * flow);
+  const n = clamp(Math.round(W / (U * 0.26)), 7, 24), r = rng32(41);
+  let u = r() * 0.6 / n;
+  for (let i = 0; i < n && u < 1; i++) {
+    const br = r() < 0.62, ph = r() * 6.28, fl = 0.55 + 0.45 * Math.sin(T * (6 + r() * 10) + ph), wd = 0.02 + r() * 0.08, wob = 0.03 + r() * 0.06, sp = 0.5 + r() * 0.8;
+    line(u + Math.sin(T * (0.4 + r() * 0.6) + ph) * 0.015, wob, ph);
+    g.lineWidth = Math.max(px, U * wd); g.globalAlpha = ga * (br ? fl * (0.4 + r() * 0.6) : 0.5 + r() * 0.5); g.strokeStyle = br ? bri : drk;
+    g.stroke();
+    u += sp / n;
+  }
+  g.globalAlpha = ga;
+  // さざ波：短く弓なりの光が、速くなりながら下へ流れる（はばいっぱいの線にしない）
+  if (fall > U * 0.5) {
+    const wr = rng32(47);
+    for (let j = 0; j < 9; j++) {
+      const p = (T * (1.6 + wr() * 1.2) + wr()) % 1, v = 0.18 + 0.82 * p * p, uc = 0.1 + wr() * 0.8, uw = 0.08 + wr() * 0.18, a = Math.sin(p * Math.PI) * flow * (0.12 + wr() * 0.16);
+      const Y = y0 + fall * v, bow = U * (0.04 + 0.06 * v);
+      g.beginPath();
+      for (let i = 0; i <= 4; i++) { const k = i / 4, uu = clamp(uc + (k - 0.5) * uw * 2, 0, 1); const X = at(uu, v), YY = Y - Math.sin(k * Math.PI) * bow; if (i) g.lineTo(X, YY); else g.moveTo(X, YY); }
+      g.lineWidth = Math.max(px, U * 0.04); g.strokeStyle = `rgba(255,255,255,${a})`; g.stroke();
+    }
+  }
+  g.restore();
+  // ふち：外は明るく、すぐ内側は暗い
+  for (const sd of [0, 1]) {
+    line(sd, 0.02, sd * 3); g.lineWidth = Math.max(px, U * 0.1); g.strokeStyle = `rgba(245,252,255,${0.5 * flow})`; g.stroke();
+    line(sd ? 0.95 : 0.05, 0.02, sd * 3); g.lineWidth = Math.max(px, U * 0.06); g.strokeStyle = `rgba(10,30,40,${0.16 * flow})`; g.stroke();
+  }
+  // 受け皿のふちで水が丸くもり上がって光る
+  const lg = g.createLinearGradient(cx - W / 2, 0, cx + W / 2, 0);
+  lg.addColorStop(0, 'rgba(255,255,255,0)'); lg.addColorStop(0.12, `rgba(255,255,255,${0.6 * flow})`); lg.addColorStop(0.5, `rgba(255,255,255,${0.3 * flow})`);
+  lg.addColorStop(0.88, `rgba(255,255,255,${0.6 * flow})`); lg.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = lg; g.fillRect(cx - W / 2, y0 - U * 0.05, W, Math.max(px, U * 0.1));
+  // 下のほうで、ふちから水の玉がちぎれて落ちる
+  if (fall > U * 0.8) {
+    const dr = rng32(53);
+    for (let i = 0; i < 8; i++) {
+      const sd = i % 2, p = (T * (1.6 + dr() * 1.2) + dr()) % 1, v = 0.45 + 0.55 * p * p, o = 0.05 + dr() * 0.12, rr = 0.025 + dr() * 0.03;
+      g.fillStyle = `rgba(240,250,255,${0.55 * (1 - p * 0.5) * flow})`;
+      g.beginPath(); g.arc(at(sd, v) + (sd ? 1 : -1) * U * o * p, y0 + fall * v, Math.max(px, U * rr), 0, 6.283); g.fill();
+    }
+  }
+  // 落ちたところ：白くあわだつ（小さな泡がうまれて外へ流れ、はじける）・波紋・小さなしぶき
+  const e = flow * clamp(0.45 + fall / U * 0.2, 0.45, 1);
+  g.save(); g.translate(cx, y1 + U * 0.06); g.scale(1, U * 0.32 / (W * 0.62));
+  const rg = g.createRadialGradient(0, 0, 0, 0, 0, W * 0.62);
+  rg.addColorStop(0, `rgba(250,255,255,${0.45 * e})`); rg.addColorStop(0.5, `rgba(240,250,252,${0.2 * e})`); rg.addColorStop(1, 'rgba(240,250,252,0)');
+  g.fillStyle = rg; g.beginPath(); g.arc(0, 0, W * 0.62, 0, 6.283); g.fill();
+  g.restore();
+  for (let j = 0; j < 3; j++) {
+    const p = (T * 0.9 + j / 3) % 1;
+    g.strokeStyle = `rgba(230,245,250,${0.22 * (1 - p) * e})`; g.lineWidth = Math.max(px, U * 0.04);
+    g.beginPath(); g.ellipse(cx, y1 + U * 0.02, W * (0.55 + p * 1.1), U * (0.08 + p * 0.12), 0, 0, 6.283); g.stroke();
+  }
+  const fr = rng32(77);
+  for (let i = 0; i < 40; i++) {
+    const p = (T * (0.45 + fr() * 0.9) + fr()) % 1, dir = fr() * 2 - 1, k = 0.6 + fr() * 0.4, jy = fr() - 0.35, rr = U * (0.03 + fr() * 0.09) * (0.7 + p * 0.5);
+    const X = cx + dir * W * (0.12 + 0.75 * p) * k, Y = y1 + jy * U * 0.32 + p * U * 0.05, a = e * (1 - p) * Math.min(1, p / 0.08);
+    g.beginPath(); g.arc(X, Y, Math.max(px, rr), 0, 6.283);
+    g.fillStyle = `rgba(255,255,255,${0.16 * a})`; g.fill();
+    g.strokeStyle = `rgba(255,255,255,${0.55 * a})`; g.lineWidth = Math.max(px * 0.8, rr * 0.3); g.stroke();
+  }
+  const sr = rng32(91);
+  for (let i = 0; i < 7; i++) {
+    const p = (T * (1.8 + sr()) + sr()) % 1, dir = sr() * 2 - 1, hgt = U * (0.15 + sr() * 0.35) * e;
+    g.fillStyle = `rgba(245,252,255,${0.6 * (1 - p) * e})`;
+    g.beginPath(); g.arc(cx + dir * W * 0.45 + dir * U * 0.4 * p, y1 - Math.sin(p * Math.PI) * hgt, Math.max(px, U * 0.028), 0, 6.283); g.fill();
+  }
+}
+// 落ちた水が水の中へまきこむ白い泡の柱（水の中なので、魚や水草と同じく奥から順に描く）
+function drawOutflowUnder(g, t, now) {
+  if (t.filter !== 'hang' && t.filter !== 'top') return;
+  const lip = G.proj(G.outX, G.h + 0.2, G.outZ + 0.8, true), surf = G.proj(G.outX, G.yW, G.outZ);
+  const U = G.ppc * lip.s, W = (t.filter === 'top' ? 6 : 4.5) * U, flow = clamp(1 - t.dirt / 220, 0.15, 1);
+  const fallCm = Math.max(0, (surf.Y - lip.Y) / U), T = now / 1000, x = lip.X, y = surf.Y;
+  const D = U * clamp(1.2 + fallCm * 0.7, 1.2, 6) * (0.6 + 0.4 * flow), k = 0.3 * flow * clamp(0.4 + fallCm * 0.25, 0.4, 1);
+  const blob = (X, Y, rx, ry, a) => {
+    if (a < 0.004 || rx < 0.3) return;
+    g.save(); g.translate(X, Y); g.scale(1, ry / rx);
+    const rg = g.createRadialGradient(0, 0, 0, 0, 0, rx);
+    rg.addColorStop(0, `rgba(232,246,250,${a})`); rg.addColorStop(0.55, `rgba(225,242,246,${a * 0.45})`); rg.addColorStop(1, 'rgba(225,242,246,0)');
+    g.fillStyle = rg; g.beginPath(); g.arc(0, 0, rx, 0, 6.283); g.fill(); g.restore();
+  };
+  blob(x, y + D * 0.12, W * 0.62, D * 0.42, k * 0.8);
+  const r = rng32(63);
+  for (let i = 0; i < 14; i++) {   // うずを巻きながら下へおしこまれて、うすれる白いかたまり
+    const p = (T * (0.7 + r() * 0.6) + r()) % 1, ox = r() - 0.5, sz = 0.7 + r() * 0.6, ph = r() * 6.28;
+    const X = x + ox * W * (0.5 + p * 0.9) + Math.sin(T * 3 + ph) * U * 0.12, rx = W * (0.14 + 0.2 * p) * sz;
+    blob(X, y + D * Math.pow(p, 0.8), rx, rx * 0.8, k * 0.55 * Math.pow(1 - p, 1.5) * Math.min(1, p / 0.1));
   }
 }
 function drawThermometer(g, t) {
@@ -6733,6 +6825,7 @@ function drawScene(g, t, opt) {
   plist.forEach(p => { const b = plantBase(t, p, L); items.push({ z: b[2] + (PLANTS[p.k].where === 'wood' ? -0.6 : 0), draw: () => drawPlantSprite(g, t, p, L, now, flow, M, redo.has(p), b) }); });
   items.push({ z: G.heatZ, draw: () => drawHeater(g, t, now) });
   items.push({ z: G.d - 1.3, draw: () => drawIntake(g, t) });
+  if (t.filter === 'hang' || t.filter === 'top') items.push({ z: G.outZ, draw: () => drawOutflowUnder(g, t, now) });
   if (S.gear.air && t.airOn) items.push({ z: G.airZ, draw: () => drawAirStone(g, t) });
   HIT = [];
   const V = { proj: G.proj, ox: M.e, oy: M.f, sx: M.a, sy: M.d, ppc: G.ppc };
@@ -6809,6 +6902,11 @@ function drawScene(g, t, opt) {
   if (t.med.blue > 0.02) { g.fillStyle = `rgba(30,90,230,${t.med.blue * 0.28})`; g.fillRect(G.TX0, wf, G.TW, G.TY0 + G.TH - wf); }
   if (t.med.yellow > 0.02) { g.fillStyle = `rgba(220,190,30,${t.med.yellow * 0.25})`; g.fillRect(G.TX0, wf, G.TW, G.TY0 + G.TH - wf); }
   if (t.tannin > 0.05) { g.fillStyle = `rgba(180,120,40,${t.tannin * 0.12})`; g.fillRect(G.TX0, wf, G.TW, G.TY0 + G.TH - wf); }
+  // 水の上（空気）のもの。下の「明るさ」より前に描く（ライトを消したら、これも暗くなる）
+  drawOutflow(g, t, now);
+  drawThermometer(g, t);
+  // ベタの泡巣
+  if (t.nest > 0.05) drawNest(g, t, now);
   // 明るさ：ライトが消えると、部屋の明かりだけ（夜は暗い青）
   const bright = clamp(light + RL.k * (1 - light) * 0.42, 0.05, 1.15);
   if (bright < 0.999) {
@@ -6820,11 +6918,6 @@ function drawScene(g, t, opt) {
     g.fillRect(G.TX0, G.TY0, G.TW, G.TH);
     g.globalCompositeOperation = 'source-over';
   }
-  // 水の上（空気）のもの
-  drawOutflow(g, t, now);
-  drawThermometer(g, t);
-  // ベタの泡巣
-  if (t.nest > 0.05) drawNest(g, t, now);
   g.restore();
   // --- ガラス ---
   drawGlass(g, t, now, light, RL, M, wf);
@@ -7147,7 +7240,7 @@ function drawJumped(g, f, M) {
 // ============================================================================
 // game.html：セーブ・時計・天気・画面・手入れ・お店・魚の一覧・図鑑・設定・コイン連携・起動
 // ============================================================================
-const GAME_VERSION = 'v0.7.0';
+const GAME_VERSION = 'v0.7.1';
 const GAME_TITLE = 'おてんきアクアリウム';
 const SAVE_KEY = 'aqua_save';
 const ID_KEY = 'aqua_id';
@@ -9459,68 +9552,213 @@ function movieShare() {
 
 <script>
 // ============================================================================
-// sound.html：水槽の音（Web Audio で合成。録音は使わない）
-//   フィルターの水が落ちる音・エアーポンプの泡・ヒーターのカチッ・部屋の外の雨
-//   最初のタップで始まる（ブラウザの決まり）。🔊 ボタンで消せる
+// sound.html：水槽の音（Web Audio でその場で作る。録音は使わない）
+//   本物の水の音は「小さな泡がひとつずつ鳴る音」の集まり（泡は生まれた瞬間に、大きさで決まる高さで「ぴっ」と鳴る。
+//   小さな泡ほど高い）。なので、ざーという音だけでなく、泡の音を1つずつ鳴らして重ねる。
+//   ろ過器ごとに音がちがう：
+//     外掛け・上部 … 落ちた水が泡をまきこむ「ちょろちょろ・しゃー」。水が減って落ちる高さが高いほど大きい。
+//                    上部はろ過槽の穴から水がしたたる「ぽつぽつ」も
+//     外部フィルター … 水の中に水を出すので静か。モーターのかすかなうなりと、やわらかな水の流れ
+//     スポンジ     … エアーで大きな泡が「ぽこっ・ぽこっ」と上がって、水面ではじける
+//     オーバーフロー … 塔の中へ水が落ちる「ざー」と、ときどき「ごぼごぼ」。下のポンプのうなり
+//   エアーストーン … 細かい泡が水面ではじける「しゅわしゅわ」と、エアーポンプの「ぶーん」
+//   ヒーターが入る・切れるとき「カチッ」。外が雨なら、窓の外の雨の音。音は器具のある側（左右）から聞こえる
+//   最初のタップで始まる（ブラウザの決まり）。🔊 ボタンで消せる。見本は sndSample('hang') で wav にできる
 // ============================================================================
-const SND = { ctx: null, on: localStorage.getItem('aqua_sound') !== '0', nodes: null, nextBub: 0 };
+const SND_VOL = 2.6;   // 全体の大きさ（前の音と同じくらいの大きさ＋9dB。スマホのスピーカーでも聞こえるように）
+const SND = { ctx: null, on: localStorage.getItem('aqua_sound') !== '0', nodes: null, heat: null, heatTank: null };
+
+// ピンクノイズ（左右べつべつ）
+function sndNoise(ctx, sec) {
+  const b = ctx.createBuffer(2, Math.floor(ctx.sampleRate * sec), ctx.sampleRate);
+  for (let ch = 0; ch < 2; ch++) {
+    const d = b.getChannelData(ch);
+    let b0 = 0, b1 = 0, b2 = 0;
+    for (let i = 0; i < d.length; i++) {
+      const w = Math.random() * 2 - 1;
+      b0 = 0.99765 * b0 + w * 0.099046; b1 = 0.963 * b1 + w * 0.2965164; b2 = 0.57 * b2 + w * 1.0526913;
+      d[i] = (b0 + b1 + b2 + w * 0.1848) * 0.2;
+    }
+  }
+  return b;
+}
+// なめらかにゆれる値（-1〜1、1秒に hz 回くらい）。くりかえしてもつなぎ目が出ない
+function sndWobble(ctx, sec, hz) {
+  const n = Math.floor(ctx.sampleRate * sec), b = ctx.createBuffer(1, n, ctx.sampleRate), d = b.getChannelData(0);
+  const m = Math.max(3, Math.round(sec * hz)), P = [];
+  for (let i = 0; i < m; i++) P.push(Math.random() * 2 - 1);
+  for (let i = 0; i < n; i++) {
+    const x = i / n * m, k = Math.floor(x), f = x - k, s = f * f * (3 - 2 * f);
+    d[i] = P[k % m] + (P[(k + 1) % m] - P[k % m]) * s;
+  }
+  return b;
+}
+// 部屋のひびき（短い）
+function sndRoom(ctx, sec, decay) {
+  const n = Math.floor(ctx.sampleRate * sec), b = ctx.createBuffer(2, n, ctx.sampleRate);
+  for (let ch = 0; ch < 2; ch++) { const d = b.getChannelData(ch); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, decay) * 0.5; }
+  return b;
+}
+
+// 音の道すじ（ふつうに鳴らすときも、見本の wav を作るとき（OfflineAudioContext）も同じ）
+function sndBuild(ctx, dest) {
+  const noise = sndNoise(ctx, 4);
+  const G = v => { const g = ctx.createGain(); g.gain.value = v; return g; };
+  const F = (type, f, Q) => { const b = ctx.createBiquadFilter(); b.type = type; b.frequency.value = f; if (Q != null) b.Q.value = Q; return b; };
+  const chain = (...a) => { for (let i = 0; i < a.length - 1; i++) a[i].connect(a[i + 1]); return a[a.length - 1]; };
+  const loop = (buf, rate, off) => { const s = ctx.createBufferSource(); s.buffer = buf; s.loop = true; s.playbackRate.value = rate; s.start(0, off || 0); return s; };
+  const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -18; comp.ratio.value = 3; comp.attack.value = 0.005; comp.release.value = 0.25;
+  const master = G(1); master.connect(comp); comp.connect(dest);
+  const room = ctx.createConvolver(); room.buffer = sndRoom(ctx, 1.3, 3.2); chain(room, G(0.22), master);
+  const water = G(1); water.connect(master); water.connect(room);   // 水の音（部屋のひびきつき）
+  const dry = G(1); dry.connect(master);                              // うなり・雨
+  // ① 落ちる水：やわらかな「さー」（高いしゃーしゃーは切る）。ちょろちょろと速く強弱がつく。
+  //    落ちる水の泡もこの道を通して、耳にささる高い音を少しけずり、ひびきを多めにする
+  const fall = G(1); chain(fall, F('lowpass', 5200, 0.5), water); chain(fall, G(0.5), room);
+  const splash = G(0); chain(loop(noise, 1, 0), F('lowpass', 3200), F('bandpass', 1000, 0.6), splash, fall);
+  const splashMod = G(0); chain(loop(sndWobble(ctx, 6, 6), 1), splashMod, splash.gain);
+  // ② 水の流れの「さー」：低めでやわらか
+  const flow = G(0); chain(loop(noise, 0.8, 1.1), F('lowpass', 520), F('highpass', 90), flow, water);
+  const flowMod = G(0); chain(loop(sndWobble(ctx, 9, 0.6), 1), flowMod, flow.gain);
+  // ③ オーバーフローの塔に水が落ちる「ざー」と低い「ごー」
+  const rush = G(0); chain(loop(noise, 1, 2.3), F('bandpass', 1100, 0.6), rush, water);
+  const rushMod = G(0); chain(loop(sndWobble(ctx, 7, 3), 1), rushMod, rush.gain);
+  const rumble = G(0); chain(loop(noise, 0.5, 0.7), F('lowpass', 160), rumble, water);
+  // ④ ポンプのモーターのかすかなうなり（電気の周波数の2倍の100Hzと、その倍音）
+  const motor = G(0); motor.connect(dry);
+  for (const [f, a] of [[100, 1], [200, 0.55], [300, 0.25], [400, 0.12]]) { const o = ctx.createOscillator(); o.frequency.value = f * (1 + (Math.random() - 0.5) * 0.002); chain(o, G(a), motor); o.start(); }
+  // ⑤ エアーポンプの「ぶーん」：ゴムの膜がふるえる、ざらっとしたうなり
+  const buzz = G(0); { const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = 100; chain(o, F('lowpass', 420, 0.7), buzz, dry); o.start(); }
+  // ⑥ 窓の外の雨：こもった「ざー」
+  const rain = G(0); chain(loop(noise, 0.7, 3), F('lowpass', 1500), F('highpass', 200), rain, dry);
+  return { ctx, noise, master, water, dry, fall, splash, splashMod, flow, flowMod, rush, rushMod, rumble, motor, buzz, rain, st: {}, until: 0 };
+}
+
+// 泡がひとつ鳴る「ぴっ」：高さが少し上がりながら、すぐ消える
+function sndPing(N, t, f, amp, dur, up, pan, out, att) {
+  const ctx = N.ctx, o = ctx.createOscillator(), g = ctx.createGain();
+  o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * up, t + dur);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(amp, t + (att || 0.002)); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g); sndPan(N, g, pan).connect(out || N.water);
+  o.start(t); o.stop(t + dur + 0.02);
+}
+// 短い「ぷつっ・しゃっ」：泡が水面ではじける・水がはねる・しずくが当たる
+function sndHiss(N, t, f, Q, amp, len, pan, out) {
+  const ctx = N.ctx, s = ctx.createBufferSource(), b = ctx.createBiquadFilter(), g = ctx.createGain();
+  s.buffer = N.noise; b.type = 'bandpass'; b.frequency.value = f; b.Q.value = Q;
+  g.gain.setValueAtTime(amp, t); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+  s.connect(b); b.connect(g); sndPan(N, g, pan).connect(out || N.water);
+  s.start(t, Math.random() * 3, len + 0.03);
+}
+function sndPan(N, node, pan) {
+  if (!pan || !N.ctx.createStereoPanner) return node;
+  const p = N.ctx.createStereoPanner(); p.pan.value = clamp(pan, -1, 1); node.connect(p); return p;
+}
+
+// 今の水槽から、鳴らす音の強さを決める
+function sndSource(t, gear) {
+  const f = t.filter, tk = TANKS[t.size], clean = clamp(1 - (t.dirt || 0) / 250, 0.2, 1);
+  const fallCm = Math.max(0.3, tk.h - 0.2 - (tk.h - 1.8) * t.lvl);   // 受け皿から水面までの高さ（draw.html と同じ）
+  const air = !!(gear && gear.air && t.airOn);
+  return {
+    fall: f === 'hang' || f === 'top' ? clamp((fallCm - 0.6) / 5, 0.15, 1) * clean * (f === 'top' ? 1.2 : 1) : 0,
+    top: f === 'top', canister: f === 'canister' ? clean : 0, sump: f === 'sump' ? clean : 0,
+    sponge: f === 'sponge' ? 1 : 0, air, motor: f === 'sponge' ? 0 : f === 'canister' ? 1.6 : f === 'sump' ? 2 : f === 'top' ? 1.3 : 0.9,
+    big: clamp(Math.sqrt(tk.L / 30), 0.7, 1.6),
+    pan: f === 'hang' || f === 'top' ? -0.35 : f === 'sponge' ? 0.55 : 0.35,   // 器具のある側から聞こえる
+    rain: 0
+  };
+}
+// ざーっと続く音の大きさ
+function sndLevels(N, s, now, on) {
+  const set = (node, v, tc) => node.gain.setTargetAtTime(on ? v : 0, now, tc || 0.5);
+  const sp = s.fall ? (0.016 + 0.04 * s.fall) * s.big : 0;
+  set(N.splash, sp); set(N.splashMod, sp * 0.45);
+  const fl = s.canister ? 0.022 * s.canister * s.big : s.sump ? 0.03 : s.fall ? 0.008 : s.sponge ? 0.005 : 0;
+  set(N.flow, fl); set(N.flowMod, fl * 0.35);
+  set(N.rush, s.sump ? 0.03 * s.sump : 0); set(N.rushMod, s.sump ? 0.012 : 0); set(N.rumble, s.sump ? 0.05 : 0);
+  set(N.motor, 0.0014 * s.motor);
+  set(N.buzz, s.air || s.sponge ? 0.0032 : 0);
+  set(N.rain, s.rain, 1);
+}
+// 泡・しぶき・しずくを1つずつ予約する（from〜to 秒）
+function sndSchedule(N, s, from, to) {
+  const st = N.st, R = Math.random, P = s.pan;
+  const ev = (key, rate, fn) => {
+    if (!(rate > 0)) { st[key] = 0; return; }
+    let t = st[key];
+    if (!t || t < from - 0.05) t = from + R() / rate;
+    while (t < to) { fn(t); t += -Math.log(1 - R()) / rate; }
+    st[key] = t;
+  };
+  const sw = t => 0.55 + 0.25 * Math.sin(t * 2.1) * Math.sin(t * 0.37 + 1) + 0.2 * Math.sin(t * 7.3 + Math.sin(t * 1.7) * 2);   // 泡の数の波（ちょろちょろ、ときどき かたまって）
+  if (s.fall) {   // 落ちる水：「ちょろちょろ」「とぽとぽ」。泡の高さがはっきり上がると水らしく、まるく聞こえる
+    const F = s.fall, k = s.big, out = N.fall;
+    ev('fp', (26 + 40 * F) * k, t => {   // ちょろちょろ：中くらいの泡
+      if (R() > sw(t)) return;
+      const f = 480 * Math.pow(2, R() * 1.8);
+      sndPing(N, t, f, (0.006 + R() * 0.01) * (0.7 + F * 0.6), 0.018 + 18 / f, 1.6 + R() * 1.2, P + (R() - 0.5) * 0.5, out, 0.003);
+    });
+    ev('fm', (7 + 8 * F) * k, t => sndPing(N, t, 170 + R() * 280, (0.014 + R() * 0.01) * (0.7 + F * 0.5), 0.07 + R() * 0.07, 1.5 + R() * 0.9, P + (R() - 0.5) * 0.3, out, 0.006));   // とぽとぽ：落ちたところの低めの泡
+    ev('fh', (6 + 10 * F) * k, t => sndPing(N, t, 1700 + R() * 1300, 0.003 + R() * 0.003, 0.012, 1.4 + R() * 0.6, P + (R() - 0.5) * 0.6, out));   // 小さな高い泡（少し）
+    ev('fs', (3 + 8 * F) * k, t => sndHiss(N, t, 1400 + R() * 2200, 1, (0.002 + R() * 0.004) * (0.5 + F), 0.01 + R() * 0.02, P + (R() - 0.5) * 0.4, out));   // はねる音（ごく小さく）
+    if (s.top) ev('td', 10, t => sndPing(N, t, 900 + R() * 1300, 0.006, 0.04, 2 + R() * 0.8, P + (R() - 0.5) * 0.6, out, 0.003));   // ろ過槽の穴からしたたる水「ぽつぽつ」
+  }
+  if (s.canister) ev('cp', 1.2, t => sndPing(N, t, 600 + R() * 900, 0.003, 0.02, 1.3, P));   // 水面が少しゆれる
+  if (s.sump) {
+    ev('sg', 0.35, t => {   // 「ごぼごぼ」：塔の中で空気がまきこまれる
+      const m = 3 + Math.floor(R() * 5);
+      let u = t;
+      for (let i = 0; i < m; i++) { sndPing(N, u, 120 + R() * 180, 0.02 + R() * 0.015, 0.08 + R() * 0.08, 1.25 + R() * 0.25, P); u += 0.06 + R() * 0.09; }
+    });
+    ev('sp', 25, t => sndPing(N, t, 500 + R() * 1500, 0.003, 0.02, 1.3, P + (R() - 0.5) * 0.3));
+  }
+  if (s.sponge) ev('sb', 5, t => {   // 大きな泡が上がってはじける「ぽこっ」
+    sndPing(N, t, 170 + R() * 210, 0.04, 0.07 + R() * 0.05, 1.4, P);
+    sndHiss(N, t + 0.01, 1200 + R() * 1600, 0.9, 0.018, 0.02 + R() * 0.03, P);
+    if (R() < 0.5) sndPing(N, t + 0.02 + R() * 0.05, 700 + R() * 900, 0.01, 0.02, 1.3, P);
+  });
+  if (s.air) {   // エアーストーン：細かい泡が水面ではじける「しゅわしゅわ」
+    ev('ac', 55, t => sndHiss(N, t, 2500 + R() * 5000, 1.5, 0.003 + R() * 0.005, 0.003 + R() * 0.006, -0.7 + (R() - 0.5) * 0.3));
+    ev('ap', 18, t => sndPing(N, t, 900 + R() * 1700, 0.003 + R() * 0.003, 0.015, 1.3, -0.7));
+    ev('ab', 2.5, t => sndPing(N, t, 300 + R() * 350, 0.008, 0.05, 1.4, -0.7));
+  }
+  if (s.rain) ev('rd', s.rain > 0.03 ? 14 : 6, t => sndHiss(N, t, 3000 + R() * 2000, 2, 0.003, 0.006, (R() - 0.5) * 1.6, N.dry));   // 窓に当たる雨つぶ
+}
+// ヒーターの「カチッ」
+function sndClick(N, t) {
+  sndHiss(N, t, 3200, 2.5, 0.02, 0.006, 0.6, N.dry);
+  sndPing(N, t, 1400, 0.006, 0.012, 0.9, 0.6, N.dry);
+}
+
 function soundStart() {
   if (SND.ctx || !SND.on) return;
   const AC = window.AudioContext || window.webkitAudioContext;
   if (!AC) return;
-  const ctx = new AC();
-  SND.ctx = ctx;
-  const noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
-  const d = noise.getChannelData(0);
-  let b = 0;
-  for (let i = 0; i < d.length; i++) { const w = Math.random() * 2 - 1; b = 0.97 * b + 0.03 * w; d[i] = w * 0.5 + b * 2; }
-  const src = ctx.createBufferSource(); src.buffer = noise; src.loop = true;
-  // 落ちる水：中くらいの高さのざわざわ。ゆっくり強弱
-  const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 900; bp.Q.value = 0.6;
-  const water = ctx.createGain(); water.gain.value = 0;
-  src.connect(bp); bp.connect(water);
-  const lfo = ctx.createOscillator(); lfo.frequency.value = 0.23;
-  const lfoG = ctx.createGain(); lfoG.gain.value = 0.01;
-  lfo.connect(lfoG); lfoG.connect(water.gain);
-  // 部屋の外の雨
-  const src2 = ctx.createBufferSource(); src2.buffer = noise; src2.loop = true; src2.playbackRate.value = 0.7;
-  const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1800;
-  const rain = ctx.createGain(); rain.gain.value = 0;
-  src2.connect(lp); lp.connect(rain);
-  // ポンプのうなり
-  const hum = ctx.createOscillator(); hum.type = 'sine'; hum.frequency.value = 100;
-  const humG = ctx.createGain(); humG.gain.value = 0;
-  hum.connect(humG);
-  const master = ctx.createGain(); master.gain.value = 0.9;
-  water.connect(master); rain.connect(master); humG.connect(master); master.connect(ctx.destination);
-  src.start(); src2.start(); lfo.start(); hum.start();
-  SND.nodes = { water, rain, humG, master };
-}
-function bubbleBlip(ctx, out, vol) {
-  // 泡がはじける「ぽこっ」：高さが上がっていく短い音
-  const o = ctx.createOscillator(), g = ctx.createGain();
-  const f0 = 300 + Math.random() * 900, t = ctx.currentTime;
-  o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f0 * 2.2, t + 0.05);
-  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.07);
-  o.connect(g); g.connect(out); o.start(t); o.stop(t + 0.08);
+  SND.ctx = new AC();
+  SND.nodes = sndBuild(SND.ctx, SND.ctx.destination);
+  SND.nodes.master.gain.value = SND_VOL;
+  soundTick();
 }
 function soundTick() {
-  if (!SND.ctx || !S) return;
-  const t = S.tank, n = SND.nodes, now = SND.ctx.currentTime;
-  const fall = (t.filter === 'hang' || t.filter === 'top') ? (0.05 + (1 - t.lvl) * 0.25) * (1 - t.dirt / 250) : t.filter === 'canister' ? 0.012 : 0.02;
-  n.water.gain.setTargetAtTime(SND.on ? fall : 0, now, 0.5);
-  const w = wxNow(gameNow());
-  const k = weatherInfo(w.code).kind;
-  const rain = ['rain', 'heavy', 'storm', 'drizzle'].includes(k) ? (k === 'heavy' || k === 'storm' ? 0.05 : 0.025) : 0;
-  n.rain.gain.setTargetAtTime(SND.on ? rain : 0, now, 1);
-  const air = S.gear.air && t.airOn;
-  n.humG.gain.setTargetAtTime(SND.on && (air || t.filter === 'sponge') ? 0.006 : 0, now, 0.5);
+  if (!SND.ctx || !S || !S.tank) return;
+  const t = S.tank, N = SND.nodes, now = SND.ctx.currentTime;
+  const s = sndSource(t, S.gear);
+  const w = wxNow(gameNow()), k = weatherInfo(w.code).kind;
+  s.rain = ['rain', 'heavy', 'storm', 'drizzle'].includes(k) ? (k === 'heavy' || k === 'storm' ? 0.05 : 0.025) : 0;
+  SND.src = s;
+  sndLevels(N, s, now, SND.on);
+  // ヒーターが入る・切れるとき「カチッ」（水槽を切りかえたときは鳴らさない）
+  const heating = t.T < t.set - 0.15 && t.lvl > 0.62 && !(S.elec && S.elec.bal <= 0);
+  if (SND.on && SND.heatTank === t && SND.heat !== null && heating !== SND.heat) sndClick(N, now + 0.05);
+  SND.heat = heating; SND.heatTank = t;
 }
-function soundBubbles() {
-  if (!SND.ctx || !SND.on || !S) return;
-  const t = S.tank, air = (S.gear.air && t.airOn) || t.filter === 'sponge';
-  if (!air) return;
-  for (let i = 0; i < 3; i++) if (Math.random() < 0.6) setTimeout(() => bubbleBlip(SND.ctx, SND.nodes.master, 0.012 + Math.random() * 0.02), Math.random() * 250);
+function soundEvents() {
+  const ctx = SND.ctx;
+  if (!ctx || !SND.on || !SND.src || ctx.state !== 'running' || document.hidden) return;
+  const N = SND.nodes, now = ctx.currentTime, from = Math.max(now, N.until), to = now + 0.2;
+  if (to > from) sndSchedule(N, SND.src, from, to);
+  N.until = to;
 }
 function toggleSound() {
   SND.on = !SND.on;
@@ -9529,9 +9767,35 @@ function toggleSound() {
   soundTick(); renderSoundBtn();
 }
 function renderSoundBtn() { const b = document.getElementById('snd-btn'); if (b) b.textContent = SND.on ? '🔊' : '🔇'; }
+// 見本の音を wav にする（確かめ用）：sndSample('hang', 8, { lvl: 0.85, air: true }) → Blob
+async function sndSample(filter, sec, o) {
+  o = o || {};
+  const sr = 44100, ctx = new OfflineAudioContext(2, sr * (sec || 8), sr);
+  const N = sndBuild(ctx, ctx.destination);
+  const t = { filter, size: o.size || 't45', lvl: o.lvl == null ? 1 : o.lvl, dirt: o.dirt || 0, airOn: !!o.air };
+  const s = sndSource(t, { air: !!o.air });
+  s.rain = o.rain || 0;
+  sndLevels(N, s, 0, true);
+  N.master.gain.value = SND_VOL;
+  sndSchedule(N, s, 0, sec || 8);
+  const buf = await ctx.startRendering();
+  const n = buf.length, a = new DataView(new ArrayBuffer(44 + n * 4));
+  const W = (p, str) => { for (let i = 0; i < str.length; i++) a.setUint8(p + i, str.charCodeAt(i)); };
+  W(0, 'RIFF'); a.setUint32(4, 36 + n * 4, true); W(8, 'WAVE'); W(12, 'fmt '); a.setUint32(16, 16, true); a.setUint16(20, 1, true); a.setUint16(22, 2, true);
+  a.setUint32(24, sr, true); a.setUint32(28, sr * 4, true); a.setUint16(32, 4, true); a.setUint16(34, 16, true); W(36, 'data'); a.setUint32(40, n * 4, true);
+  const L = buf.getChannelData(0), Rr = buf.getChannelData(1);
+  let sum = 0, pk = 0;
+  for (let i = 0; i < n; i++) { for (const [ch, v] of [[0, L[i]], [1, Rr[i]]]) a.setInt16(44 + i * 4 + ch * 2, clamp(v, -1, 1) * 32767, true); sum += L[i] * L[i] + Rr[i] * Rr[i]; pk = Math.max(pk, Math.abs(L[i]), Math.abs(Rr[i])); }
+  return { blob: new Blob([a], { type: 'audio/wav' }), db: 10 * Math.log10(sum / (2 * n) + 1e-12), peak: 20 * Math.log10(pk + 1e-12) };
+}
 document.addEventListener('pointerdown', () => { soundStart(); if (SND.ctx && SND.ctx.state === 'suspended') SND.ctx.resume(); }, { once: false, passive: true });
+// ほかのアプリに切りかえたら止める（電池のため）
+document.addEventListener('visibilitychange', () => {
+  if (!SND.ctx) return;
+  if (document.hidden) SND.ctx.suspend(); else if (SND.on) SND.ctx.resume();
+});
 setInterval(soundTick, 1000);
-setInterval(soundBubbles, 300);
+setInterval(soundEvents, 50);
 </script>
 
 <script>
