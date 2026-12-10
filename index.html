@@ -523,6 +523,7 @@ const FOOD_INFO = {
 
 // 背景（水槽のうしろ）
 const BACKS = {
+  mist: { name: 'グレージュ（明るいすりガラス）', price: 0, top: [178, 170, 158], bot: [120, 113, 104], glow: true },   // 本物の水草水槽のように、うしろを明るくくすんだ色に。魚と水草の色が引き立つ
   black: { name: '黒のバックスクリーン', price: 0, top: [14, 18, 22], bot: [6, 8, 10] },
   blue: { name: '青のバックスクリーン', price: 400, top: [40, 92, 140], bot: [8, 26, 48] },
   frost: { name: 'すりガラス風（白）', price: 600, top: [205, 214, 214], bot: [150, 160, 160] }
@@ -733,7 +734,7 @@ function filterBioCap(t) {
 function makeTank(size, H) {
   const t = {
     size, filter: 'hang', heater: 'auto', set: 26, fanOn: false, airOn: false, feederOn: false,
-    lightOn: 10, lightOff: 20, lightMode: 'auto', back: 'black',
+    lightOn: 10, lightOff: 20, lightMode: 'auto', back: 'mist',
     seed: newSeed(), startH: H, lastH: H,
     T: 20, lvl: 1, tan: 0, no2: 0, no3: 0.2, kh: TAP_KH, o2: 8.5, ph: 7.1,
     bacA: 0.004, bacN: 0.002, left: 0, digest: 0, mulm: 0, dirt: 0,
@@ -4633,7 +4634,35 @@ function bubShape(b) {
   if (b.s != null) k = 0.72;
   return { ox, oz, tilt, k };
 }
-function updateBubbles(t, G, dt, now, air) {
+// 水草の酸素の泡（光合成）：ライトがついて少したつと、元気な水草の葉の1か所から小さな泡が糸のように上る
+//   [出やすさ, 育ちきったときの高さ cm]。ニューラージパールグラスはよく泡を出す（本物でも有名）
+const PEARL = { rotala: [1, 20], montecarlo: [1.4, 1.6], vallis: [0.5, 24], sword: [0.7, 14], anubias: [0.25, 5], javafern: [0.3, 8], moss: [0.6, 2.5] };
+const PEARL_SRC = new Map();
+function updatePearls(t, G, dt, light) {
+  if (!(light > 0.5) || !t.plants.length || typeof SCENE_LAYOUT === 'undefined' || !SCENE_LAYOUT) { PEARL_SRC.clear(); return; }
+  const hj = ((gameNow() / HOUR_MS + 9) % 24 + 24) % 24;
+  const k = t.lightMode === 'on' ? 1 : clamp((hj - t.lightOn) / 2, 0, 1);   // ライトがついて2時間で いちばん多く
+  if (k <= 0) return;
+  if (PEARL_SRC.size > 300) PEARL_SRC.clear();
+  const now = performance.now();
+  for (const p of t.plants) {
+    const P = PEARL[p.k];
+    if (!P || p.hp < 50 || p.g < 0.2) continue;
+    let s = PEARL_SRC.get(p);
+    if (!s || now > s.until) {   // 泡を出す葉を、ときどき変える（休む葉もある）
+      const b = plantBase(t, p, SCENE_LAYOUT), h = Math.min(G.yW - b[1] - 1, P[1] * Math.min(1.3, p.g));
+      if (h <= 0.3) continue;
+      const sp = p.k === 'montecarlo' ? 2.2 * p.g : p.k === 'vallis' ? 2 : 1.5;
+      s = { x: b[0] + (Math.random() - 0.5) * sp * 2, y: b[1] + h * (0.3 + Math.random() * 0.7), z: b[2] + (Math.random() - 0.5) * sp, until: now + 4000 + Math.random() * 9000, acc: Math.random(), on: Math.random() < 0.65 };
+      PEARL_SRC.set(p, s);
+    }
+    if (!s.on) continue;
+    s.acc += dt * P[0] * 3 * k * light * Math.min(1, p.hp / 80);
+    while (s.acc >= 1) { s.acc -= 1; addBubble(s.x + (Math.random() - 0.5) * 0.15, s.y, s.z + (Math.random() - 0.5) * 0.15, 0.03 + Math.random() * 0.03, { tur: 0.35 }); }
+  }
+}
+function updateBubbles(t, G, dt, now, air, light) {
+  updatePearls(t, G, dt, light == null ? lightLevel(t, gameNow()) : light);
   // エアストーン：細かい泡のカーテン（ときどき、くっついた大きな泡）
   if (air) {
     const n = dt * 140;
@@ -5173,6 +5202,17 @@ function paintBack(g, G, t) {
   }
   g.fillStyle = gr;
   g.fillRect(x0, yTop, x1 - x0, yBot - yTop);
+  if (B.glow) {
+    // うしろから光が当たったすりガラス：まん中の上が明るく、ふちと下はしずむ（やわらかい光のむら）
+    const cx = (x0 + x1) / 2, cy = lerp(yTop, yBot, 0.36), Rr = (x1 - x0) * 0.62;
+    const c = B.top.map(v => Math.min(255, Math.round(v * 1.14))).join(',');
+    g.save(); g.beginPath(); g.rect(x0, yTop, x1 - x0, yBot - yTop); g.clip();
+    g.translate(cx, cy); g.scale(1, (yBot - yTop) / (x1 - x0) * 1.5);
+    const rg = g.createRadialGradient(0, 0, 0, 0, 0, Rr);
+    rg.addColorStop(0, `rgba(${c},0.6)`); rg.addColorStop(0.45, `rgba(${c},0.25)`); rg.addColorStop(1, `rgba(${c},0)`);
+    g.fillStyle = rg; g.fillRect(-Rr * 2, -Rr * 2, Rr * 4, Rr * 4);
+    g.restore();
+  }
   // バックスクリーンのしわ・つや
   const rr = rng32(t.seed);
   for (let i = 0; i < 6; i++) {
@@ -6855,9 +6895,12 @@ function drawScene(g, t, opt) {
   items.sort((a, b) => b.z - a.z);
   const bands = [G.d * 0.66, G.d * 0.33];
   let bi = 0;
-  const hazeA = 0.04 + t.cloud * 0.06 + t.alg.green * 0.08;
+  // 奥ほどかすむ。明るい背景（グレージュ）のときは背景の色へかすんで、奥行きが出る
+  const Bk = BACKS[t.back] || BACKS.black, hz = Bk.glow ? Bk.top.map((v, i) => lerp(v, Bk.bot[i], 0.35)) : null;
+  const hazeA = 0.04 + t.cloud * 0.06 + t.alg.green * 0.08 + (hz ? 0.035 : 0);
   const haze = () => {
-    g.fillStyle = `rgba(${tone[0] * (0.25 + light * 0.25)},${tone[1] * (0.28 + light * 0.25)},${tone[2] * (0.28 + light * 0.25)},${hazeA})`;
+    g.fillStyle = hz ? `rgba(${hz[0] * (0.45 + light * 0.5)},${hz[1] * (0.45 + light * 0.5)},${hz[2] * (0.45 + light * 0.5)},${hazeA})`
+      : `rgba(${tone[0] * (0.25 + light * 0.25)},${tone[1] * (0.28 + light * 0.25)},${tone[2] * (0.28 + light * 0.25)},${hazeA})`;
     g.fillRect(G.TX0, wf, G.TW, G.TY0 + G.TH - wf);
   };
   for (const it of items) {
@@ -7038,7 +7081,8 @@ function drawBubbles(g, list, now, light) {
     const r = b.r * G.ppc * q.s;
     const rp = r * K;   // 画面の画素で
     if (rp < 1.1) {   // とても小さい泡は光の点
-      const s2 = Math.max(0.9, rp * 2) / K;
+      const s2 = Math.max(0.9, rp * 2) / K, s3 = s2 + 1.2 / K;
+      g.fillStyle = `rgba(20,36,42,${ga * 0.3})`; g.fillRect(q.X - s3 / 2, q.Y - s3 / 2, s3, s3);   // ふちのうすいかげ（明るい背景でも見える）
       g.fillStyle = `rgba(228,242,250,${ga * 0.75 * Math.min(1, 0.35 + rp * 0.6)})`;
       g.fillRect(q.X - s2 / 2, q.Y - s2 / 2, s2, s2);
       continue;
@@ -7240,7 +7284,7 @@ function drawJumped(g, f, M) {
 // ============================================================================
 // game.html：セーブ・時計・天気・画面・手入れ・お店・魚の一覧・図鑑・設定・コイン連携・起動
 // ============================================================================
-const GAME_VERSION = 'v0.7.1';
+const GAME_VERSION = 'v0.7.2';
 const GAME_TITLE = 'おてんきアクアリウム';
 const SAVE_KEY = 'aqua_save';
 const ID_KEY = 'aqua_id';
@@ -7308,7 +7352,7 @@ function newSave(name, region) {
   return {
     v: 1, name, region, coins: START_COINS, earned: 0, created: gameNow(), xp: 0, roomMode: 'auto',
     inv: { dechlor: 20, bacteria: 1, test: 5, flake: 150 },
-    gear: {}, owned: { tanks: { t30: 1 }, filters: { hang: 1 }, heaters: { auto: 1 }, backs: { black: true } },
+    gear: {}, owned: { tanks: { t30: 1 }, filters: { hang: 1 }, heaters: { auto: 1 }, backs: { black: true, mist: true } },
     tank: makeTank('t30', H), tanks: [null, null, null, null], tankN: 1, cur: 0, book: {}, memorial: [], lastTest: null, shopBought: {}, sold: 0,
     link: { otenki: '' }, coinLog: [], savedAt: 0, decoBox: [],
     elec: { bal: ELEC_START, kwh: 0, paid: 0, auto: false, hist: [] }   // ヒーターの電気代（先払い）
@@ -7320,6 +7364,7 @@ function fixSave(s) {
   s.link = s.link || { otenki: '' }; s.coinLog = s.coinLog || []; s.shopBought = s.shopBought || {};
   if (!s.elec) s.elec = { bal: ELEC_START, kwh: 0, paid: 0, auto: false, hist: [], gift: true };   // 電気代が先払いになる前のデータ：はじめの分を入れて知らせる
   s.owned = s.owned || { tanks: { t30: 1 }, filters: { hang: 1 }, heaters: { auto: 1 }, backs: { black: true } };
+  s.owned.backs = s.owned.backs || { black: true }; s.owned.backs.mist = true;   // グレージュの背景はだれでも使える
   for (const c of ['tanks', 'filters', 'heaters']) for (const k in s.owned[c]) if (s.owned[c][k] === true) s.owned[c][k] = 1;   // 前は「持っている」だけ → 数に
   if (!s.tanks) { s.tanks = [null, null, null, null]; s.tankN = 1; s.cur = 0; }   // 水槽が1つだけだったころのデータ
   // 飾り（流木・石・底砂）がなかったころのデータ：今までと同じ形の流木と石を入れる
@@ -7826,7 +7871,7 @@ function renderLoop(ts) {
     const light = lightLevel(t, ms);
     updateSwim(t, G, dt, ts, light);
     updateFood(t, G, dt, ts);
-    updateBubbles(t, G, dt, ts, S.gear.air && t.airOn);
+    updateBubbles(t, G, dt, ts, S.gear.air && t.airOn, light);
     updateMotes(t, G, dt, ts);
   }
   drawScene(cg, t, { now: ts, ms, res, W: LW, H: LH });
