@@ -2207,8 +2207,15 @@ function texTrim() {
 //   A：{ x, y, z（cm）, yaw（0＝右へ、π＝左へ、±π/2＝奥・手前）, pitch, phase（尾の振り）, amp, bend（曲がり）, roll（0ふつう / 1 腹を上）, flat（横たわる 0〜1）, alpha }
 //   V：{ proj(x,y,z) → {X, Y, s}, sx, sy, ox, oy（画面への変換）, ppc（1cmのピクセル）}
 // ---------------------------------------------------------------------------
+// 背骨の点の間かく（画面の画素）。配信は live.html が少し広げて軽くする
+let FISH_STEP = 2.2;
 function drawFish(g, f, A, V, opt) {
   opt = opt || {};
+  // 画面の外にいる魚・エビは描かない（寄ったときに半分ほどが外に出る。外でも描く命令は GPU の仕事になって重い。2026-12-10）
+  if (g.canvas && V.sx) {
+    const q = V.proj(A.x, A.y, A.z), X = q.X * V.sx + V.ox, Y = q.Y * V.sy + V.oy, r = f.L * 1.5 * V.ppc * q.s * Math.abs(V.sx) + 12;
+    if (X + r < 0 || X - r > g.canvas.width || Y + r < 0 || Y - r > g.canvas.height) return null;
+  }
   if (SPECIES[f.sp].crit) return drawCritter(g, f, A, V, opt);   // エビ・貝
   const T0 = (TEX_SHAPE_HINT[f.sp] || 0.35);
   const cy = Math.cos(A.yaw), sy = Math.sin(A.yaw), cp = Math.cos(A.pitch), spch = Math.sin(A.pitch);
@@ -2217,7 +2224,7 @@ function drawFish(g, f, A, V, opt) {
   const shp0 = TEX_SHAPE_HINT[f.sp] || 0.35;
   const SLcm = f.L / (1 + shp0 * 0.92);
   const lenPx = SLcm * V.ppc * pc.s * V.sx;
-  if (lenPx < 1) return null;
+  if (!(lenPx >= 1)) return null;   // NaN のときも描かない（描くと、そのあとの絵が全部とまる）
   const T = texFor(f, lenPx * 1.4);
   const S0 = T.S;
   const SL = f.L / (1 + S0.cap * 0.92);
@@ -2226,7 +2233,7 @@ function drawFish(g, f, A, V, opt) {
   const env = u => { const k = clamp((u - 0.12) / 0.88, 0, 1.6); return k * k; };
   const wave = u => A.amp * env(u) * Math.sin(Math.PI * 2 * (u * 0.95) - A.phase) + A.bend * Math.pow(Math.max(0, u - 0.25), 2);
   // 背骨にそって点を並べる（まん中から前と後ろへ）
-  const N = clamp(Math.round(lenPx * (1 + T0) / 2.2), 6, 120);
+  const N = clamp(Math.round(lenPx * (1 + T0) / FISH_STEP), 6, 120);
   const umin = T.umin, umax = T.umax;
   const us = [];
   for (let i = 0; i <= N; i++) us.push(lerp(umin, umax, i / N));
@@ -2361,14 +2368,19 @@ function drawFish(g, f, A, V, opt) {
   // 遠いほうの端から順に描く（近いところが上にのる）
   const headNear = pts[0].z < pts[pts.length - 1].z;
   const nq = segs.length / 2;
-  for (let n = 0; n < nq; n++) {
-    const q = (vol && headNear ? nq - 1 - n : n) * 2;
+  if (vol) for (let n = 0; n < nq; n++) {
+    const q = (headNear ? nq - 1 - n : n) * 2;
     const i = segs[q], i1 = segs[q + 1];
-    if (vol) hull(i, i1, alpha, dark);
+    hull(i, i1, alpha, dark);
     strip(imgs, i, i1, alpha);
     // 体のうねりで光の当たり方が変わる（かげ）＋ 暗さ（夜・ストレス）
     if (dark > 0.02 && sil) strip(sil, i, i1, alpha * dark);
     if (iri && A.iri > 0.01) strip(iri, i, i1, alpha * A.iri, 'lighter');
+  } else {
+    // 横向き（帯が重ならない）：同じ重ね方の帯をまとめて描く（重ね方を帯ごとに切りかえると GPU の仕事が細切れになって重い。見た目は同じ）
+    for (let q = 0; q < segs.length; q += 2) strip(imgs, segs[q], segs[q + 1], alpha);
+    if (dark > 0.02 && sil) for (let q = 0; q < segs.length; q += 2) strip(sil, segs[q], segs[q + 1], alpha * dark);
+    if (iri && A.iri > 0.01) for (let q = 0; q < segs.length; q += 2) strip(iri, segs[q], segs[q + 1], alpha * A.iri, 'lighter');
   }
   g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
   // 呼吸（えらぶた・口）：横から見えるときだけ
@@ -4189,17 +4201,22 @@ function animFor(f, G) {
 }
 
 // 1フレーム分うごかす
+// 配信（本人だけの機能）：見ている人の生きもの。水槽の魚とは別の、見た目だけの魚の一覧（live.html が入れる。公開版はいつも null）
+let SCENE_EXTRA = null;
 function updateSwim(t, G, dt, now, light) {
-  const live = t.fish.filter(f => !f.dead);
+  const fishes = SCENE_EXTRA && SCENE_EXTRA.length ? t.fish.concat(SCENE_EXTRA) : t.fish;
+  const live = fishes.filter(f => !f.dead);
   const night = light < 0.15;
   const lowO2 = t.o2 < 3.6;
   const bySp = {};
   for (const f of live) (bySp[f.sp] = bySp[f.sp] || []).push(f);
-  const ids = new Set(t.fish.map(f => f.id));
+  const ids = new Set(fishes.map(f => f.id));
   for (const id of ANIM.keys()) if (!ids.has(id)) ANIM.delete(id);
 
-  for (const f of t.fish) {
-    const A = animFor(f, G);
+  for (const f of fishes) {
+    let A = animFor(f, G);
+    // 位置が数でなくなった（NaN）魚は、新しい場所から泳ぎなおす（1匹のまちがいで絵がとまらないように）
+    if (!Number.isFinite(A.x + A.y + A.z + A.yaw)) { ANIM.delete(f.id); A = animFor(f, G); }
     if (SPECIES[f.sp].crit) { updateCrit(t, f, A, G, dt, now, live); continue; }
     if (f.dead) { updateDead(f, A, G, dt, now); continue; }
     const sp = SWIM[f.sp], d = SPECIES[f.sp];
@@ -4301,7 +4318,7 @@ function updateSwim(t, G, dt, now, light) {
     //   ふだんは底の魚は寄せない。名前で呼ばれたとき（bottom: true）は、底の魚も底にそって手前へ来る
     if (typeof LIVE_LURE !== 'undefined' && LIVE_LURE && now < LIVE_LURE.until && !A.food && (!d.bottom || LIVE_LURE.bottom) && !fry && f.hp >= 35) {
       const w = LIVE_LURE.want(f, A, now, G);
-      if (w) { want = w; wantV = maxV * 0.55; A.rest = 0; }
+      if (w && Number.isFinite(w[0] + w[1] + w[2])) { want = w; wantV = maxV * 0.55; A.rest = 0; }
     }
     // 群れ（ネオンテトラ）
     let fx = 0, fy = 0, fz = 0;
@@ -5970,7 +5987,52 @@ const PREC = (() => {
   };
   return R;
 })();
+// 配信：水草は止まった形で1回だけ細かく描いて取りおき、毎コマはその画像を根もとを中心にななめにゆらして描くだけ
+//   （水草を描き直すと GPU で1本 7〜50ミリ秒止まり、配信の画面が1秒8〜15コマまで落ちた。2026-12-10）
+//   描き直すのは、場所・育ち・元気・コケ・流れ・細かさが変わったときだけ（1コマに1本まで）
+let PLANT_STATIC = 0;   // 0：ふだんどおり。数字：取りおく画像の細かさ（1単位あたりの画素。配信は liveRes）
+const PSTAT = { m: new Map(), at: -1, n: 0, one: null };
+const PSWAY = { rotala: 1, vallis: 1, sword: 0.5 };   // ゆれの大きさ（ほかの水草はゆらさない）
+function drawPlantStatic(g, t, p, L, now, flow, M, b0) {
+  const R = PLANT_STATIC, q = G.proj(b0[0], b0[1], b0[2]);
+  const alg = clamp((t.alg.film + t.alg.diatom * 0.6) / 140, 0, 0.6);
+  const key = [p.k, q.X.toFixed(2), q.Y.toFixed(2), q.s.toFixed(3), p.g.toFixed(2), Math.round(p.hp / 5), Math.round(alg * 20), flow.toFixed(1), R].join(',');
+  let sp = PSTAT.m.get(p);
+  if (PSTAT.at !== now) { PSTAT.at = now; PSTAT.n = 0; }
+  if ((!sp || sp.key !== key) && PSTAT.n < 1) {
+    PSTAT.n++;
+    if (!sp) { sp = { c: null, g: null, w: 0 }; PSTAT.m.set(p, sp); }
+    sp.key = key;
+    // 1回目：1画素の canvas に描いて、描く範囲だけはかる
+    if (!PSTAT.one) PSTAT.one = makeCanvas(1, 1).getContext('2d');
+    PLANT_RES = R;
+    PSTAT.one.setTransform(1, 0, 0, 1, 0, 0);
+    drawPlant(PREC.start(PSTAT.one), t, p, L, 0, flow);
+    const b = PREC.box();
+    if (b.x1 < b.x0) sp.w = 0;
+    else {
+      const pad = b.lw / 2 + 2 / R, x0 = b.x0 - pad, y0 = b.y0 - pad;
+      const w = Math.ceil((b.x1 - b.x0 + pad * 2) * R), h = Math.ceil((b.y1 - b.y0 + pad * 2) * R);
+      if (!sp.c || sp.c.width < w || sp.c.height < h) { sp.c = makeCanvas(w, h); sp.g = sp.c.getContext('2d'); }
+      sp.g.setTransform(1, 0, 0, 1, 0, 0); sp.g.clearRect(0, 0, sp.c.width, sp.c.height);
+      sp.g.setTransform(R, 0, 0, R, -x0 * R, -y0 * R);
+      drawPlant(sp.g, t, p, L, 0, flow);
+      sp.g.setTransform(1, 0, 0, 1, 0, 0);
+      Object.assign(sp, { w, h, x0, y0, R, yb: q.Y, amp: (PSWAY[p.k] || 0) * 0.6 * G.ppc * q.s });
+    }
+    if (PSTAT.m.size > t.plants.length + 8) for (const k of [...PSTAT.m.keys()]) if (!t.plants.includes(k)) PSTAT.m.delete(k);
+  }
+  if (!sp || !sp.w) return;
+  g.save(); g.setTransform(M);
+  if (sp.amp) {   // 根もと（yb）は動かさず、上ほど横にずらす
+    const k = sp.amp * Math.sin(now / 1000 * 0.7 + p.seed) / Math.max(1, sp.yb - sp.y0);
+    g.transform(1, 0, -k, 1, k * sp.yb, 0);
+  }
+  g.drawImage(sp.c, 0, 0, sp.w, sp.h, sp.x0, sp.y0, sp.w / sp.R, sp.h / sp.R);
+  g.restore();
+}
 function drawPlantSprite(g, t, p, L, now, flow, M, redo, b0) {
+  if (PLANT_STATIC && b0) return drawPlantStatic(g, t, p, L, now, flow, M, b0);
   const map = G.pspr || (G.pspr = new Map());
   let sp = map.get(p);
   const bk = b0 ? b0[0].toFixed(3) + ',' + b0[1].toFixed(3) + ',' + b0[2].toFixed(3) + ',' + p.g.toFixed(3) : '';
@@ -6869,11 +6931,13 @@ function drawScene(g, t, opt) {
   if (S.gear.air && t.airOn) items.push({ z: G.airZ, draw: () => drawAirStone(g, t) });
   HIT = [];
   const V = { proj: G.proj, ox: M.e, oy: M.f, sx: M.a, sy: M.d, ppc: G.ppc };
-  for (const f of t.fish) {
+  for (const f of (SCENE_EXTRA && SCENE_EXTRA.length ? t.fish.concat(SCENE_EXTRA) : t.fish)) {   // 配信の見ている人の生きものも
     const A = ANIM.get(f.id);
     if (!A || (f.dead && f.dead.out)) continue;
     items.push({ z: A.z, fish: f, draw: () => {
-      const hb = drawFish(g, f, A, V);
+      let hb = null;
+      // 1匹でまちがいが起きても、その魚だけ描かない（ほかの魚・手前の水草・名札まで描けなくならないように）
+      try { hb = drawFish(g, f, A, V); } catch (e) { g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; if (!drawScene.errLogged) { drawScene.errLogged = 1; console.error('drawFish', f.sp, e); } }
       g.setTransform(M);
       if (hb) HIT.push({ f, hb, z: A.z });
     } });
@@ -7284,7 +7348,7 @@ function drawJumped(g, f, M) {
 // ============================================================================
 // game.html：セーブ・時計・天気・画面・手入れ・お店・魚の一覧・図鑑・設定・コイン連携・起動
 // ============================================================================
-const GAME_VERSION = 'v0.7.2';
+const GAME_VERSION = 'v0.7.3';
 const GAME_TITLE = 'おてんきアクアリウム';
 const SAVE_KEY = 'aqua_save';
 const ID_KEY = 'aqua_id';
@@ -7708,12 +7772,15 @@ function showWelcome() {
 let cv, cg, LW = 400, LH = 560;
 const VIEW = { zoom: 1, zoomTo: 1, cx: 200, cy: 280 };
 const ZOOM_MAX = 4.5;
+let CANVAS_MAXW = 0, REFIT = null;   // 画面の横の画素の上限（0：画面どおり。配信は live.html が画質に合わせて決める）・測り直し
 function setupCanvas() {
   MODAL_EL = document.getElementById('modal');
   cv = document.getElementById('scene');
   cg = cv.getContext('2d');
   const fit = () => {
-    const r = cv.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);
+    const r = cv.getBoundingClientRect();
+    let dpr = Math.min(2, window.devicePixelRatio || 1);
+    if (CANVAS_MAXW && r.width > 1) dpr = Math.min(dpr, CANVAS_MAXW / r.width);
     if (r.width < 2 || r.height < 2) return;
     const w = Math.round(r.width * dpr), h = Math.round(r.height * dpr);
     if (w === cv.width && h === cv.height) return;
@@ -7724,7 +7791,7 @@ function setupCanvas() {
     VIEW.cx = LW / 2; VIEW.cy = LH / 2;
     G = null;
   };
-  fit();
+  fit(); REFIT = fit;
   if (window.ResizeObserver) new ResizeObserver(fit).observe(cv); else window.addEventListener('resize', fit);
   setupInput();
 }
