@@ -1583,7 +1583,7 @@ function fishShape(f, st) {
     const c = 0.3 * fl;
     fins.push(finFwd([1, 1], 'tail', [[1.02, -0.05], [1 + c * 0.4, -0.13], [1 + c * 0.93, -0.2], [1 + c, -0.19], [1 + c * 0.7, -0.06], [1 + c * 0.55, 0], [1 + c * 0.7, 0.06], [1 + c, 0.19], [1 + c * 0.93, 0.2], [1 + c * 0.4, 0.13], [1.02, 0.05]], 14, { k: 'caudal' }));
     fins.push(finFwd([0.42, 0.47], 'lo', [[0.48, 0.19], [0.52, 0.18]], 4, { k: 'pelvic' }));
-    eye = { u: 0.11, v: -0.02, r: 0.06 }; width = 0.075; pect = { u: 0.26, v: 0.05, l: 0.16 };
+    eye = { u: 0.11, v: -0.02, r: 0.05 }; width = 0.075; pect = { u: 0.26, v: 0.05, l: 0.16 };
   } else if (sp === 'guppy') {
     const m = clamp((f.L / f.Lmax - 0.3) / 0.45, 0, 1);  // オスらしさ（大人になるほどヒレがのびる）
     if (male) {
@@ -1611,7 +1611,7 @@ function fishShape(f, st) {
       fins.push(finFwd([1, 1], 'tail', [[1, -0.08], [1 + c * 0.6, -0.27 * c * 1.2], [1 + c * 0.97, -0.2], [1 + c, 0], [1 + c * 0.97, 0.2], [1 + c * 0.6, 0.27 * c * 1.2], [1, 0.08]], 14, { k: 'caudal' }));
     }
     fins.push(finFwd([0.42, 0.46], 'lo', [[0.5, male ? 0.16 : 0.24], [0.53, male ? 0.15 : 0.22]], 3, { k: 'pelvic' }));
-    eye = { u: 0.1, v: -0.02, r: 0.062 }; width = 0.07; pect = { u: 0.24, v: 0.04, l: 0.14 };
+    eye = { u: 0.1, v: -0.02, r: 0.0425 }; width = 0.07; pect = { u: 0.24, v: 0.04, l: 0.14 };
   } else if (sp === 'platy') {
     up = [[0, 0.01], [0.04, -0.07], [0.14, -0.16], [0.3, -0.21], [0.48, -0.215], [0.66, -0.16], [0.82, -0.11], [1, -0.1]];
     lo = [[0, 0.03], [0.1, 0.1], [0.25, 0.17], [0.42, 0.2 + (f.preg || 0) * 0.07], [0.6, 0.16 + (f.preg || 0) * 0.04], [0.76, 0.12], [1, 0.1]];
@@ -1621,7 +1621,7 @@ function fishShape(f, st) {
     const c = 0.38 * fl;
     fins.push(finFwd([1, 1], 'tail', [[1, -0.1], [1 + c * 0.5, -0.21], [1 + c * 0.92, -0.23], [1 + c, -0.1], [1 + c * 1.02, 0], [1 + c, 0.1], [1 + c * 0.92, 0.23], [1 + c * 0.5, 0.21], [1, 0.1]], 14, { k: 'caudal' }));
     fins.push(finFwd([0.4, 0.45], 'lo', [[0.5, 0.29], [0.53, 0.27]], 3, { k: 'pelvic' }));
-    eye = { u: 0.11, v: -0.045, r: 0.062 }; width = 0.1; pect = { u: 0.25, v: 0.05, l: 0.15 };
+    eye = { u: 0.11, v: -0.045, r: 0.0425 }; width = 0.1; pect = { u: 0.25, v: 0.05, l: 0.15 };
   } else if (sp === 'cory') {
     up = [[0, 0.05], [0.04, -0.04], [0.12, -0.15], [0.25, -0.24], [0.36, -0.27], [0.5, -0.23], [0.7, -0.15], [0.88, -0.1], [1, -0.09]];
     lo = [[0, 0.07], [0.06, 0.12], [0.2, 0.16], [0.45, 0.165], [0.65, 0.13], [0.85, 0.09], [1, 0.085]];
@@ -1631,7 +1631,7 @@ function fishShape(f, st) {
     const c = 0.35 * fl;
     fins.push(finFwd([1, 1], 'tail', [[1, -0.09], [1 + c * 0.5, -0.2], [1 + c * 0.97, -0.3], [1 + c, -0.27], [1 + c * 0.68, -0.05], [1 + c * 0.62, 0], [1 + c * 0.68, 0.05], [1 + c, 0.27], [1 + c * 0.97, 0.3], [1 + c * 0.5, 0.2], [1, 0.085]], 13, { k: 'caudal' }));
     fins.push(finFwd([0.46, 0.53], 'lo', [[0.54, 0.28], [0.6, 0.25]], 5, { k: 'pelvic' }));
-    eye = { u: 0.16, v: -0.075, r: 0.058 }; width = 0.14; pect = { u: 0.2, v: 0.12, l: 0.2, spine: true };
+    eye = { u: 0.16, v: -0.075, r: 0.045 }; width = 0.14; pect = { u: 0.2, v: 0.12, l: 0.2, spine: true };
   } else if (sp === 'oto') {
     up = [[0, 0.04], [0.05, -0.04], [0.15, -0.1], [0.3, -0.13], [0.5, -0.12], [0.75, -0.08], [1, -0.055]];
     lo = [[0, 0.06], [0.05, 0.09], [0.15, 0.1], [0.4, 0.105], [0.65, 0.08], [0.85, 0.06], [1, 0.055]];
@@ -1640,13 +1640,13 @@ function fishShape(f, st) {
     const c = 0.3;
     fins.push(finFwd([1, 1], 'tail', [[1, -0.055], [1 + c * 0.6, -0.16], [1 + c, -0.2], [1 + c * 0.8, -0.03], [1 + c * 0.8, 0.03], [1 + c, 0.2], [1 + c * 0.6, 0.16], [1, 0.055]], 12, { k: 'caudal' }));
     fins.push(finFwd([0.45, 0.52], 'lo', [[0.55, 0.2], [0.6, 0.17]], 4, { k: 'pelvic' }));
-    eye = { u: 0.15, v: -0.05, r: 0.045 }; width = 0.1; pect = { u: 0.2, v: 0.09, l: 0.17 };
+    eye = { u: 0.15, v: -0.05, r: 0.021 }; width = 0.1; pect = { u: 0.2, v: 0.09, l: 0.17 };
   } else if (sp === 'betta') {
     const m = clamp((f.L / f.Lmax - 0.3) / 0.45, 0.2, 1);
     const ff = (0.85 + g.fin * 0.35) * m;
     const pk = g.v === 'plakat';
-    up = [[0, 0], [0.04, -0.06], [0.14, -0.12], [0.3, -0.14], [0.5, -0.135], [0.7, -0.115], [0.88, -0.1], [1, -0.095]];
-    lo = [[0, 0.03], [0.08, 0.09], [0.22, 0.135], [0.4, 0.14], [0.6, 0.125], [0.8, 0.1], [1, 0.095]];
+    up = [[0, 0], [0.04, -0.07], [0.14, -0.14], [0.3, -0.165], [0.5, -0.162], [0.7, -0.135], [0.88, -0.108], [1, -0.1]];
+    lo = [[0, 0.035], [0.08, 0.1], [0.22, 0.155], [0.4, 0.168], [0.6, 0.148], [0.8, 0.115], [1, 0.1]];
     if (pk) {
       fins.push(finFwd([0.52, 0.88], 'up', [[0.56, -0.32 * ff], [0.75, -0.36 * ff], [0.98, -0.25 * ff], [0.95, -0.12]], 11, { k: 'dorsal' }));
       fins.push(finFwd([0.3, 0.96], 'lo', [[0.36, 0.26 * ff], [0.7, 0.32 * ff], [1.05, 0.3 * ff], [1.05, 0.15]], 16, { k: 'anal' }));
@@ -1661,7 +1661,7 @@ function fishShape(f, st) {
       fins.push(finFwd([1, 1], 'tail', e, g.v === 'crown' ? 13 : 26, { k: 'caudal', flow, crown: g.v === 'crown' }));
     }
     fins.push(finFwd([0.3, 0.34], 'lo', [[0.44, 0.52 * ff], [0.5, 0.56 * ff], [0.42, 0.28]], 3, { k: 'pelvic' }));
-    eye = { u: 0.1, v: -0.03, r: 0.058 }; width = 0.08; pect = { u: 0.25, v: 0.05, l: g.v === 'dumbo' ? 0.42 : 0.15, dumbo: g.v === 'dumbo' };
+    eye = { u: 0.1, v: -0.03, r: 0.045 }; width = 0.08; pect = { u: 0.25, v: 0.05, l: g.v === 'dumbo' ? 0.42 : 0.15, dumbo: g.v === 'dumbo' };
   } else if (sp === 'angel') {
     up = [[0, 0.02], [0.05, -0.12], [0.15, -0.3], [0.3, -0.42], [0.45, -0.44], [0.62, -0.36], [0.8, -0.2], [0.92, -0.1], [1, -0.075]];
     lo = [[0, 0.05], [0.07, 0.16], [0.2, 0.36], [0.35, 0.45], [0.5, 0.43], [0.66, 0.33], [0.82, 0.18], [0.93, 0.1], [1, 0.075]];
@@ -1674,7 +1674,7 @@ function fishShape(f, st) {
     fins.push(finFwd([0.215, 0.25], 'lo', [[0.27, 0.58], [0.4, 0.86], [0.53, 1.08 * ff], [0.518, 1.09 * ff], [0.38, 0.87], [0.27, 0.63]], 2, { k: 'pelvic', back: true }));
     const c = 0.36;
     fins.push(finFwd([1, 1], 'tail', [[1, -0.075], [1.14, -0.22], [1 + c + 0.12 * ff, -0.4 * ff], [1 + c * 0.9, -0.2], [1 + c * 0.86, 0], [1 + c * 0.9, 0.2], [1 + c + 0.12 * ff, 0.4 * ff], [1.14, 0.22], [1, 0.075]], 14, { k: 'caudal' }));
-    eye = { u: 0.14, v: -0.1, r: 0.068 }; width = 0.06; pect = { u: 0.27, v: 0.06, l: 0.17 };
+    eye = { u: 0.14, v: -0.1, r: 0.0585 }; width = 0.06; pect = { u: 0.27, v: 0.06, l: 0.17 };
   } else if (sp === 'rummy') {
     up = [[0, -0.005], [0.03, -0.05], [0.1, -0.1], [0.22, -0.135], [0.38, -0.15], [0.52, -0.145], [0.68, -0.105], [0.82, -0.07], [0.92, -0.055], [1, -0.05]];
     lo = [[0, 0.015], [0.05, 0.055], [0.15, 0.1], [0.3, 0.13], [0.45, 0.13], [0.6, 0.105], [0.75, 0.072], [0.88, 0.053], [1, 0.05]];
@@ -1684,7 +1684,7 @@ function fishShape(f, st) {
     const c = 0.33 * fl;
     fins.push(finFwd([1, 1], 'tail', [[1.02, -0.05], [1 + c * 0.45, -0.14], [1 + c * 0.95, -0.23], [1 + c, -0.21], [1 + c * 0.65, -0.05], [1 + c * 0.5, 0], [1 + c * 0.65, 0.05], [1 + c, 0.21], [1 + c * 0.95, 0.23], [1 + c * 0.45, 0.14], [1.02, 0.05]], 16, { k: 'caudal' }));
     fins.push(finFwd([0.42, 0.47], 'lo', [[0.48, 0.18], [0.52, 0.17]], 4, { k: 'pelvic' }));
-    eye = { u: 0.11, v: -0.025, r: 0.06 }; width = 0.075; pect = { u: 0.26, v: 0.05, l: 0.15 };
+    eye = { u: 0.11, v: -0.025, r: 0.04 }; width = 0.075; pect = { u: 0.26, v: 0.05, l: 0.15 };
   } else if (sp === 'ram') {
     const bal = g.v === 'balloon' ? 1 : 0;
     const m = clamp((f.L / f.Lmax - 0.3) / 0.45, 0, 1);
@@ -1696,7 +1696,7 @@ function fishShape(f, st) {
     const c = 0.34;
     fins.push(finFwd([1, 1], 'tail', [[1, -0.11], [1 + c * 0.5, -0.25], [1 + c * 0.95, -0.24], [1 + c * 1.05, -0.08], [1 + c * 1.06, 0], [1 + c * 1.05, 0.08], [1 + c * 0.95, 0.24], [1 + c * 0.5, 0.25], [1, 0.11]], 14, { k: 'caudal' }));
     fins.push(finFwd([0.3, 0.35], 'lo', [[0.42, 0.42], [0.5, 0.5], [0.4, 0.3]], 4, { k: 'pelvic' }));
-    eye = { u: 0.15, v: -0.07, r: 0.075 }; width = 0.1; pect = { u: 0.27, v: 0.06, l: 0.18 };
+    eye = { u: 0.15, v: -0.07, r: 0.0425 }; width = 0.1; pect = { u: 0.27, v: 0.06, l: 0.18 };
   } else if (sp === 'pearl') {
     const m = clamp((f.L / f.Lmax - 0.3) / 0.45, 0, 1);
     up = [[0, 0.01], [0.05, -0.08], [0.15, -0.2], [0.3, -0.28], [0.48, -0.3], [0.66, -0.25], [0.82, -0.16], [0.93, -0.11], [1, -0.1]];
@@ -1709,7 +1709,7 @@ function fishShape(f, st) {
     fins.push(finFwd([1, 1], 'tail', [[1, -0.1], [1 + c * 0.55, -0.26], [1 + c, -0.27], [1 + c * 0.9, -0.06], [1 + c * 0.88, 0], [1 + c * 0.9, 0.06], [1 + c, 0.27], [1 + c * 0.55, 0.26], [1, 0.1]], 16, { k: 'caudal' }));
     // 腹びれ：糸のように長い（さわってさぐるひげ）
     fins.push(finFwd([0.27, 0.295], 'lo', [[0.31, 0.33], [0.56, 0.55], [0.9, 0.75], [1.04, 0.82], [1.035, 0.83], [0.89, 0.765], [0.55, 0.564], [0.3, 0.345]], 1, { k: 'pelvic' }));
-    eye = { u: 0.12, v: -0.06, r: 0.065 }; width = 0.07; pect = { u: 0.25, v: 0.06, l: 0.16 };
+    eye = { u: 0.12, v: 0.008, r: 0.039 }; width = 0.07; pect = { u: 0.25, v: 0.06, l: 0.16 };
   } else if (sp === 'altum') {
     up = [[0, 0.02], [0.04, -0.12], [0.1, -0.2], [0.15, -0.22], [0.22, -0.34], [0.32, -0.47], [0.45, -0.52], [0.62, -0.42], [0.8, -0.22], [0.92, -0.11], [1, -0.08]];
     lo = [[0, 0.05], [0.07, 0.17], [0.2, 0.4], [0.35, 0.52], [0.5, 0.5], [0.66, 0.38], [0.82, 0.2], [0.93, 0.1], [1, 0.08]];
@@ -1720,7 +1720,7 @@ function fishShape(f, st) {
     fins.push(finFwd([0.215, 0.25], 'lo', [[0.27, 0.7], [0.41, 1.06], [0.56, 1.4 * ff], [0.547, 1.41 * ff], [0.39, 1.08], [0.27, 0.75]], 2, { k: 'pelvic', back: true }));
     const c = 0.4;
     fins.push(finFwd([1, 1], 'tail', [[1, -0.08], [1.16, -0.26], [1 + c + 0.2 * ff, -0.52 * ff], [1 + c * 0.9, -0.22], [1 + c * 0.86, 0], [1 + c * 0.9, 0.22], [1 + c + 0.2 * ff, 0.52 * ff], [1.16, 0.26], [1, 0.08]], 16, { k: 'caudal' }));
-    eye = { u: 0.15, v: -0.1, r: 0.065 }; width = 0.06; pect = { u: 0.27, v: 0.06, l: 0.17 };
+    eye = { u: 0.15, v: -0.1, r: 0.059 }; width = 0.06; pect = { u: 0.27, v: 0.06, l: 0.17 };
   } else if (sp === 'pleco') {
     up = [[0, 0.08], [0.04, 0.0], [0.12, -0.08], [0.25, -0.15], [0.36, -0.18], [0.5, -0.15], [0.7, -0.1], [0.88, -0.07], [1, -0.065]];
     lo = [[0, 0.1], [0.06, 0.14], [0.2, 0.16], [0.4, 0.16], [0.6, 0.12], [0.8, 0.085], [1, 0.065]];
@@ -1732,7 +1732,7 @@ function fishShape(f, st) {
     fins.push(finFwd([0.45, 0.55], 'lo', [[0.56, 0.28], [0.64, 0.27], [0.62, 0.18]], 5, { k: 'pelvic' }));
     //   胸びれ：大きくて、太いとげがある。しま模様（絵の中に描く。泳ぐときの胸びれは描かない）
     fins.push(finFwd([0.14, 0.21], 'lo', [[0.2, 0.22], [0.33, 0.29], [0.4, 0.3], [0.38, 0.25], [0.3, 0.19]], 6, { k: 'pect' }));
-    eye = { u: 0.2, v: -0.05, r: 0.04 }; width = 0.2; pect = null;
+    eye = { u: 0.2, v: -0.05, r: 0.029 }; width = 0.2; pect = null;
   } else if (sp === 'arowana') {
     // 細長い体・まっすぐな背中・ななめ上を向いた大きな口。背びれとしりびれは尾の近く
     //   口の先は上（下あごがつき出て、口の線は目の下までななめに下がる）。背中はほぼまっすぐ、腹はゆるい弧
@@ -1743,7 +1743,7 @@ function fishShape(f, st) {
     const c = 0.28;
     fins.push(finFwd([1, 1], 'tail', [[1, -0.052], [1 + c * 0.45, -0.118], [1 + c * 0.85, -0.135], [1 + c * 1.05, -0.08], [1 + c * 1.12, 0], [1 + c * 1.05, 0.085], [1 + c * 0.85, 0.14], [1 + c * 0.45, 0.122], [1, 0.052]], 18, { k: 'caudal' }));
     fins.push(finFwd([0.4, 0.445], 'lo', [[0.46, 0.2], [0.5, 0.205], [0.49, 0.17]], 5, { k: 'pelvic' }));
-    eye = { u: 0.085, v: -0.044, r: 0.031 }; width = 0.065; pect = { u: 0.17, v: 0.1, l: 0.21 };
+    eye = { u: 0.085, v: -0.044, r: 0.019 }; width = 0.065; pect = { u: 0.17, v: 0.1, l: 0.21 };
   } else { // discus
     up = [[0, 0.03], [0.04, -0.12], [0.14, -0.32], [0.3, -0.45], [0.48, -0.48], [0.66, -0.42], [0.82, -0.28], [0.94, -0.14], [1, -0.085]];
     lo = [[0, 0.07], [0.06, 0.2], [0.18, 0.38], [0.35, 0.47], [0.52, 0.47], [0.7, 0.38], [0.85, 0.24], [0.95, 0.13], [1, 0.085]];
@@ -1762,7 +1762,7 @@ function fishShape(f, st) {
     const c = 0.24;
     fins.push(finFwd([1, 1], 'tail', [[1, -0.085], [1 + c * 0.6, -0.2], [1 + c, -0.16], [1 + c * 1.04, 0], [1 + c, 0.16], [1 + c * 0.6, 0.2], [1, 0.085]], 12, { k: 'caudal' }));
     fins.push(finFwd([0.29, 0.355], 'lo', [[0.36, 0.56], [0.455, 0.7], [0.48, 0.715], [0.44, 0.58]], 5, { k: 'pelvic' }));
-    eye = { u: 0.13, v: -0.1, r: 0.06 }; width = 0.08; pect = { u: 0.26, v: 0.08, l: 0.15 };
+    eye = { u: 0.13, v: -0.1, r: 0.05 }; width = 0.08; pect = { u: 0.26, v: 0.08, l: 0.15 };
   }
   // 体の高さの個体差・やせ・年
   const dep = g.depth * (st.thin ? 0.86 : 1);
@@ -1796,6 +1796,8 @@ function fishShape(f, st) {
   }
   let cap = 0;
   fins.forEach(fn => fn.edge.forEach(([u]) => { cap = Math.max(cap, u - 1); }));
+  // 目の大きさは本物の写真ではかった体長との比（2026-12-12）。若い魚ほど体にくらべて目が大きい
+  eye = Object.assign({}, eye, { r: eye.r * (1 + 0.35 * (1 - clamp((f.L / f.Lmax - 0.2) / 0.6, 0, 1))) });
   return { up: curveFn(up), lo: curveFn(lo), fins, eye, width, pect, cap: Math.max(0.1, cap) };
 }
 
@@ -1812,7 +1814,7 @@ function fishColors(f, st) {
     if (v === 'golden') { c.stripe = hsl(48, 45, 72); c.stripe2 = hsl(45, 70, 86); c.back = hsl(48, 30, 62); c.side = hsl(50, 25, 78); c.red = hsl(5, 40, 70); }
   } else if (sp === 'guppy') {
     const albino = v === 'albino';
-    c = { back: albino ? hsl(30, 25, 78) : hsl(65, 12, 40), side: albino ? hsl(20, 20, 88) : hsl(60, 8, 66), belly: hsl(45, 12, 88), fin: 'rgba(230,230,225,0.18)', ray: 'rgba(255,255,255,0.12)', eyeI: albino ? ['#e85058', '#801820'] : ['#d8dde0', '#36404a'], eyeRing: albino ? null : hsl(200, 30, 70) };
+    c = { back: albino ? hsl(30, 25, 78) : hsl(65, 12, 40), side: albino ? hsl(20, 20, 88) : hsl(60, 8, 66), belly: hsl(45, 12, 88), fin: 'rgba(230,230,225,0.18)', ray: 'rgba(255,255,255,0.12)', eyeI: albino ? ['#e85058', '#801820'] : ['#8e928c', '#22272a'], eyeRing: albino ? null : hsl(200, 10, 42) };
     c.h1 = hsl(g.h1, 85 * g.sat, 50); c.h1d = hsl(g.h1, 80 * g.sat, 30); c.h1l = hsl(g.h1 + 10, 90 * g.sat, 66); c.h2 = hsl(g.h2, 80 * g.sat, 52);
   } else if (sp === 'platy') {
     const h = g.hue;
@@ -2317,7 +2319,9 @@ function drawFish(g, f, A, V, opt) {
   };
   // 体の断面（2つのだ円とそのあいだ）を、その場所の体の色（絵のたての1列）でぬる。丸みのかげもつける
   const pat = vol ? fishPattern(g, imgs) : null;
-  const uFace = Math.max(0.02, S0.eye.u - S0.eye.r * 1.2), uHead = S0.eye.u + S0.eye.r * 2.2;
+  // 目を通るたての帯がある魚（エンゼル・アルタム・ラム・ディスカス）は、帯が顔にもつづくように、目より前だけを1列でぬる
+  const ebar = EYE_BAR[f.sp] && EYE_BAR[f.sp][0] === 'v';
+  const uFace = Math.max(0.02, S0.eye.u - S0.eye.r * (ebar ? 1.6 : 1.2)), uHead = ebar ? S0.eye.u - S0.eye.r * 1.1 : S0.eye.u + S0.eye.r * 2.2;
   //   手前の端は画面の左（-1）か右（1）か
   const nearSign = (pts[0].z < pts[pts.length - 1].z) === (pts[0].X < pts[pts.length - 1].X) ? -1 : 1;
   let shadeG = null;
@@ -2453,15 +2457,28 @@ function ptAt(pts, us, u) {
   return { X: lerp(pts[i].X, pts[i + 1].X, k), Y: lerp(pts[i].Y, pts[i + 1].Y, k), s: lerp(pts[i].s, pts[i + 1].s, k) };
 }
 const EYE_IRIS = {
-  neon: [[150, 160, 160], [60, 66, 70], [70, 150, 220]], guppy: [[175, 178, 170], [70, 72, 70], null], platy: [[190, 170, 120], [90, 76, 50], null],
-  cory: [[150, 150, 148], [50, 54, 58], null], oto: [[185, 150, 90], [90, 66, 35], null], betta: [[80, 70, 62], [26, 22, 20], [50, 100, 190]],
-  angel: [[190, 188, 182], [90, 90, 88], [210, 50, 30]], discus: [[215, 60, 35], [120, 24, 16], [240, 100, 50]],
-  cardinal: [[150, 160, 160], [60, 66, 70], [70, 150, 220]], rummy: [[210, 70, 60], [100, 24, 22], [240, 90, 70]], ram: [[210, 40, 30], [110, 14, 10], [245, 100, 60]],
-  pearl: [[190, 170, 120], [80, 62, 40], null], altum: [[205, 60, 40], [100, 22, 16], [235, 95, 55]], pleco: [[150, 146, 128], [62, 60, 54], null], arowana: [[214, 182, 104], [118, 84, 30], [240, 205, 120]]
+  neon: [[156, 176, 166], [56, 70, 68], [200, 182, 110]], cardinal: [[156, 176, 166], [56, 70, 68], [200, 182, 110]],
+  rummy: [[214, 150, 84], [120, 54, 32], [226, 96, 60]], guppy: [[110, 118, 124], [40, 46, 54], null], platy: [[184, 188, 194], [70, 76, 88], null],
+  cory: [[150, 136, 104], [58, 50, 40], null], oto: [[200, 192, 172], [88, 82, 68], null], betta: [[96, 40, 32], [66, 44, 44], null],
+  angel: [[214, 120, 70], [150, 150, 140], [210, 64, 36]], altum: [[150, 64, 42], [92, 40, 30], [176, 84, 48]],
+  discus: [[236, 70, 36], [170, 36, 18], [248, 120, 56]], ram: [[230, 52, 30], [160, 26, 14], [246, 96, 50]],
+  pearl: [[160, 168, 120], [62, 76, 70], null], pleco: [[136, 146, 154], [56, 62, 70], null], arowana: [[222, 194, 98], [168, 124, 46], [232, 206, 120]]
+};
+// 目のつくり（写真から）：pr ひとみの半径・egg ひとみの前（鼻のほう）ののび・omega 上から虹彩がたれる（プレコ・オトシン）・
+//   met 虹彩の金属の光・glit 虹彩のきらきら・ring ひとみのまわりの細い輪・band 目玉のふちのうすい色の帯 [r,g,b,こさ,はば]
+const EYE_LOOK = {
+  neon: { pr: 0.5, egg: 0.18, met: 0.9, glit: 0.8, ring: [222, 190, 96] }, cardinal: { pr: 0.5, egg: 0.18, met: 0.9, glit: 0.8, ring: [222, 190, 96] },
+  rummy: { pr: 0.46, egg: 0.15, met: 0.6, glit: 0.5, ring: [230, 196, 110] }, guppy: { pr: 0.48, egg: 0.12, met: 0.6, glit: 0.4 },
+  platy: { pr: 0.48, egg: 0.12, met: 0.7, glit: 0.4 }, cory: { pr: 0.42, egg: 0.08, met: 0.6, glit: 0.3, ring: [214, 180, 96], band: [24, 22, 20, 0.7, 0.12] },
+  oto: { pr: 0.48, omega: true, met: 0.6, glit: 0.3 }, betta: { pr: 0.42, egg: 0.1, met: 0.4, glit: 0.3, band: [226, 202, 198, 0.6, 0.2] },
+  angel: { pr: 0.45, egg: 0.14, met: 0.5, glit: 0.3 }, altum: { pr: 0.52, egg: 0.1, met: 0.35, glit: 0.2, ring: [232, 206, 70], rw: 0.16 }, discus: { pr: 0.42, egg: 0.12, met: 0.35, glit: 0.2 },
+  ram: { pr: 0.46, pw: 1.15, egg: 0.08, met: 0.4, glit: 0.25 }, pearl: { pr: 0.48, egg: 0.1, met: 0.5, glit: 0.3, band: [30, 30, 26, 0.55, 0.1] }, pleco: { pr: 0.52, omega: true, met: 0.4, glit: 0.2 },
+  arowana: { pr: 0.42, egg: 0.08, met: 0.55, glit: 0.3, ring: [196, 104, 40], rw: 0.4, band: [214, 216, 164, 0.6, 0.14] }
 };
 // 目の絵（前もって描く）：目のまわりのくぼみのかげ・虹彩（すじ・まだら・ふちは暗い・上は明るく色がつく）・
 //   ひとみ（真っ黒ではなく、奥にうすく青み）・角膜にうつる水面のやわらかい光。頭が左向きの絵
 const EYE_PAD = 1.32, EYE_CACHE = new Map();
+const EYE_BAR = { ram: ['v', 0.9, 0.42], angel: ['v', 0.72, 0.36], altum: ['v', 0.8, 0.4], discus: ['v', 0.35, 0.3], pearl: ['h', 0.75, 0.2] };
 function eyeSprite(sp, ir, r) {
   const R = r <= 5 ? 6 : r <= 10 ? 12 : r <= 20 ? 24 : r <= 40 ? 48 : 96;
   const key = sp + '|' + ir.map(c => c ? c.join(',') : '').join('/') + '|' + R;
@@ -2470,50 +2487,72 @@ function eyeSprite(sp, ir, r) {
   const W = Math.ceil(R * EYE_PAD * 2);
   c = makeCanvas(W, W);
   const g = c.getContext('2d'), im = g.createImageData(W, W), D = im.data;
-  const pleco = sp === 'pleco', pr = pleco ? 0.6 : 0.56, pcx = -0.07, pcy = 0.02;
+  const L = EYE_LOOK[sp] || EYE_LOOK.guppy, pr = L.pr, pcx = -0.06, pcy = 0.02;
   const [c0, c1, c2] = ir;
+  const bandW = L.band ? L.band[4] : 0, irisOut = 0.93 - bandW;     // 虹彩の外のふち
+  const det = R >= 48 ? 1 : R >= 24 ? 0.6 : R >= 12 ? 0.25 : 0;      // こまかいところ（小さい目では見えない）
   const sm = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+  const mixTo = (o, col, k) => { o[0] += (col[0] - o[0]) * k; o[1] += (col[1] - o[1]) * k; o[2] += (col[2] - o[2]) * k; };
+  const o = [0, 0, 0];
   for (let py = 0; py < W; py++) for (let px = 0; px < W; px++) {
     const X = (px + 0.5 - W / 2) / R, Y = (py + 0.5 - W / 2) / R, d = Math.hypot(X, Y);
     let rr = 0, gg = 0, bb = 0, al = 0;
-    // くぼみのかげ（目のまわりが少し暗い＝頭にうまっている）
-    if (d > 0.84) { const t = clamp((d - 0.95) / (EYE_PAD - 0.95), 0, 1); al = 0.3 * Math.pow(1 - t, 1.6) * (Y < 0 ? 1 : 0.7); rr = 8; gg = 10; bb = 12; }
-    // ふちは黒い輪にしない：外がわ14%で皮ふにとけこむ
-    const edge = Math.min(clamp((1 - d) * R + 0.5, 0, 1), sm(1.0, 0.86, d) * 0.85 + 0.15 * clamp((1 - d) * R + 0.5, 0, 1));
+    // 目のまわりの、ごくうすいかげ（目玉が頭にうまっている）。上のほうが少し濃い
+    if (d > 0.96) { const t = clamp((d - 1) / (EYE_PAD - 1), 0, 1); al = 0.2 * Math.pow(1 - t, 2) * (Y < 0 ? 1 : 0.55); rr = 12; gg = 12; bb = 12; }
+    const edge = clamp((1 - d) * R + 0.5, 0, 1);
     if (edge > 0) {
-      // 虹彩
       const ang = Math.atan2(Y, X);
-      const t = sm(-0.9, 0.9, Y);
-      let cr = c0[0] + (c1[0] - c0[0]) * t, cg = c0[1] + (c1[1] - c0[1]) * t, cb = c0[2] + (c1[2] - c0[2]) * t;
-      if (c2) { const w = sm(0.15, -0.55, Y) * 0.7; cr += (c2[0] - cr) * w; cg += (c2[1] - cg) * w; cb += (c2[2] - cb) * w; }
-      // 魚の虹彩は金属のようになめらか（人の目のようなすじは、ほんの少し）。上の前が明るく光り、下は暗い。まだら
-      const fib = 0.97 + 0.03 * Math.sin(ang * 46 + 3 * Math.sin(ang * 7)) + 0.2 * (vnoise(Math.cos(ang) * 2.2 + 20, Math.sin(ang) * 2.2 + d * 3, 11) - 0.5);
-      let m = fib * (1 - 0.25 * sm(0.75, 1.0, d)) * (1 - 0.3 * sm(-0.1, 1, Y));
-      m += 0.3 * sm(0.25, -0.75, Y) * sm(0.5, -0.4, X);       // 金属の光（上の前）
-      m += 0.14 * sm(pr + 0.08, pr + 0.01, d);                 // ひとみのまわりの明るい輪
-      cr *= m; cg *= m; cb *= m;
-      // ひとみ
-      let dp = Math.hypot(X - pcx, Y - pcy) / pr;
-      if (pleco) { const lobe = Math.hypot((X - pcx) / 0.24, (Y + 0.32) / 0.42); if (lobe < 1) dp = Math.max(dp, 1 + (1 - lobe) * 0.5); }
+      // 虹彩：上から下へ色が変わる・上の前に色（ネオンの金・エンゼルの赤）
+      const t = sm(-0.85, 0.85, Y);
+      o[0] = c0[0] + (c1[0] - c0[0]) * t; o[1] = c0[1] + (c1[1] - c0[1]) * t; o[2] = c0[2] + (c1[2] - c0[2]) * t;
+      if (c2) mixTo(o, c2, sm(0.1, -0.6, Y) * sm(0.2, -0.5, X) * 0.55);
+      // 放射のすじ・色素のむら・虹彩は光をはね返す（上ほど水面の光で明るい）
+      const fib = 1 + 0.025 * Math.sin(ang * 38 + 3 * Math.sin(ang * 5)) * det;
+      const mot = (vnoise(Math.cos(ang) * 2.4 + 20, Math.sin(ang) * 2.4 + d * 3, 11) - 0.5) * (0.3 + L.met * 0.2);
+      let m = fib * (1 + mot);
+      m *= (1 + L.met * 0.3 * sm(0.4, -0.75, Y)) * (1 - L.met * 0.38 * sm(-0.1, 0.85, Y)) * (1 + L.met * 0.16 * sm(0.3, -0.6, X));
+      m *= 1 - 0.3 * sm(irisOut - 0.16, irisOut, d);                  // 虹彩の外のふちは少し暗い
+      m *= 1 - 0.16 * sm(-0.35, -0.95, Y);                            // 上は頭のかげ
+      o[0] *= m; o[1] *= m; o[2] *= m;
+      // きらきら（虹彩の銀の粒）
+      if (det > 0 && L.glit > 0) {
+        const gl = sm(0.66, 0.92, vnoise(X * R * 0.5 + 7, Y * R * 0.5 + 3, 13)) * L.glit * det * (0.5 + 0.5 * sm(0.6, -0.6, Y));
+        mixTo(o, [250, 252, 244], gl * 0.7);
+      }
+      // ひとみ（前＝鼻のほうへ少しのびる。プレコ・オトシンは上から虹彩がたれる）
+      let qx = (X - pcx) / (L.pw || 1); if (qx < 0) qx /= 1 + (L.egg || 0);
+      let dp = Math.hypot(qx, Y - pcy) / pr;
+      if (L.omega) { const lobe = Math.hypot((X - pcx) / 0.24, (Y + 0.34) / 0.44); if (lobe < 1) dp = Math.max(dp, 1 + (1 - lobe) * 0.6); }
+      // ひとみのまわりの細い輪（ネオンの金色など）
+      if (L.ring) { const rw = L.rw || 0.14; mixTo(o, L.ring, sm(1.04 + rw, 1.04, dp) * sm(0.97, 1.02, dp) * (L.rw ? 0.6 : 0.5)); }
       const pk = clamp((1 - dp) * pr * R + 0.5, 0, 1);
       if (pk > 0) {
-        const deep = sm(0.9, 0, Math.hypot(X - pcx - 0.12, Y - pcy - 0.18) / pr) * 0.6;
-        const qr = 5 + 8 * deep, qg = 8 + 16 * deep, qb = 11 + 22 * deep;
-        cr += (qr - cr) * pk; cg += (qg - cg) * pk; cb += (qb - cb) * pk;
+        const deep = sm(0.95, 0, Math.hypot(X - pcx - 0.12, Y - pcy - 0.18) / pr) * 0.45;
+        mixTo(o, [3 + 6 * deep, 5 + 12 * deep, 8 + 15 * deep], pk);
       }
-      // 角膜：上はうっすら水面がうつる・やわらかい光（横長）・下にもう1つ小さな光
-      //   魚の角膜は平らなので、ガラス玉のような丸い光はつけない。小さな光と、上にうっすら水面
-      const sheen = 0.05 * sm(0.3, -0.95, Y) * Math.sqrt(Math.max(0, 1 - d * d));
-      const hx = (X + 0.2) / 0.13, hy = (Y + 0.36) / 0.085, h1 = Math.exp(-(hx * hx + hy * hy) * 2.2) * 0.75;
-      const h2x = (X - 0.3) / 0.06, h2y = (Y - 0.4) / 0.045, h2 = Math.exp(-(h2x * h2x + h2y * h2y) * 2) * 0.12;
-      const hl = Math.min(1, sheen + h1 + h2);
-      cr += (255 - cr) * hl; cg += (255 - cg) * hl; cb += (255 - cb) * hl;
-      // ふちをなめらかに、かげと重ねる
-      rr = rr * (1 - edge) + cr * edge; gg = gg * (1 - edge) + cg * edge; bb = bb * (1 - edge) + cb * edge;
+      // 目玉のふちのうすい帯（ベタ・アロワナ）・コリドラスの黒いふち
+      if (L.band) mixTo(o, L.band, sm(irisOut - 0.01, irisOut + 0.03, d) * L.band[3]);
+      // 目を通る黒い帯
+      const bar = EYE_BAR[sp];
+      if (bar) {
+        const q = bar[0] === 'v' ? Math.abs(X + 0.04) : Math.abs(Y - 0.02 + X * 0.06);
+        mixTo(o, [14, 12, 12], bar[1] * sm(bar[2] + 0.12, bar[2] - 0.05, q) * (1 - pk));
+      }
+      // 目玉のふちの細い暗い線
+      mixTo(o, [24, 22, 20], sm(0.92, 0.985, d) * 0.5);
+      // 角膜：水面のうすいうつりこみ（上）・小さな光の点・下のうしろにうすい光
+      const dome = Math.sqrt(Math.max(0, 1 - d * d));
+      const px2 = (X + 0.32) / 0.5, py2 = (Y + 0.42) / 0.32;
+      const sheen = (0.07 + 0.08 * pk) * sm(0.15, -0.9, Y) * dome + Math.exp(-(px2 * px2 + py2 * py2) * 1.6) * 0.1;
+      const hr = -0.5, hu = (X + 0.24) * Math.cos(hr) + (Y + 0.34) * Math.sin(hr), hv = -(X + 0.24) * Math.sin(hr) + (Y + 0.34) * Math.cos(hr);
+      const h1 = Math.exp(-((hu / 0.2) ** 2 + (hv / 0.06) ** 2) * 2.2) * 0.4;
+      const h2x = (X - 0.3) / 0.08, h2y = (Y - 0.42) / 0.04, h2 = Math.exp(-(h2x * h2x + h2y * h2y) * 2) * 0.08;
+      mixTo(o, [238, 244, 246], Math.min(1, sheen + h1 + h2));
+      rr = rr * (1 - edge) + o[0] * edge; gg = gg * (1 - edge) + o[1] * edge; bb = bb * (1 - edge) + o[2] * edge;
       al = al * (1 - edge) + edge;
     }
-    const o = (py * W + px) * 4;
-    D[o] = clamp(rr, 0, 255); D[o + 1] = clamp(gg, 0, 255); D[o + 2] = clamp(bb, 0, 255); D[o + 3] = clamp(al * 255, 0, 255);
+    const q = (py * W + px) * 4;
+    D[q] = clamp(rr, 0, 255); D[q + 1] = clamp(gg, 0, 255); D[q + 2] = clamp(bb, 0, 255); D[q + 3] = clamp(al * 255, 0, 255);
   }
   g.putImageData(im, 0, 0);
   EYE_CACHE.set(key, c);
@@ -3188,7 +3227,7 @@ const SKIN = {
   platy: { scale: 0.055, sa: 0.2, flat: 1.4, mel: 0.3 },
   cory: { scale: 0, sa: 0, flat: 1.0, mel: 0.1 },
   oto: { scale: 0, sa: 0, flat: 1.1, mel: 0.6 },
-  betta: { scale: 0.06, sa: 0.32, flat: 1.5, mel: 0.3 },
+  betta: { scale: 0.06, sa: 0.42, flat: 1.5, mel: 0.3 },
   angel: { scale: 0.034, sa: 0.1, flat: 3.0, mel: 0.15, gloss: 0.7 },
   discus: { scale: 0, sa: 0, flat: 5.5, mel: 0.05, gloss: 0.45, rim: 0.08 },   // 平たい円ばん：ふちを暗くしない（ヒレと体が1つの円に見える）
   cardinal: { scale: 0.045, sa: 0.1, flat: 1.4, mel: 0.45, amb: 0.6, lit: 1.16, gloss: 0.8 },
@@ -3254,7 +3293,8 @@ function skinSetup(P) {
       const kind = r();
       K.spots.push({ u: 0.3 + r() * 0.6, y: (r() - 0.5) * 0.16, r: 0.03 + r() * 0.04,
         c: kind < 0.4 ? hslRgb(g.h2 + (r() - 0.5) * 30, 0.95 * g.sat, 0.55) : kind < 0.68 ? [16, 16, 20] : hslRgb(170 + r() * 70, 0.85, 0.6),
-        metal: kind >= 0.68 ? 0.8 : kind < 0.4 ? 0.15 : 0.05, k: kind < 0.4 ? 0.9 : kind < 0.68 ? 0.4 + g.black * 0.5 : 0.85 });
+        metal: kind >= 0.68 ? 0.45 : kind < 0.4 ? 0.15 : 0.05, k: kind < 0.4 ? 0.8 : kind < 0.68 ? 0.4 + g.black * 0.5 : 0.7 });
+    K.sheen = hslRgb(215 + (g.h2 % 60), 0.6, 0.55);   // オスの体のうしろ半分の青むらさきのつや（本物の写真）
     }
   } else if (sp === 'platy') {
     const h = g.hue;
@@ -3351,9 +3391,12 @@ const BODY = {
     if (f.sex === 'm') {
       for (const s of K.spots) {
         const d = Math.hypot((u - s.u) / s.r, (yb - s.y) / (s.r * 0.75)) + pn(u * 30 + K.sx, yb * 30) * 0.25;
-        const kk = sst(1, 0.7, d) * s.k * m;
-        if (kk > 0) { mixc(o, s.c, kk); o.metal = lerp(o.metal, s.metal, kk); if (s.metal > 0.5) { o.irid = kk; o.ir = s.c[0]; o.ig = s.c[1]; o.ib = s.c[2]; } }
+        const kk = sst(1.05, 0.55, d) * s.k * m;
+        if (kk > 0) { mixc(o, s.c, kk); o.metal = lerp(o.metal, s.metal, kk); if (s.metal > 0.4) { o.irid = kk * 0.7; o.ir = s.c[0]; o.ig = s.c[1]; o.ib = s.c[2]; } }
       }
+      // うしろ半分は、うろこが青むらさきに光る
+      const sh = sst(0.38, 0.7, u) * m * 0.55;
+      if (sh > 0 && g.v !== 'albino') { mixc(o, [o.r * 0.6 + K.sheen[0] * 0.2, o.g * 0.6 + K.sheen[1] * 0.2, o.b * 0.6 + K.sheen[2] * 0.25], sh * 0.6); if (o.irid < sh) { o.irid = sh; o.ir = K.sheen[0]; o.ig = K.sheen[1]; o.ib = K.sheen[2]; } }
       if (g.v === 'tuxedo') { const t = sst(0.45, 0.58, u) * m * 0.9; mixc(o, [16, 16, 22], t); o.metal = lerp(o.metal, 0.35, t); }
       if (g.v === 'dragon') o.metal = 0.7;
     } else {
@@ -3422,6 +3465,9 @@ const BODY = {
     const k = sst(-0.8, 0.9, o.v);
     o.r = lerp(K.back[0], K.belly[0], k); o.g = lerp(K.back[1], K.belly[1], k); o.b = lerp(K.back[2], K.belly[2], k);
     o.metal = 0.35; o.mel = 0.2; o.irid = 0.55 + g.irid * 0.4; o.ir = K.irid[0]; o.ig = K.irid[1]; o.ib = K.irid[2];
+    // 顔：口とあごのまわりは暗い（本物のベタの「顔の黒さ」）。頭の上は光るうろこが残る
+    const face = sst(0.27, 0.05, u) * (0.75 + 0.25 * sst(-0.3, 0.5, o.v));
+    if (face > 0 && K.k !== 'white') { mixc(o, [K.back[0] * 0.22, K.back[1] * 0.22, K.back[2] * 0.22], face * 0.85); o.irid *= 1 - face * 0.92; o.metal *= 1 - face * 0.85; }
     bettaPatches(o, u, yb, K, g);
   },
   angel(o, P, K) {
@@ -3691,7 +3737,10 @@ const FIN = {
     if (fn.k === 'caudal' && male) {
       o.r = lerp(K.h1d[0], K.h1[0], sst(0, 0.5, rn)); o.g = lerp(K.h1d[1], K.h1[1], sst(0, 0.5, rn)); o.b = lerp(K.h1d[2], K.h1[2], sst(0, 0.5, rn));
       if (rn > 0.8) mixc(o, K.h1l, sst(0.8, 1, rn) * 0.7);
-      o.a = (0.28 + 0.6 * m) * (1 - rn * rn * 0.25);
+      const ray = o.ray || 0, st = pn(t * 30 + K.sx, rn * 2 + K.sy);
+      mixc(o, st > 0 ? K.h1d : K.h1l, Math.abs(st) * 0.5);
+      if (ray > 0) mixc(o, K.h1d, ray * 0.55);
+      o.a = (0.15 + 0.36 * m) * (0.45 + 0.55 * sst(0, 0.4, rn)) * (1 - rn * rn * 0.35) * (1 - ray * 0.2) + ray * 0.12 * m;
       const v = g.v, sx = u * 26, sy = yb * 26;
       if (v === 'mosaic' || v === 'dragon') {
         const w = worley(sx + K.sx, sy + K.sy, 5);
@@ -3705,9 +3754,9 @@ const FIN = {
       return;
     }
     if (fn.k === 'dorsal' && male) {
-      o.r = K.h2[0]; o.g = K.h2[1]; o.b = K.h2[2]; o.a = 0.2 + 0.55 * m;
-      const w = worley(u * 40 + K.sx, yb * 40 + K.sy, 8);
-      mixc(o, [16, 16, 20], sst(0.24, 0.16, w[0]) * 0.8 * m);
+      o.r = K.h2[0]; o.g = K.h2[1]; o.b = K.h2[2]; o.a = (0.16 + 0.42 * m) * (1 - rn * 0.35);
+      const w = worley(u * 52 + K.sx, yb * 52 + K.sy, 8);
+      mixc(o, [16, 16, 20], sst(0.2, 0.12, w[0]) * 0.75 * m);
       return;
     }
     o.r = 222; o.g = 218; o.b = 206; o.a = 0.2 * (1 - rn * 0.5);
@@ -3732,13 +3781,23 @@ const FIN = {
     if (fn.k === 'caudal') { const k = sst(0.35, 0.05, rn) * sst(0.2, 0.05, Math.abs(yb)); mixc(o, [25, 18, 10], k); o.a += k * 0.6; if (P.f.gen.v === 'negro' && rn > 0.4 && rn < 0.6) { mixc(o, [15, 10, 5], 0.6); o.a += 0.3; } }
   },
   betta(o, P, K, fn, t, rn, u, yb) {
-    const g = P.f.gen;
+    const g = P.f.gen, ray = o.ray || 0;
     o.r = lerp(K.finD[0], K.fin[0], sst(0, 0.55, rn)); o.g = lerp(K.finD[1], K.fin[1], sst(0, 0.55, rn)); o.b = lerp(K.finD[2], K.fin[2], sst(0, 0.55, rn));
-    o.a = 0.82 - rn * 0.28;
-    if (g.edge > 0.5 || K.k === 'multi') { const e = sst(0.84 - g.edge * 0.12, 0.92 - g.edge * 0.12, rn); mixc(o, K.edge, e * 0.85); }
-    else if (rn > 0.85) mixc(o, K.edge, sst(0.85, 1, rn) * 0.5);
+    // 本物の写真のように：膜は先ほどうすく明るく（骨のあいだ）、骨は濃い色の線で先まで続く。ふちの色は輪ではなく、少しずつ
+    o.a = (0.74 - rn * 0.38) * (1 - ray) + (0.88 - rn * 0.12) * ray;
+    // 骨にそった色のすじ（本物のヒレは、すじごとに色の濃さが少しちがう）
+    const st = pn(t * 26 + K.sx, rn * 1.6 + K.sy);
+    mixc(o, st > 0 ? K.finD : K.edge, Math.abs(st) * 0.45);
+    if (g.edge > 0.5 || K.k === 'multi') {
+      // 色のちがうふち（バタフライ）：さかいは骨にそって先へのび、波打つ
+      const b0 = 0.84 - g.edge * 0.12 + ray * 0.06 + pn(t * 9 + K.sx, 1.3) * 0.05;
+      mixc(o, K.edge, sst(b0 - 0.05, b0 + 0.04, rn) * 0.8 * (1 - ray * 0.4));
+    } else mixc(o, K.edge, sst(0.4, 1, rn) * 0.42 * (1 - ray * 0.7));
+    if (ray > 0) mixc(o, K.finD, ray * 0.5);
+    // 根もとから中ほどは、骨にそって光る（青・緑のつや）
+    o.irid2 = sst(0.75, 0.15, rn) * (0.25 + ray * 0.5);
     // 青く光る筋（根もと）
-    o.irid = sst(0.7, 0.1, rn) * (0.3 + g.irid * 0.5); o.ir = K.irid[0]; o.ig = K.irid[1]; o.ib = K.irid[2];
+    o.irid = Math.max(sst(0.7, 0.1, rn) * (0.3 + g.irid * 0.5), o.irid2 * (0.4 + g.irid * 0.5)); o.ir = K.irid[0]; o.ig = K.irid[1]; o.ib = K.irid[2];
     bettaPatches(o, u, yb, K, g);
     if (K.k === 'white') o.a = 0.55 - rn * 0.25;
   },
@@ -3945,6 +4004,7 @@ function* finPixels(img, iriImg, P, K, fn) {
       // 膜のしわ（ベタ・グッピーの尾）
       let lum = 1;
       if (fold) lum *= 0.95 + 0.04 * Math.sin(per * Math.PI * 2 + rn * 3) + pn(t * 9 + K.sy, rn * 3) * 0.06;
+      if (P.f.sp === 'betta') lum *= 0.9 + 0.1 * Math.sin(per * Math.PI + pn(rn * 2 + K.sx, t * 3) * 1.5) * sst(0.1, 0.5, rn);
       // 骨は少し濃く・光る
       const rr = o.r * lum * (1 - ray * 0.25) + ray * 18, rg = o.g * lum * (1 - ray * 0.25) + ray * 18, rb = o.b * lum * (1 - ray * 0.25) + ray * 18;
       const aa = clamp(o.a + ray * 0.18 * (1 - rn * 0.5), 0, 1) * m * (1 - sst(0.93, 1.0, rn) * 0.35);
@@ -4093,9 +4153,9 @@ function headDetails(g, P) {
   const E = S0.eye;
   if (ppu > 70) { g.fillStyle = 'rgba(10,10,10,0.35)'; g.beginPath(); g.ellipse(P.X(E.u * 0.45), P.Y(E.v - E.r * 0.4), ppu * 0.006, ppu * 0.004, 0, 0, Math.PI * 2); g.fill(); }
   // 目のくぼみ
-  const gr2 = g.createRadialGradient(P.X(E.u), P.Y(E.v), E.r * ppu * 0.9, P.X(E.u), P.Y(E.v), E.r * ppu * 1.45);
-  gr2.addColorStop(0, 'rgba(0,0,0,0.28)'); gr2.addColorStop(1, 'rgba(0,0,0,0)');
-  g.fillStyle = gr2; g.beginPath(); g.arc(P.X(E.u), P.Y(E.v), E.r * ppu * 1.45, 0, Math.PI * 2); g.fill();
+  const gr2 = g.createRadialGradient(P.X(E.u), P.Y(E.v), E.r * ppu * 0.95, P.X(E.u), P.Y(E.v), E.r * ppu * 1.22);
+  gr2.addColorStop(0, 'rgba(0,0,0,0.16)'); gr2.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = gr2; g.beginPath(); g.arc(P.X(E.u), P.Y(E.v), E.r * ppu * 1.22, 0, Math.PI * 2); g.fill();
 }
 // プレコの口：下を向いた吸盤
 function plecoMouth(g, P) {
@@ -4297,9 +4357,19 @@ function updateSwim(t, G, dt, now, light) {
         // ふつう：ゾーンの中をあちこち。おなかがすくと前のガラスに寄ってくる
         const beg = !night && f.full < 30 && Math.random() < 0.6;
         if (A.tT <= 0) {
-          A.tx = 2 + Math.random() * (G.w - 4);
-          A.tz = beg ? 1.2 + Math.random() * 2.5 : 1.5 + Math.random() * (G.d - 3);
-          A.ty = yBot + span * lerp(sp.zone[0], sp.zone[1], Math.random()) * (night ? 0.6 : 1);
+          // 群れない魚は、行き先の候補を4つ作って、ほかの魚からいちばんはなれた所へ（1か所にかたまらないように。2026-12-11）
+          let bs = -1;
+          for (let k = 0; k < (sp.school ? 1 : 4); k++) {
+            const tx = 2 + Math.random() * (G.w - 4);
+            const tz = beg ? 1.2 + Math.random() * 2.5 : 1.5 + Math.random() * (G.d - 3);
+            const ty = yBot + span * lerp(sp.zone[0], sp.zone[1], Math.random()) * (night ? 0.6 : 1);
+            let s = 1e9;
+            if (!sp.school) for (const m of live) {
+              if (m === f || SPECIES[m.sp].crit) continue;
+              const B = ANIM.get(m.id); if (B) s = Math.min(s, Math.hypot(B.x - tx, (B.y - ty) * 1.5, B.z - tz));
+            }
+            if (s > bs) { bs = s; A.tx = tx; A.tz = tz; A.ty = ty; }
+          }
           A.tT = (night ? 8 : 3) + Math.random() * 6;
           if (Math.random() < (night ? 0.5 : 0.15)) A.rest = 1 + Math.random() * (night ? 12 : 3);
         }
@@ -4335,6 +4405,15 @@ function updateSwim(t, G, dt, now, light) {
       }
       if (n) {
         fx += (cx / n - A.x) * 0.12 + ax / n * 0.8; fy += (cyy / n - A.y) * 0.12; fz += (cz / n - A.z) * 0.12 + az / n * 0.8;
+      }
+    }
+    // 群れない魚どうし：近すぎると少しはなれる（ベタ・グラミー・エンゼルなどが重なってかたまらないように。2026-12-11）
+    if (!sp.school && !d.bottom && !fry && !A.food) {
+      for (const m of live) {
+        if (m === f || SPECIES[m.sp].crit || SPECIES[m.sp].bottom || isFry(m)) continue;
+        const B = ANIM.get(m.id); if (!B) continue;
+        const dx = A.x - B.x, dy = A.y - B.y, dz = A.z - B.z, dd = Math.hypot(dx, dy, dz), r = (f.L + m.L) * 0.6 + 1.5;
+        if (dd < r && dd > 0.01) { const k = (1 - dd / r) * 3.5; fx += dx / dd * k; fy += dy / dd * k * 0.5; fz += dz / dd * k; }
       }
     }
     // 大きな魚からにげる（稚魚・小さい魚）
@@ -4987,7 +5066,7 @@ function woodAnchor(L, x01, idx, wid) {
 // ---------------------------------------------------------------------------
 // コースティクス（水底の光の網）：水面の波で曲がった光が集まるところを、光線を1本ずつ追って作る
 // ---------------------------------------------------------------------------
-const CAUS = { frames: [], N: 256, count: 24, ready: false, waves: null, k: 0, tab: null, tabRow: 0, acc: null, row: 0 };
+const CAUS = { frames: [], gray: [], N: 256, count: 24, ready: false, waves: null, k: 0, tab: null, tabRow: 0, acc: null, row: 0 };
 // 1コマに budget ミリ秒だけ計算して、少しずつ作る（起動のすぐあとに画面が止まらないように）
 //   cos(A + B) = cosA·cosB − sinA·sinB で、場所で決まる A の cos・sin は、横の分・たての分の表から作る（表が小さい）
 //   256 画素（前は 128）：大きく映したとき・配信で寄ったときに、光の網がぼやけないように
@@ -5052,15 +5131,23 @@ function causticsStep(budget) {
   }
   g.putImageData(img, 0, 0);
   CAUS.frames[k] = c;
+  // 底に使う「光の強さ」の絵（黒〜白・不透明）。「覆い焼き」で重ねると、明るい石は明るく、すき間の暗いところは暗いまま
+  //   （光は、当たったものの明るさに「かけ算」で効く。前の「光を足す」だと、石の上に白い網がのって見えた）
+  const c2 = makeCanvas(N, N), g2 = c2.getContext('2d'), img2 = g2.createImageData(N, N);
+  for (let i = 0; i < N * N; i++) { const v = img.data[i * 4 + 3]; img2.data[i * 4] = v; img2.data[i * 4 + 1] = v * 0.97; img2.data[i * 4 + 2] = v * 0.86; img2.data[i * 4 + 3] = 255; }
+  g2.putImageData(img2, 0, 0);
+  CAUS.gray[k] = c2;
   CAUS.k++;
   if (CAUS.k >= CAUS.count) { CAUS.ready = true; CAUS.tab = null; }
 }
+// 部屋のかべに足す絵（配信の「かべの水のゆらめき」を live.html が入れる。ふつうのゲームは null で何もしない）
+let ROOM_FX = null;
 // 今の時刻のコースティクス（2枚を重ねてなめらかに）
 function causticPair(now) {
   if (!CAUS.ready) return null;
   const p = (now / 1000 / 3.2) % 1 * CAUS.count;
   const i = Math.floor(p);
-  return { a: CAUS.frames[i % CAUS.count], b: CAUS.frames[(i + 1) % CAUS.count], k: p - i };
+  return { a: CAUS.frames[i % CAUS.count], b: CAUS.frames[(i + 1) % CAUS.count], ga: CAUS.gray[i % CAUS.count], gb: CAUS.gray[(i + 1) % CAUS.count], k: p - i };
 }
 
 // ---------------------------------------------------------------------------
@@ -6869,6 +6956,108 @@ function scrapeAt(t, xcm, ycm, rcm) {
 // 1フレームを描く（g は view の変換がかかった状態。論理座標で描く）
 // ---------------------------------------------------------------------------
 let SCENE_LAYOUT = null, HIT = [];
+// ---------------------------------------------------------------------------
+// 写真のような見え方（2026-12-12、「写真や4K動画のようにリアルに」と言われて）
+//   ピント：奥（バックスクリーン・底の奥・奥の魚や水草）は別の canvas に描いて、ぼかして重ねる（カメラのピントのぼけ）。
+//     ぼけの大きさは寄るほど大きい（論理の画素で dofK。本物のレンズも、大きく写すほど奥がぼける）。底は手前ほどくっきり。
+//   色：コントラストとあざやかさを少し上げる・明るいところが光ににじむ・レンズのふちが少し暗い
+//   focusZ：ピントを合わせる奥行き（cm。配信で魚に寄るとき、その魚に合わせる。null は水槽の手前の半分）
+// ---------------------------------------------------------------------------
+const PHOTO = { on: true, dof: true, grade: true, bloom: true, dofK: 0.75, dofMax: 7, bloomA: 0.2, causK: 0.65, gradeF: 'contrast(1.16) saturate(1.3)', vig: 0.22, focusZ: null };
+const PH = { F: null, S: null, B: null, filt: typeof CanvasRenderingContext2D !== 'undefined' && 'filter' in CanvasRenderingContext2D.prototype };
+function phCanvas(c, w, h) {
+  if (!c) c = document.createElement('canvas');
+  if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+  return c;
+}
+function phDofStart(g0, M) {
+  if (!PHOTO.on || !PHOTO.dof) return null;
+  const c = g0.canvas, r = Math.min(PHOTO.dofK * M.a, PHOTO.dofMax * c.width / 800);
+  if (r < 0.8) return null;
+  PH.F = phCanvas(PH.F, c.width, c.height);
+  const ctx = PH.F.getContext('2d');
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.filter = 'none';
+  ctx.clearRect(0, 0, c.width, c.height);
+  ctx.setTransform(M);
+  return { ctx, r, done: false };
+}
+// 奥の絵をくっきりのまま置いて、その上にぼかした絵を重ねる（底は y0 より上だけぼかし、y1 でくっきりにもどる）
+function phDofEnd(g0, D, M, y0, y1) {
+  D.done = true;
+  const F = PH.F, W = F.width, H = F.height;
+  g0.save(); g0.setTransform(1, 0, 0, 1, 0, 0); g0.globalAlpha = 1; g0.globalCompositeOperation = 'source-over';
+  g0.drawImage(F, 0, 0);
+  const s = PH.filt ? 0.5 : clamp(1 / D.r, 0.1, 0.5);
+  const sw = Math.max(1, Math.round(W * s)), sh = Math.max(1, Math.round(H * s));
+  PH.S = phCanvas(PH.S, sw, sh);
+  const sc = PH.S.getContext('2d');
+  sc.setTransform(1, 0, 0, 1, 0, 0); sc.globalAlpha = 1;
+  sc.globalCompositeOperation = 'copy';
+  if (PH.filt) sc.filter = 'blur(' + (D.r * s).toFixed(2) + 'px)';
+  sc.drawImage(F, 0, 0, sw, sh);
+  sc.filter = 'none';
+  const Y0 = (M.d * y0 + M.f) * s, Y1 = (M.d * y1 + M.f) * s;
+  if (Y0 < sh) {
+    sc.globalCompositeOperation = 'destination-in';
+    const gr = sc.createLinearGradient(0, Y0, 0, Math.max(Y0 + 1, Y1));
+    gr.addColorStop(0, '#000'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    sc.fillStyle = gr; sc.fillRect(0, 0, sw, sh);
+  }
+  sc.globalCompositeOperation = 'source-over';
+  g0.imageSmoothingEnabled = true; g0.imageSmoothingQuality = 'high';
+  g0.drawImage(PH.S, 0, 0, W, H);
+  g0.restore();
+}
+// 遅い機械では自動で軽く：1コマの間かくの4秒ごとの平均が、3回続けて 55ms（1秒18コマ）より長いと、光のにじみ → ピント → 色の順に止める
+//   （1回だけだと、重い計算が少し続いただけで止まった）
+const PH_PERF = { t: 0, n: 0, sum: 0, step: 0, slow: 0 };
+function phPerf(dtMs, ts) {
+  if (!PHOTO.on || dtMs > 400) return;
+  PH_PERF.sum += dtMs; PH_PERF.n++;
+  if (ts - PH_PERF.t < 4000) return;
+  const avg = PH_PERF.sum / PH_PERF.n;
+  PH_PERF.t = ts; PH_PERF.sum = 0; PH_PERF.n = 0;
+  if (avg < 55) { PH_PERF.slow = 0; return; }
+  if (++PH_PERF.slow < 3) return;
+  PH_PERF.slow = 0;
+  if (PHOTO.bloom) PHOTO.bloom = false;
+  else if (PHOTO.dof) PHOTO.dof = false;
+  else PHOTO.on = false;
+  PH_PERF.step++;
+}
+// 色・光のにじみ・レンズのふち（絵のいちばん最後に、画面全体へ）
+function phGrade(g) {
+  if (!PHOTO.on) return;
+  const c = g.canvas, W = c.width, H = c.height;
+  g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1;
+  if (PHOTO.bloom && PHOTO.bloomA > 0) {
+    // 1/8 に縮めて、自分とかけ算を3回（明るいところだけが残る）→ 少しぼかして「光を足す」
+    const bw = Math.max(8, Math.round(W / 8)), bh = Math.max(8, Math.round(H / 8));
+    PH.B = phCanvas(PH.B, bw, bh);
+    const b = PH.B.getContext('2d');
+    b.setTransform(1, 0, 0, 1, 0, 0); b.globalAlpha = 1; b.filter = 'none';
+    b.globalCompositeOperation = 'copy'; b.drawImage(c, 0, 0, bw, bh);
+    b.globalCompositeOperation = 'multiply'; for (let i = 0; i < 3; i++) b.drawImage(PH.B, 0, 0);
+    if (PH.filt) { b.globalCompositeOperation = 'copy'; b.filter = 'blur(1.5px)'; b.drawImage(PH.B, 0, 0); b.filter = 'none'; }
+    b.globalCompositeOperation = 'source-over';
+    g.globalCompositeOperation = 'lighter'; g.globalAlpha = PHOTO.bloomA;
+    g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+    g.drawImage(PH.B, 0, 0, W, H);
+    g.globalAlpha = 1;
+  }
+  if (PHOTO.grade && PH.filt && PHOTO.gradeF) {
+    g.globalCompositeOperation = 'copy'; g.filter = PHOTO.gradeF; g.drawImage(c, 0, 0); g.filter = 'none';
+  }
+  if (PHOTO.vig > 0) {
+    const vg = g.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.hypot(W, H) * 0.56);
+    vg.addColorStop(0, 'rgb(255,255,255)'); const v = Math.round(255 * (1 - PHOTO.vig)); vg.addColorStop(1, 'rgb(' + v + ',' + v + ',' + v + ')');
+    g.globalCompositeOperation = 'multiply'; g.fillStyle = vg; g.fillRect(0, 0, W, H);
+  }
+  g.restore();
+}
+
+function pb0Y() { return G.proj(G.w / 2, G.subAt(G.w / 2, G.d), G.d).Y; }
+function pf0Y() { return G.proj(G.w / 2, G.subAt(G.w / 2, 0), 0).Y; }
 function drawScene(g, t, opt) {
   const now = opt.now, ms = opt.ms;
   const res = opt.res;
@@ -6891,9 +7080,13 @@ function drawScene(g, t, opt) {
     sg.addColorStop(0, `rgba(180,230,240,${0.12 * light})`); sg.addColorStop(1, 'rgba(180,230,240,0)');
     g.fillStyle = sg; g.fillRect(0, G.standY, G.LW, G.LH - G.standY);
   }
+  if (ROOM_FX) ROOM_FX(g, G, t, now, light);
   // --- 水槽の中（前のガラスの四角で切りぬく）---
   g.save();
   g.beginPath(); g.rect(G.TX0, G.TY0, G.TW, G.TH); g.clip();
+  // ピント：奥は別の canvas に描く（手前の魚・水草の前で、ぼかして重ねる）
+  const g0 = g, dof = phDofStart(g0, M);
+  if (dof) g = dof.ctx;
   const backKey = 'back#' + t.size + '|' + t.seed + '|' + t.back + '|' + tone.map(v => Math.round(v / 6)).join(',') + '|' + G.LW + 'x' + G.LH;
   const back = layer(backKey, G.LW, G.LH, res, gg => paintBack(gg, G, t));
   drawLayer(g, back);
@@ -6967,15 +7160,22 @@ function drawScene(g, t, opt) {
       : `rgba(${tone[0] * (0.25 + light * 0.25)},${tone[1] * (0.28 + light * 0.25)},${tone[2] * (0.28 + light * 0.25)},${hazeA})`;
     g.fillRect(G.TX0, wf, G.TW, G.TY0 + G.TH - wf);
   };
+  const zSplit = dof ? Math.max(G.d * 0.68, (PHOTO.focusZ != null ? PHOTO.focusZ : 0) + G.d * 0.35) : -1;   // 奥の3割だけ（流木・石はたいていくっきり）
+  const dofY0 = lerp(pb0Y(), pf0Y(), 0.12), dofY1 = lerp(pb0Y(), pf0Y(), 0.45);
+  const dofEnd = () => { if (dof && !dof.done) { phDofEnd(g0, dof, M, dofY0, dofY1); g = g0; } };
   for (const it of items) {
+    if (it.z < zSplit) dofEnd();
     while (bi < bands.length && it.z < bands[bi]) { haze(); bi++; }
     it.draw();
   }
+  dofEnd();
   while (bi < bands.length) { haze(); bi++; }
   // 照明の明るさのむら：上が明るく、下は暗い
   {
     const vg = g.createLinearGradient(0, wf, 0, G.TY0 + G.TH);
-    vg.addColorStop(0, 'rgb(255,255,255)'); vg.addColorStop(0.55, 'rgb(205,212,212)'); vg.addColorStop(1, 'rgb(120,128,130)');
+    // 写真の見え方では、まん中を明るく（すんだ水。前はまん中も2割暗く、魚の色がくすんだ）
+    if (PHOTO.on) { vg.addColorStop(0, 'rgb(255,255,255)'); vg.addColorStop(0.55, 'rgb(236,240,240)'); vg.addColorStop(1, 'rgb(140,148,150)'); }
+    else { vg.addColorStop(0, 'rgb(255,255,255)'); vg.addColorStop(0.55, 'rgb(205,212,212)'); vg.addColorStop(1, 'rgb(120,128,130)'); }
     g.globalCompositeOperation = 'multiply'; g.fillStyle = vg; g.fillRect(G.TX0, wf, G.TW, G.TY0 + G.TH - wf);
     g.globalCompositeOperation = 'source-over';
     if (light > 0.05) {
@@ -7031,6 +7231,7 @@ function drawScene(g, t, opt) {
   drawLightFixture(g, t, light, now);
   // 飛び出してしまった魚（台の上）
   for (const f of t.fish) if (f.dead && f.dead.out) drawJumped(g, f, M);
+  phGrade(g);
 }
 
 // 飾り（流木1本・石1つ）を描く。画像は位置ごとに取りおく。指で動かしているあいだは、動かす前の画像をずらして描く
@@ -7064,13 +7265,14 @@ function drawCausticsFloor(g, cp, a, M) {
   for (let i = 30; i >= 0; i--) { const x = w * i / 30, p = G.proj(x, G.subAt(x, 0), 0); g.lineTo(p.X, p.Y); }
   g.closePath(); g.clip();
   const pb = G.proj(w / 2, G.subAt(w / 2, d), d), pf = G.proj(w / 2, G.subAt(w / 2, 0), 0);
-  const tile = 9 * G.ppc;  // 網の目の大きさ（約9cmでくりかえし）
-  g.globalCompositeOperation = 'lighter';
-  for (const [img, k] of [[cp.a, 1 - cp.k], [cp.b, cp.k]]) {
+  const ph = PHOTO.on && cp.ga;
+  const tile = (ph ? 6.5 : 9) * G.ppc;  // 網の目の大きさ（写真の見え方では約6.5cm でくりかえし。前は9cm で網の目が大きすぎた）
+  g.globalCompositeOperation = ph ? 'color-dodge' : 'lighter';
+  for (const [img, k] of ph ? [[cp.ga, 1 - cp.k], [cp.gb, cp.k]] : [[cp.a, 1 - cp.k], [cp.b, cp.k]]) {
     const pat = g.createPattern(img, 'repeat');
     const m = new DOMMatrix([tile / CAUS.N, 0, 0, tile / CAUS.N * clamp((pf.Y - pb.Y) / (d * G.ppc) * 1.3, 0.2, 0.7), G.TX0, pb.Y]);
     pat.setTransform(m);
-    g.fillStyle = pat; g.globalAlpha = a * k * 0.6;
+    g.fillStyle = pat; g.globalAlpha = a * k * (ph ? PHOTO.causK : 0.6);
     g.fillRect(G.TX0, pb.Y - 10, G.TW, pf.Y - pb.Y + 20);
   }
   g.restore();
@@ -7348,7 +7550,7 @@ function drawJumped(g, f, M) {
 // ============================================================================
 // game.html：セーブ・時計・天気・画面・手入れ・お店・魚の一覧・図鑑・設定・コイン連携・起動
 // ============================================================================
-const GAME_VERSION = 'v0.7.3';
+const GAME_VERSION = 'v0.7.4';
 const GAME_TITLE = 'おてんきアクアリウム';
 const SAVE_KEY = 'aqua_save';
 const ID_KEY = 'aqua_id';
@@ -7912,6 +8114,7 @@ function renderLoop(ts) {
   if (typeof MOVIE !== 'undefined' && MOVIE.busy) return;   // 動画を作っているあいだは、そちらで描く
   if (ts - lastFrame < (MODAL_EL && MODAL_EL.classList.contains('open') ? 64 : 31)) return;   // 1秒に30回まで（メニューが開いているあいだは15回）
   const dt = Math.min(0.1, (ts - lastFrame) / 1000);
+  if (!(MODAL_EL && MODAL_EL.classList.contains('open')) && lastFrame) phPerf(ts - lastFrame, ts);   // 遅い機械では写真のような見え方を少しずつ止める
   lastFrame = ts;
   if (!cv || !cv.width) return;
   // ズームのアニメ
