@@ -3118,6 +3118,7 @@ function drawSnailLive(g, f, A, look, Lpx, t, sd, onGlass, dead) {
 }
 function fishPortrait(canvas, f, opt) {
   opt = opt || {};
+  canvas.again = () => fishPortrait(canvas, f, opt);   // 画面の絵が消えたとき（watchPictures）に描き直す
   const g = canvas.getContext('2d');
   const W = canvas.width, H = canvas.height;
   g.save();
@@ -5402,6 +5403,18 @@ function drawLayer(g, L) {
   if (!b) return;
   const k = 1 / L.res;
   g.drawImage(L.c, 0, 0, b.w, b.h, b.x * k, b.y * k, b.w * k, b.h * k);
+}
+// 取りおきの画像を全部すてる（次のコマから、いるものを作り直す）。
+//   パソコン・スマホの絵を描く部品（GPU）が落ちて立ち上がり直すと、canvas の中身が全部消える。気づかずに空の絵を貼りつづけると、
+//   背景も魚もなく、ヒーターと泡だけの黒い水槽になった（2026-12-13）。気づくのは game.html の watchPictures。
+//   ★ 取りおきの canvas を新しく足したら、ここにも足す
+function dropPictures() {
+  G = null;   // 水草の画像（G.pspr）もいっしょに
+  LAYERS.clear(); CARPET.clear(); MOSS.clear(); PSTAT.m.clear(); PSTAT.one = null;
+  for (const o of [SNAPS, LEAFTEX, BUB_SPR]) for (const k in o) delete o[k];
+  PSCR.c = PSCR.g = null; ALG.c = null; PH.F = PH.S = PH.B = null;
+  Object.assign(CAUS, { frames: [], gray: [], k: 0, ready: false, acc: null, row: 0, tab: null });
+  TEX_CACHE.clear(); TEX_QUEUE.length = 0; TEX_JOB = null; EYE_CACHE.clear(); CRIT_CACHE.clear(); MASK.c = MASK.g = null;
 }
 // canvas の一部を写しておく（canvas から同じ canvas へ何度も描くと、そのたびに画面全体の写しが作られて重い）
 const SNAPS = {};
@@ -7786,7 +7799,7 @@ function drawJumped(g, f, M) {
 // ============================================================================
 // game.html：セーブ・時計・天気・画面・手入れ・お店・魚の一覧・図鑑・設定・コイン連携・起動
 // ============================================================================
-const GAME_VERSION = 'v0.7.6';
+const GAME_VERSION = 'v0.7.7';
 const GAME_TITLE = 'おてんきアクアリウム';
 const SAVE_KEY = 'aqua_save';
 const ID_KEY = 'aqua_id';
@@ -8232,6 +8245,35 @@ function setupCanvas() {
   fit(); REFIT = fit;
   if (window.ResizeObserver) new ResizeObserver(fit).observe(cv); else window.addEventListener('resize', fit);
   setupInput();
+  watchPictures();
+}
+// 取りおいた絵が消えていないか見張る（GPU が落ちた・スマホでほかのアプリから長い時間のあとにもどった）。消えていたら作り直す。
+//   合図（contextrestored）が来ないブラウザのために、白くぬった絵を1枚とっておいて、10秒ごとと、画面にもどったときに、まだ白いか見る。
+//   配信モードは live.html の liveGpuWatch が画面ごと読みこみ直すので、ここではしない
+function watchPictures() {
+  const eye = document.createElement('canvas'); eye.width = eye.height = 1;
+  const eg = eye.getContext('2d', { willReadFrequently: true });
+  let can = null, timer = 0;
+  const white = () => { can = makeCanvas(300, 300); const g = can.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 300, 300); };
+  const redo = () => {
+    if (typeof liveGpuWatch === 'function') return;
+    clearTimeout(timer);
+    timer = setTimeout(() => {   // GPU が立ち上がり直すのを少し待つ
+      dropPictures();
+      if (MOVIE.busy) causticsStep(1e9);
+      document.querySelectorAll('canvas').forEach(c => { if (c.again) c.again(); });   // 開いているカード・お店の魚の写真
+      white();
+    }, 300);
+  };
+  const look = () => {
+    if (document.hidden) return;
+    eg.clearRect(0, 0, 1, 1); eg.drawImage(can, 0, 0, 1, 1);
+    if (eg.getImageData(0, 0, 1, 1).data[3] < 128) redo();
+  };
+  white();
+  cv.addEventListener('contextrestored', redo);
+  document.addEventListener('visibilitychange', look);
+  setInterval(look, 10000);
 }
 function baseScale() { return cv.width / LW; }
 function viewMatrix() {
