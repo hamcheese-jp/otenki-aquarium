@@ -4313,6 +4313,20 @@ function updateSwim(t, G, dt, now, light) {
       if (lowO2 && !d.labyrinth) {
         if (A.tT <= 0) { A.tx = clamp(A.x + (Math.random() - 0.5) * 6, 2, G.w - 2); A.tz = clamp(A.z + (Math.random() - 0.5) * 4, 1.5, G.d - 1.5); A.tT = 4; }
         want = [A.tx, yTop - f.L * 0.15, A.tz]; wantV = cruise * 0.6;
+      } else if (d.labyrinth && (A.mode === 'air' || A.mode === 'airdown')) {
+        // ベタ・パールグラミー（ラビリンス器官）：水面で空気を吸う。そのとき古い空気をえらぶたから出す（水面に小さな泡が1つ残る）
+        if (A.mode === 'air') {
+          want = [A.x + Math.cos(A.yaw) * 1.5, yTop - f.L * 0.06, A.z]; wantV = maxV * 0.55;
+          if (A.y > yTop - f.L * 0.16 || A.airGo > 8) {
+            A.mode = 'airdown'; A.gulpT = 0.4; A.airGo = 0;
+            fishPuff(A, f, 0.24, 0.08 + Math.random() * 0.05, 0.5);   // 古い空気（直径1.6〜2.6mm）
+            A.puffN = Math.random() < 0.6 ? 1 + Math.floor(Math.random() * 3) : 0; A.puffT = 0.25;   // おりるときに、のこりの空気が少し
+          }
+          A.airGo = (A.airGo || 0) + dt;
+        } else {
+          want = [A.x + Math.cos(A.yaw) * 3, yTop - span * 0.35, A.z]; wantV = Math.max(cruise, maxV * 0.3);
+          if (A.y < yTop - span * 0.3 || (A.airGo += dt) > 4) { A.mode = 'swim'; A.airGo = 0; }
+        }
       } else if (f.hp < 35 || f.stress > 70) {
         // 弱っている：すみの底でじっとする
         if (A.tT <= 0) { A.tx = Math.random() < 0.5 ? 2.5 : G.w - 2.5; A.tz = G.d - 2; A.tT = 20; }
@@ -4322,7 +4336,7 @@ function updateSwim(t, G, dt, now, light) {
         A.dashT -= dt;
         if (A.mode === 'dash') {
           want = [A.x, yTop - 0.3, A.z]; wantV = maxV * 0.8;
-          if (A.y > yTop - 1.2) { A.mode = 'down'; A.gulpT = 0.3; }
+          if (A.y > yTop - 1.2) { A.mode = 'down'; A.gulpT = 0.3; if (Math.random() < 0.35) { A.puffN = 1; A.puffT = 0.35; } }
         } else if (A.mode === 'down') {
           want = [A.x + Math.cos(A.yaw) * 3, yBot, A.z]; wantV = maxV * 0.5;
           if (A.y < yBot + 1) A.mode = 'swim';
@@ -4462,6 +4476,8 @@ function updateSwim(t, G, dt, now, light) {
     A.z += Math.sin(A.yaw) * cpch * A.v * dt;
     A.y += Math.sin(A.pitch) * A.v * dt;
     if (d.bottom && A.mode === 'swim') A.y = lerp(A.y, G.subAt(A.x, A.z) + 0.35 + f.L * 0.08, clamp(dt * 3, 0, 1));
+    // 流木・石の中は泳がない（当たったら外へ出て、行き先を決めなおす）
+    if (typeof SCENE_LAYOUT !== 'undefined' && SCENE_LAYOUT && SCENE_LAYOUT.t === t && decoAvoid(A, f, SCENE_LAYOUT)) A.tT = Math.min(A.tT, 0.4);
     // 水槽の中におさめる
     A.x = clamp(A.x, margin * 0.6, G.w - margin * 0.6);
     A.z = clamp(A.z, 0.5, G.d - 0.5);
@@ -4474,6 +4490,15 @@ function updateSwim(t, G, dt, now, light) {
     A.bend = lerp(A.bend, -A.yawRate * 0.16 + (A.display ? Math.sin(now / 160) * 0.12 : 0), clamp(dt * 5, 0, 1));
     A.pphase += dt * (lowO2 ? 16 : 7 + vk * 6);
     A.gulpT = Math.max(0, A.gulpT - dt);
+    // 魚の口・えらぶたから出る泡（2026-12-12）。ふつうの魚はえらで水から酸素をとるので泡は出さない。出すのは空気を吸う魚と、酸欠で水面でパクパクする魚だけ
+    if (d.labyrinth) {
+      // 空気を吸う間かく：ふだん1〜3分。酸素が少ない・水温が高いと早く
+      if (A.airT == null) A.airT = 20 + Math.random() * 100;
+      if (A.mode === 'swim' && !A.food && f.hp >= 35) A.airT -= dt * (lowO2 ? 5 : 1) * (t.T > 28 ? 1.5 : 1);
+      if (A.airT <= 0 && A.mode === 'swim') { A.mode = 'air'; A.airGo = 0; A.airT = 60 + Math.random() * 120; }
+    }
+    if (A.puffN > 0 && (A.puffT -= dt) <= 0) { A.puffN--; A.puffT = 0.18 + Math.random() * 0.3; fishPuff(A, f, 0.24, 0.025 + Math.random() * 0.025, 0.25); }
+    if (lowO2 && !d.labyrinth && !d.bottom && A.y > yTop - f.L * 0.35 && Math.random() < dt * 0.35) fishPuff(A, f, 0.24, 0.015 + Math.random() * 0.02, 0.2);   // 水面で空気ごと吸った水が、えらから泡になって出る
     // 呼吸：口をあけて水をすい、口をとじて、えらぶたから出す。小さな魚ほど速い（ネオンで1秒に2回ほど）。
     //   酸素が少ない・ストレス・水温が高いと、速く深くなる（えらぶたが大きく開き、口のパクパクが目立つ）
     const hyp = clamp((5 - t.o2) / 3, 0, 1);
@@ -4489,6 +4514,118 @@ function updateSwim(t, G, dt, now, light) {
     A.flat = f.hp < 12 ? 0.25 + Math.sin(now / 700 + f.id) * 0.15 : 0;
     A.roll = 0;
   }
+  updatePlantPush(t, G, Math.min(dt, 0.1), live);
+}
+// ===========================================================================
+// 魚と水草・飾り（2026-12-12、「魚が水草に当たったときに水草がちゃんと動くように」「魚が装飾に当たると消える」と言われて）
+// ===========================================================================
+// 流木・石の形（cm）。流木は枝の点（x, y, z, 太さ）、石は丸い山（よこ rx・おく rz・高さ h）
+function decoObs(L) {
+  if (L.obs) return L.obs;
+  const woods = [], rocks = [];
+  for (const W of L.woods) {
+    const pts = []; let x0 = 1e9, x1 = -1e9, y1 = -1e9, z0 = 1e9, z1 = -1e9;
+    for (const br of W.br) for (const q of br) {
+      const r = q[3] || 0.5; pts.push(q);
+      x0 = Math.min(x0, q[0] - r); x1 = Math.max(x1, q[0] + r); y1 = Math.max(y1, q[1] + r); z0 = Math.min(z0, q[2] - r); z1 = Math.max(z1, q[2] + r);
+    }
+    woods.push({ W, pts, x0, x1, y1, z0, z1 });
+  }
+  for (const Rk of L.rocks) rocks.push({ x: Rk.x, z: Rk.z, rx: Rk.w * 0.5, rz: Rk.w * 0.38, y0: L.G.subAt(Rk.x, Rk.z), h: Rk.h });
+  return L.obs = { woods, rocks };
+}
+// 魚が流木・石の中に入っていたら、いちばん近い外へ出す。前は魚が流木・石の中を通りぬけ、
+//   飾りは1つの奥行きで描くので、中を通るあいだ魚が飾りのうしろにかくれて「消えた」
+function decoAvoid(A, f, L) {
+  const O = decoObs(L), fr = Math.max(0.4, f.L * 0.2);
+  let hit = false;
+  for (const w of O.woods) {
+    if (A.x < w.x0 - fr || A.x > w.x1 + fr || A.z < w.z0 - fr || A.z > w.z1 + fr || A.y > w.y1 + fr) continue;
+    for (const q of w.pts) {
+      const r = (q[3] || 0.5) + fr, dx = A.x - q[0], dy = A.y - q[1], dz = A.z - q[2], d2 = dx * dx + dy * dy + dz * dz;
+      if (d2 >= r * r) continue;
+      const d = Math.sqrt(d2) || 0.01, m = (r - d) / d;
+      A.x += dx * m; A.y += dy * m; A.z += dz * m; hit = true;
+    }
+  }
+  for (const o of O.rocks) {
+    const ex = (A.x - o.x) / (o.rx + fr), ez = (A.z - o.z) / (o.rz + fr), ey = (A.y - o.y0) / (o.h + fr);
+    if (ey > 1) continue;
+    const lim = 1 - Math.max(0, ey) ** 2, e2 = ex * ex + ez * ez;   // 上ほど細い山の形
+    if (e2 >= lim) continue;
+    const k = e2 > 1e-4 ? Math.sqrt(lim / e2) : 0;
+    if (k) { A.x = o.x + ex * k * (o.rx + fr); A.z = o.z + ez * k * (o.rz + fr); }
+    else A.x = o.x + (o.rx + fr) * Math.sqrt(lim);
+    hit = true;
+  }
+  return hit;
+}
+// 描く順番：流木と重なっている魚は、いちばん近い枝より手前か奥かで、流木の前か後ろに描く
+//   （流木は1枚の絵なので、魚が流木の根もとの奥行きをこえたとたんに前後が入れかわっていた）
+function fishDecoZ(A, f, L) {
+  if (!L || !L.woods.length) return A.z;
+  const O = decoObs(L), fr = f.L * 0.5;
+  let best = null, bd = 1e9;
+  for (const w of O.woods) {
+    if (A.x < w.x0 - fr || A.x > w.x1 + fr || A.y > w.y1 + fr) continue;
+    for (const q of w.pts) {
+      const r = (q[3] || 0.5) + fr, dx = A.x - q[0], dy = A.y - q[1], d = dx * dx + dy * dy;
+      if (d < r * r && d < bd) { bd = d; best = [w, q]; }
+    }
+  }
+  if (!best) return A.z;
+  const wz = best[0].W.z;
+  return A.z < best[1][2] ? Math.min(A.z, wz - 0.002) : Math.max(A.z, wz + 0.002);
+}
+// 魚のえらぶた（u：口の先0〜尾のつけ根1）から泡を1つ。少しうしろ・上へ
+function fishPuff(A, f, u, r, back) {
+  const SL = f.L / 1.3, k = (0.42 - u) * SL, cp = Math.cos(A.pitch || 0);
+  const hx = Math.cos(A.yaw) * cp, hy = Math.sin(A.pitch || 0), hz = Math.sin(A.yaw) * cp;
+  addBubble(A.x + hx * k, Math.min(G.yW - 0.05, A.y + hy * k - f.L * 0.03), Math.max(0.4, A.z + hz * k - f.L * 0.05), r,
+    { vx: -hx * back * 4, vz: -hz * back * 2, vy: 1.5, tur: 0.5, puff: 1 });
+}
+// 魚が当たった水草のゆれ：水草ごとにばね（先の横のずれ x cm と速さ v）。魚が葉のあいだを通ると泳ぐ向きに押されて、しなって、ゆっくりもどる
+const PLANT_PUSH = new Map();
+const PBEND = { rotala: 1, vallis: 1.15, sword: 0.55, javafern: 0.4, anubias: 0.15, moss: 0.25 };   // やわらかさ（ロタラ・バリスネリアはよくしなる。アヌビアスはかたい）
+function plantHitBox(t, p, L) {   // 当たる範囲（cm）：根もと b・高さ H・横のはば hw
+  const b = plantBase(t, p, L), g = p.g, room = Math.max(1, G.yW - b[1]), hk = G.h / 24;
+  let H, hw;
+  if (p.k === 'vallis') { H = room * Math.min(1, Math.min(1.25, g) * 0.8); hw = 2.4; }
+  else if (p.k === 'rotala') { H = room * Math.min(0.95, Math.min(1.6, g) * 0.72); hw = 2.6; }
+  else if (p.k === 'sword') { const l = 11 * Math.min(1.25, g) * hk; H = Math.min(room, l * 0.95); hw = l * 0.6; }
+  else if (p.k === 'javafern') { H = 5 * Math.min(1.25, g) * hk; hw = 3; }
+  else if (p.k === 'anubias') { H = 4 * Math.min(1.25, g) * hk; hw = 3; }
+  else if (p.k === 'moss') { H = 1.4 + Math.min(1.25, g) * 2.2; hw = H; }
+  else return null;
+  return { b, H, hw };
+}
+function updatePlantPush(t, G, dt, live) {
+  const L = typeof SCENE_LAYOUT !== 'undefined' ? SCENE_LAYOUT : null;
+  if (!L || L.t !== t || !t.plants.length) { PLANT_PUSH.clear(); return; }
+  const k = 15, c = 1.9;   // ばね：1回ゆれるのに1.6秒ほど。少しずつおさまる
+  for (const p of t.plants) {
+    const K = PBEND[p.k]; if (!K) continue;
+    const hb = plantHitBox(t, p, L); if (!hb) continue;
+    let st = PLANT_PUSH.get(p); if (!st) PLANT_PUSH.set(p, st = { x: 0, v: 0, cx: 0 });
+    let F = 0, cw = 0, cs = 0;
+    for (const f of live) {
+      if (SPECIES[f.sp].crit) continue;
+      const A = ANIM.get(f.id); if (!A || !(A.v > 0.3)) continue;
+      const fr = f.L * 0.25, dx = A.x - hb.b[0], dz = A.z - hb.b[2], h = A.y - hb.b[1];
+      if (Math.abs(dx) > hb.hw + fr || Math.abs(dz) > 1.6 + fr || h < 0 || h > hb.H + fr * 0.5) continue;
+      // 押す力：魚の横の速さ（と、魚がいる側から反対へ）×魚の大きさ×当たった高さ（上で当たるほど先が大きく動く）×まん中に近いほど
+      const vx = Math.cos(A.yaw) * A.v, side = dx > 0 ? -1 : 1, near = 1 - Math.abs(dx) / (hb.hw + fr);
+      const fi = (vx * 0.7 + side * A.v * 0.3) * Math.min(2.5, f.L / 3) * (0.35 + 0.65 * clamp(h / hb.H, 0, 1)) * near * 16;
+      F += fi; cw += Math.abs(fi); cs += Math.abs(fi) * clamp(dx / hb.hw, -1, 1);
+    }
+    // 当たった場所（水草のはばの中の左右 -1〜1）。そこの茎・葉ほど大きく動く
+    if (cw > 0) st.cx = lerp(st.cx, cs / cw, clamp(dt * 5, 0, 1));
+    st.v += (F * K - k * st.x - c * st.v) * dt;
+    st.x += st.v * dt;
+    const lim = hb.H * 0.3;
+    if (st.x > lim) { st.x = lim; st.v = Math.min(0, st.v); } else if (st.x < -lim) { st.x = -lim; st.v = Math.max(0, st.v); }
+  }
+  if (PLANT_PUSH.size > t.plants.length + 8) for (const q of [...PLANT_PUSH.keys()]) if (!t.plants.includes(q)) PLANT_PUSH.delete(q);
 }
 // ---------------------------------------------------------------------------
 // エビ・貝（そうじ屋さん）の動き
@@ -6115,8 +6252,27 @@ function drawPlantStatic(g, t, p, L, now, flow, M, b0) {
     const k = sp.amp * Math.sin(now / 1000 * 0.7 + p.seed) / Math.max(1, sp.yb - sp.y0);
     g.transform(1, 0, -k, 1, k * sp.yb, 0);
   }
-  g.drawImage(sp.c, 0, 0, sp.w, sp.h, sp.x0, sp.y0, sp.w / sp.R, sp.h / sp.R);
+  const off = plantPushOff(p) * G.ppc * q.s;
+  if (Math.abs(off) > 0.03) plantStrips(g, sp.c, 0, 0, sp.w, sp.h, sp.x0, sp.y0, sp.w / sp.R, sp.h / sp.R, sp.yb, off, p);
+  else g.drawImage(sp.c, 0, 0, sp.w, sp.h, sp.x0, sp.y0, sp.w / sp.R, sp.h / sp.R);
   g.restore();
+}
+// 魚に押された水草（swim.html の PLANT_PUSH）：根もと yb は動かさず、上ほど大きく横にずらす（先がしなる）。横の帯に切って描く
+//   ます目に切って、当たった場所（st.cx）に近い茎・葉ほど大きく動かす（水草ぜんぶが一つの板のように動かないように。4割は全体もいっしょに）
+function plantPushOff(p) { const s = typeof PLANT_PUSH !== 'undefined' ? PLANT_PUSH.get(p) : null; return s ? s.x : 0; }
+function plantStrips(g, img, sx, sy, sw, sh, dx, dy, dw, dh, yb, off, p) {
+  const st = typeof PLANT_PUSH !== 'undefined' ? PLANT_PUSH.get(p) : null, cx = st ? st.cx || 0 : 0;
+  const N = clamp(Math.ceil(Math.abs(off) / 1.2), 6, 28), C = Math.abs(off) > 2 ? 7 : 1, H = Math.max(1, yb - dy);
+  for (let j = 0; j < C; j++) {
+    const ua = j / C, ub = (j + 1) / C, lastC = j === C - 1, uc = (ua + ub) - 1;   // uc：-1（左）〜1（右）
+    const wk = C > 1 ? 0.4 + 0.6 * Math.exp(-(((uc - cx) / 0.7) ** 2)) : 1;
+    for (let i = 0; i < N; i++) {
+      const a = i / N, e = (i + 1) / N, ym = dy + (a + e) / 2 * dh, last = i === N - 1;
+      const o = off * wk * Math.pow(clamp((yb - ym) / H, 0, 1), 1.6);
+      g.drawImage(img, sx + ua * sw, sy + a * sh, (ub - ua) * sw + (lastC ? 0 : 0.5), (e - a) * sh + (last ? 0 : 0.5),
+        dx + ua * dw + o, dy + a * dh, (ub - ua) * dw + (lastC ? 0 : 0.5 * dw / sw), (e - a) * dh + (last ? 0 : 0.5 * dh / sh));
+    }
+  }
 }
 function drawPlantSprite(g, t, p, L, now, flow, M, redo, b0) {
   if (PLANT_STATIC && b0) return drawPlantStatic(g, t, p, L, now, flow, M, b0);
@@ -6151,7 +6307,9 @@ function drawPlantSprite(g, t, p, L, now, flow, M, redo, b0) {
   if (!sp.w) return;
   g.save();
   g.setTransform(1, 0, 0, 1, 0, 0);
-  g.drawImage(sp.c, 0, 0, sp.w, sp.h, sp.x, sp.y, sp.w, sp.h);
+  const pq = b0 ? G.proj(b0[0], b0[1], b0[2]) : null, off = pq ? plantPushOff(p) * G.ppc * pq.s * M.a : 0;
+  if (Math.abs(off) > 0.3) plantStrips(g, sp.c, 0, 0, sp.w, sp.h, sp.x, sp.y, sp.w, sp.h, pq.Y * M.d + M.f, off, p);
+  else g.drawImage(sp.c, 0, 0, sp.w, sp.h, sp.x, sp.y, sp.w, sp.h);
   g.restore();
   if (sp.clear) { PSCR.g.clearRect(sp.x, sp.y, sp.w, sp.h); sp.clear = false; }
 }
@@ -7127,7 +7285,7 @@ function drawScene(g, t, opt) {
   for (const f of (SCENE_EXTRA && SCENE_EXTRA.length ? t.fish.concat(SCENE_EXTRA) : t.fish)) {   // 配信の見ている人の生きものも
     const A = ANIM.get(f.id);
     if (!A || (f.dead && f.dead.out)) continue;
-    items.push({ z: A.z, fish: f, draw: () => {
+    items.push({ z: typeof fishDecoZ === 'function' ? fishDecoZ(A, f, L) : A.z, fish: f, draw: () => {
       let hb = null;
       // 1匹でまちがいが起きても、その魚だけ描かない（ほかの魚・手前の水草・名札まで描けなくならないように）
       try { hb = drawFish(g, f, A, V); } catch (e) { g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; if (!drawScene.errLogged) { drawScene.errLogged = 1; console.error('drawFish', f.sp, e); } }
@@ -7550,7 +7708,7 @@ function drawJumped(g, f, M) {
 // ============================================================================
 // game.html：セーブ・時計・天気・画面・手入れ・お店・魚の一覧・図鑑・設定・コイン連携・起動
 // ============================================================================
-const GAME_VERSION = 'v0.7.4';
+const GAME_VERSION = 'v0.7.5';
 const GAME_TITLE = 'おてんきアクアリウム';
 const SAVE_KEY = 'aqua_save';
 const ID_KEY = 'aqua_id';
