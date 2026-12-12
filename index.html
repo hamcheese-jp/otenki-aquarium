@@ -2423,7 +2423,14 @@ function drawFish(g, f, A, V, opt) {
   let bx0 = 1e9, bx1 = -1e9, by0 = 1e9, by1 = -1e9;
   for (const p of pts) { bx0 = Math.min(bx0, p.X); bx1 = Math.max(bx1, p.X); by0 = Math.min(by0, p.Y); by1 = Math.max(by1, p.Y); }
   const hh = SL * V.ppc * pc.s * V.sy * 0.3;
-  return { x0: bx0 - 4, x1: bx1 + 4, y0: by0 - hh, y1: by1 + hh, cx: pc.X, cy: pc.Y };
+  // 体のりんかく（x・上・下・断面の横の半径 をくりかえす。画面の画素）：配信のブラックライトで、うしろの魚の光をこの魚の体でかくすのに使う
+  const ol = [];
+  if (!belly) for (let i = 0; i < us.length; i += 2) {
+    if (us[i] < 0 || us[i] > 1) continue;
+    const v = vtAt(VT, us[i]), sc = pts[i].s * V.ppc * V.sy * SL * (1 - flat * 0.62);
+    ol.push(pts[i].X + D[i], pts[i].Y + v.up * sc, pts[i].Y + v.lo * sc, R[i]);
+  }
+  return { x0: bx0 - 4, x1: bx1 + 4, y0: by0 - hh, y1: by1 + hh, cx: pc.X, cy: pc.Y, ol };
 }
 // 体の上下と厚み（u ごとの表。厚みは体の高さに合わせて細くなる）
 function volTable(T) {
@@ -4229,15 +4236,15 @@ const SWIM = {
   cory: { cruise: 2.2, max: 9, turn: 2.8, zone: [0, 0.05], bottom: true, beat: 4 },
   oto: { cruise: 1.0, max: 7, turn: 1.8, zone: [0.05, 0.8], beat: 4 },
   betta: { cruise: 1.3, max: 8, turn: 1.6, zone: [0.62, 0.97], beat: 2.2 },
-  angel: { cruise: 1.6, max: 9, turn: 1.2, zone: [0.35, 0.85], beat: 1.6 },
-  discus: { cruise: 1.5, max: 8, turn: 1.1, zone: [0.3, 0.8], beat: 1.5 },
+  angel: { cruise: 2.0, max: 9, turn: 1.2, zone: [0.35, 0.85], beat: 1.6 },
+  discus: { cruise: 1.8, max: 8, turn: 1.1, zone: [0.3, 0.8], beat: 1.5 },
   cardinal: { cruise: 2.5, max: 14, turn: 2.6, zone: [0.25, 0.7], school: true, beat: 4.5 },
   rummy: { cruise: 3.0, max: 15, turn: 2.8, zone: [0.3, 0.75], school: true, beat: 4.8 },
   ram: { cruise: 1.4, max: 9, turn: 2.2, zone: [0.03, 0.35], beat: 2.8 },
   pearl: { cruise: 1.5, max: 9, turn: 1.6, zone: [0.5, 0.92], beat: 2.0 },
-  altum: { cruise: 1.4, max: 8, turn: 1.0, zone: [0.35, 0.8], beat: 1.4 },
+  altum: { cruise: 1.8, max: 8, turn: 1.0, zone: [0.35, 0.8], beat: 1.4 },
   pleco: { cruise: 0.9, max: 7, turn: 1.6, zone: [0, 0.04], bottom: true, beat: 3.2 },
-  arowana: { cruise: 3.0, max: 22, turn: 0.9, zone: [0.78, 0.97], beat: 1.4 },
+  arowana: { cruise: 7.0, max: 22, turn: 0.9, zone: [0.78, 0.97], beat: 1.4 },
   // エビ・貝は updateCrit で動かす（cruise：歩く・はう速さ cm/秒）
   yamato: { cruise: 1.1, max: 9, turn: 2.6, zone: [0, 0.05], beat: 0 },
   cherry: { cruise: 0.7, max: 7, turn: 2.6, zone: [0, 0.05], beat: 0 },
@@ -4283,6 +4290,8 @@ function updateSwim(t, G, dt, now, light) {
     const sizeK = clamp(f.L / ((d.L[0] + d.L[1]) / 2), 0.25, 1.3);
     const fry = isFry(f);
     let cruise = sp.cruise * (0.6 + 0.4 * sizeK) * (night ? 0.35 : 1) * (f.hp < 40 ? 0.5 : 1);
+    const roam = f.L >= 6 && f.sp !== 'arowana' && !d.bottom;   // ディスカス・エンゼル・アルタムなど：好きな場所のまわりを行き来する
+    if (roam) cruise *= 0.75 + 0.45 * (0.5 + 0.5 * Math.sin(now / 21000 + hash01(f.seed || f.id, 7, 3) * 6.28));
     let maxV = sp.max * (0.5 + 0.5 * sizeK);
     const yBot = G.subAt(A.x, A.z), yTop = G.yW;
     const span = Math.max(1, yTop - yBot);
@@ -4372,22 +4381,38 @@ function updateSwim(t, G, dt, now, light) {
         const beg = !night && f.full < 30 && Math.random() < 0.6;
         if (A.tT <= 0) {
           // 群れない魚は、行き先の候補を4つ作って、ほかの魚からいちばんはなれた所へ（1か所にかたまらないように。2026-12-11）
-          let bs = -1;
-          for (let k = 0; k < (sp.school ? 1 : 4); k++) {
-            const tx = 2 + Math.random() * (G.w - 4);
+          //   流木・石の中の点は選ばない（大きな魚が飾りに向かって行っては押しもどされ、止まって見えた。2026-12-12）
+          //   ディスカス・エンゼル・アルタムなど（roam）：魚ごとに好きな場所（A.home、ときどき変わる）があり、そのまわりの近い所へ行く。
+          //   前は水槽のどこでも選び、前のほうを選びやすくしていたので、みんな端から端まで同じ回り方でぐるぐる回って見えた（2026-12-12）
+          if (roam && (A.home == null || Math.random() < 0.06)) A.home = 0.1 + 0.8 * Math.random();
+          if (roam) A.tside = Math.random() < 0.5 ? -1 : 1;   // うしろへ向きを変えるときに回る向き（いつも同じ向きに回らないように）
+          let bs = -2;
+          for (let k = 0, n = sp.school ? 1 : 4; k < n; k++) {
+            const rx = 14 + f.L * 1.6;   // ディスカスで約38cm
+            const tx = roam ? clamp(lerp(A.x, A.home * G.w, 0.4) + (Math.random() - 0.5) * 2 * rx, 2, G.w - 2) : 2 + Math.random() * (G.w - 4);
             const tz = beg ? 1.2 + Math.random() * 2.5 : 1.5 + Math.random() * (G.d - 3);
             const ty = yBot + span * lerp(sp.zone[0], sp.zone[1], Math.random()) * (night ? 0.6 : 1);
+            if (decoBlocked(t, tx, ty, tz, f)) { if (n < 10) n++; if (bs < -1) { A.tx = tx; A.tz = tz; A.ty = ty; } continue; }
             let s = 1e9;
             if (!sp.school) for (const m of live) {
               if (m === f || SPECIES[m.sp].crit) continue;
               const B = ANIM.get(m.id); if (B) s = Math.min(s, Math.hypot(B.x - tx, (B.y - ty) * 1.5, B.z - tz));
             }
+            if (f.L >= 6) s = Math.min(s, 60) * (roam ? 0.6 + 0.4 * Math.max(0, Math.cos(Math.atan2(tz - A.z, tx - A.x) - A.yaw))   // 大きな魚：うしろへ U ターンする行き先は選びにくく
+              : 0.35 + 0.65 * Math.max(0, Math.cos(Math.atan2(tz - A.z, tx - A.x) - A.yaw)));                                        //   （roam の魚は、ときどき引き返す）
             if (s > bs) { bs = s; A.tx = tx; A.tz = tz; A.ty = ty; }
           }
           A.tT = (night ? 8 : 3) + Math.random() * 6;
-          if (Math.random() < (night ? 0.5 : 0.15)) A.rest = 1 + Math.random() * (night ? 12 : 3);
+          if (f.L >= 6) {
+            const hd = Math.hypot(A.tx - A.x, A.tz - A.z);
+            A.ty = A.y + clamp(A.ty - A.y, -hd * 0.25, hd * 0.25);   // 上下は横に進むあいだに少しずつ（ディスカスがいつも上り下りして見えた）
+            A.tT = Math.max(A.tT, Math.min(30, hd / Math.max(0.5, cruise)));   // 着くまでは決めなおさない
+          }
+          if (Math.random() < (night ? 0.5 : roam ? 0.3 : 0.15)) A.rest = 1 + Math.random() * (night ? 12 : roam ? 5 : 3);   // roam の魚は、止まってただようことが多い
         }
         want = [A.tx, A.ty, A.tz];
+        // 大きな魚：行き先の近くまで来たら、止まらずに次の行き先へ（前は行き先で止まり、その場でくるっと回っていた）
+        if (f.L >= 6 && A.tT > 0 && Math.hypot(A.tx - A.x, A.tz - A.z) < f.L * 0.6) A.tT = 0;
         // グッピーのオス：メスを追いかけて、体をS字に曲げてアピール
         if (f.sp === 'guppy' && f.sex === 'm' && isMature(f) && !night) {
           const fem = (bySp.guppy || []).find(x => x.sex === 'f' && isMature(x));
@@ -4424,7 +4449,7 @@ function updateSwim(t, G, dt, now, light) {
     // 群れない魚どうし：近すぎると少しはなれる（ベタ・グラミー・エンゼルなどが重なってかたまらないように。2026-12-11）
     if (!sp.school && !d.bottom && !fry && !A.food) {
       for (const m of live) {
-        if (m === f || SPECIES[m.sp].crit || SPECIES[m.sp].bottom || isFry(m)) continue;
+        if (m === f || SPECIES[m.sp].crit || SPECIES[m.sp].bottom || isFry(m) || (SWIM[m.sp] && SWIM[m.sp].school) || m.L < f.L * 0.5) continue;
         const B = ANIM.get(m.id); if (!B) continue;
         const dx = A.x - B.x, dy = A.y - B.y, dz = A.z - B.z, dd = Math.hypot(dx, dy, dz), r = (f.L + m.L) * 0.6 + 1.5;
         if (dd < r && dd > 0.01) { const k = (1 - dd / r) * 3.5; fx += dx / dd * k; fy += dy / dd * k * 0.5; fz += dz / dd * k; }
@@ -4451,22 +4476,50 @@ function updateSwim(t, G, dt, now, light) {
     if (want) { dx = want[0] - A.x; dy = want[1] - A.y; dz = want[2] - A.z; const dd = Math.hypot(dx, dy, dz) || 1; dx /= dd; dy /= dd; dz /= dd; if (dd < 0.8 && !A.food) wantV *= dd / 0.8; }
     dx += fx * 0.3; dy += fy * 0.3; dz += fz * 0.3;
     // 壁をよける
-    const look = 1.5 + A.v * 0.5;
+    //   大きな魚（6cm 以上）は、線の手前から近づくほど強く押す（前は線をこえたとたんに 1.5 押して、こえないと 0 だったので、
+    //   アロワナは向きが1秒に十数回ぶれた）。小さい魚は前と同じ
+    const big = f.L >= 6, look = 1.5 + A.v * 0.5 + (big ? f.L * 0.25 : 0);
     const nx = A.x + Math.cos(A.yaw) * look, nz = A.z + Math.sin(A.yaw) * look;
-    if (nx < margin + 1) dx += 1.5; if (nx > G.w - margin - 1) dx -= 1.5;
-    if (nz < margin * 0.6 + 0.6) dz += 1.5; if (nz > G.d - margin * 0.6 - 0.6) dz -= 1.5;
+    if (big) {
+      const rp = Math.max(1, f.L * 0.25), ex0 = margin + 1, ez0 = margin * 0.6 + 0.6;
+      dx += 1.5 * clamp((ex0 + rp - nx) / rp, 0, 1) - 1.5 * clamp((nx - (G.w - ex0 - rp)) / rp, 0, 1);
+      dz += 1.5 * clamp((ez0 + rp - nz) / rp, 0, 1) - 1.5 * clamp((nz - (G.d - ez0 - rp)) / rp, 0, 1);
+    } else {
+      if (nx < margin + 1) dx += 1.5; if (nx > G.w - margin - 1) dx -= 1.5;
+      if (nz < margin * 0.6 + 0.6) dz += 1.5; if (nz > G.d - margin * 0.6 - 0.6) dz -= 1.5;
+    }
     if (A.y < yBot + margin * 0.5) dy += 1; if (A.y > yTop - margin * 0.4) dy -= 1;
+    // 流木・石：頭の少し先が飾りに入りそうなら、よける向きに曲がる（大きな魚ほど先を見る）
+    const DL = typeof SCENE_LAYOUT !== 'undefined' && SCENE_LAYOUT && SCENE_LAYOUT.t === t && !(A.decoGhost > 0) ? SCENE_LAYOUT : null;
+    if (DL) {
+      const lk = look + f.L * 0.35, py = A.y + Math.sin(A.pitch) * lk;
+      const Q = { x: A.x + Math.cos(A.yaw) * lk, y: py, z: A.z + Math.sin(A.yaw) * lk }, qx = Q.x, qz = Q.z;
+      if (decoAvoid(Q, f, DL)) {
+        const ex = Q.x - qx, ey = Q.y - py, ez = Q.z - qz, el = Math.hypot(ex, ey, ez) || 1;
+        dx += ex / el * 1.5; dy += ey / el; dz += ez / el * 1.5;
+      }
+    }
     // 向きを変える（頭から進む）
+    //   大きな魚（6cm 以上）：行きたい向きをならす（大きいほどゆっくり。アロワナで約1秒）・曲がる半径は全長の35%より小さくしない
+    //   （遅いときに、その場でくるっと回らない）・曲がる速さもなめらかに変える（2026-12-12、「大型の魚の動きが変」と言われて）
+    if (big) {
+      const sk = clamp(dt * 8 / (f.L / 6), 0, 1);
+      if (A.sdx == null) { A.sdx = dx; A.sdy = dy; A.sdz = dz; }
+      A.sdx = lerp(A.sdx, dx, sk); A.sdy = lerp(A.sdy, dy, sk); A.sdz = lerp(A.sdz, dz, sk);
+      dx = A.sdx; dy = A.sdy; dz = A.sdz;
+    } else A.sdx = null;
     const wantYaw = Math.atan2(dz, dx);
     let dyaw = wantYaw - A.yaw;
     while (dyaw > Math.PI) dyaw -= Math.PI * 2;
     while (dyaw < -Math.PI) dyaw += Math.PI * 2;
+    if (big && A.tside && Math.abs(dyaw) > 2.4) dyaw = Math.abs(dyaw) * A.tside;
     const hz = Math.hypot(dx, dz);
-    const turn = sp.turn * (A.food ? 1.6 : 1) * (hz > 0.05 ? 1 : 0.2);
+    const turn = Math.min(sp.turn * (A.food ? 1.6 : 1), big ? 0.3 + A.v / (0.35 * f.L) : 99) * (hz > 0.05 ? 1 : 0.2);
     const rate = clamp(dyaw * 3, -turn, turn);
-    A.yaw += rate * dt;
-    A.yawRate = lerp(A.yawRate, rate, 0.2);
-    const wantPitch = clamp(Math.atan2(dy, Math.max(0.2, hz)), -0.55, 0.55) * (d.bottom && A.mode !== 'dash' && A.mode !== 'down' ? 0.3 : 1);
+    if (big) { A.yawRate = lerp(A.yawRate, rate, clamp(dt * 5, 0, 1)); A.yaw += A.yawRate * dt; if (Math.abs(dyaw) > 1.2) wantV = Math.max(wantV, cruise); }
+    else { A.yaw += rate * dt; A.yawRate = lerp(A.yawRate, rate, 0.2); }
+    const pMax = big ? 0.35 : 0.55;   // 大きな魚は体をあまりかたむけない（ディスカスが 30° も上下に向いていた）
+    const wantPitch = clamp(Math.atan2(dy, Math.max(0.2, hz)), -pMax, pMax) * (d.bottom && A.mode !== 'dash' && A.mode !== 'down' ? 0.3 : 1);
     A.pitch = lerp(A.pitch, wantPitch, clamp(dt * 2, 0, 1));
     // 速さ（ネオン：ぱっと泳いで、すーっと進む）
     const burst = sp.school ? (Math.sin(now / 900 + f.id * 2.1) > 0.6 ? 1.6 : 0.8) : 1;
@@ -4476,8 +4529,19 @@ function updateSwim(t, G, dt, now, light) {
     A.z += Math.sin(A.yaw) * cpch * A.v * dt;
     A.y += Math.sin(A.pitch) * A.v * dt;
     if (d.bottom && A.mode === 'swim') A.y = lerp(A.y, G.subAt(A.x, A.z) + 0.35 + f.L * 0.08, clamp(dt * 3, 0, 1));
-    // 流木・石の中は泳がない（当たったら外へ出て、行き先を決めなおす）
-    if (typeof SCENE_LAYOUT !== 'undefined' && SCENE_LAYOUT && SCENE_LAYOUT.t === t && decoAvoid(A, f, SCENE_LAYOUT)) A.tT = Math.min(A.tT, 0.4);
+    // 流木・石の中は泳がない（当たったら外へ出す）
+    //   前は当たるたびに行き先を決めなおしていたので、アロワナのようにゆっくり曲がる大きな魚は、
+    //   新しい行き先へ向く前にまた決めなおし、流木のあいだで止まって動けなくなった（2026-12-12）
+    //   今は：当たりつづけて0.8秒で、来たほうへもどる行き先に（2.5秒に1回まで）、3秒ぬけられなければ3秒だけ通りぬける
+    A.decoRT = (A.decoRT || 0) - dt; A.decoGhost = (A.decoGhost || 0) - dt;
+    if (DL && decoAvoid(A, f, DL)) {
+      A.decoStk = (A.decoStk || 0) + dt;
+      if (A.decoStk > 0.8 && A.decoRT <= 0) {   // 来たほうへもどる行き先にする
+        A.tx = clamp(A.x - Math.cos(A.yaw) * 20, 2, G.w - 2); A.tz = clamp(A.z - Math.sin(A.yaw) * 12, 1.5, G.d - 1.5);
+        A.tT = 2.5; A.decoRT = 2.5;
+      }
+      if (A.decoStk > 3) { A.decoGhost = 3; A.decoStk = 0; }
+    } else A.decoStk = Math.max(0, (A.decoStk || 0) - dt);
     // 水槽の中におさめる
     A.x = clamp(A.x, margin * 0.6, G.w - margin * 0.6);
     A.z = clamp(A.z, 0.5, G.d - 0.5);
@@ -4537,7 +4601,7 @@ function decoObs(L) {
 // 魚が流木・石の中に入っていたら、いちばん近い外へ出す。前は魚が流木・石の中を通りぬけ、
 //   飾りは1つの奥行きで描くので、中を通るあいだ魚が飾りのうしろにかくれて「消えた」
 function decoAvoid(A, f, L) {
-  const O = decoObs(L), fr = Math.max(0.4, f.L * 0.2);
+  const O = decoObs(L), fr = clamp(f.L * 0.07, 0.3, 1.6);   // 体の太さくらい（前は全長の2割：アロワナで半径10cm になり、流木のまわりがふさがった）
   let hit = false;
   for (const w of O.woods) {
     if (A.x < w.x0 - fr || A.x > w.x1 + fr || A.z < w.z0 - fr || A.z > w.z1 + fr || A.y > w.y1 + fr) continue;
@@ -4559,6 +4623,11 @@ function decoAvoid(A, f, L) {
     hit = true;
   }
   return hit;
+}
+function decoBlocked(t, x, y, z, f) {
+  const L = typeof SCENE_LAYOUT !== 'undefined' ? SCENE_LAYOUT : null;
+  if (!L || L.t !== t) return false;
+  return decoAvoid({ x, y, z }, f, L);
 }
 // 描く順番：流木と重なっている魚は、いちばん近い枝より手前か奥かで、流木の前か後ろに描く
 //   （流木は1枚の絵なので、魚が流木の根もとの奥行きをこえたとたんに前後が入れかわっていた）
@@ -5279,6 +5348,8 @@ function causticsStep(budget) {
 }
 // 部屋のかべに足す絵（配信の「かべの水のゆらめき」を live.html が入れる。ふつうのゲームは null で何もしない）
 let ROOM_FX = null;
+// 水槽の中のものを奥から1つ描くたびに呼ぶ（配信のブラックライトで、魚の光を手前の魚・流木・石でかくすのに live.html が入れる。ふつうのゲームは null）
+let SCENE_FX = null;
 // 今の時刻のコースティクス（2枚を重ねてなめらかに）
 function causticPair(now) {
   if (!CAUS.ready) return null;
@@ -6253,26 +6324,29 @@ function drawPlantStatic(g, t, p, L, now, flow, M, b0) {
     g.transform(1, 0, -k, 1, k * sp.yb, 0);
   }
   const off = plantPushOff(p) * G.ppc * q.s;
-  if (Math.abs(off) > 0.03) plantStrips(g, sp.c, 0, 0, sp.w, sp.h, sp.x0, sp.y0, sp.w / sp.R, sp.h / sp.R, sp.yb, off, p);
+  if (Math.abs(off) > 0.03) plantStrips(g, sp.c, 0, 0, sp.w, sp.h, sp.x0, sp.y0, sp.w / sp.R, sp.h / sp.R, sp.yb, off);
   else g.drawImage(sp.c, 0, 0, sp.w, sp.h, sp.x0, sp.y0, sp.w / sp.R, sp.h / sp.R);
   g.restore();
 }
-// 魚に押された水草（swim.html の PLANT_PUSH）：根もと yb は動かさず、上ほど大きく横にずらす（先がしなる）。横の帯に切って描く
-//   ます目に切って、当たった場所（st.cx）に近い茎・葉ほど大きく動かす（水草ぜんぶが一つの板のように動かないように。4割は全体もいっしょに）
+// 魚に押された水草（swim.html の PLANT_PUSH）：根もと yb は動かさず、上ほど大きく横にずらす（先がしなる。高さの1.6乗）
+//   横の帯に切り、帯ごとに上と下のはしのずれを合わせてななめにする（となりの帯とぴったりつながる＝折れ線の曲がり）。
+//   前は帯ごとに同じだけずらし、たての列でも切っていたので、帯と列のさかいで段・切れ目ができ、水草が細切れに見えた
 function plantPushOff(p) { const s = typeof PLANT_PUSH !== 'undefined' ? PLANT_PUSH.get(p) : null; return s ? s.x : 0; }
-function plantStrips(g, img, sx, sy, sw, sh, dx, dy, dw, dh, yb, off, p) {
-  const st = typeof PLANT_PUSH !== 'undefined' ? PLANT_PUSH.get(p) : null, cx = st ? st.cx || 0 : 0;
-  const N = clamp(Math.ceil(Math.abs(off) / 1.2), 6, 28), C = Math.abs(off) > 2 ? 7 : 1, H = Math.max(1, yb - dy);
-  for (let j = 0; j < C; j++) {
-    const ua = j / C, ub = (j + 1) / C, lastC = j === C - 1, uc = (ua + ub) - 1;   // uc：-1（左）〜1（右）
-    const wk = C > 1 ? 0.4 + 0.6 * Math.exp(-(((uc - cx) / 0.7) ** 2)) : 1;
-    for (let i = 0; i < N; i++) {
-      const a = i / N, e = (i + 1) / N, ym = dy + (a + e) / 2 * dh, last = i === N - 1;
-      const o = off * wk * Math.pow(clamp((yb - ym) / H, 0, 1), 1.6);
-      g.drawImage(img, sx + ua * sw, sy + a * sh, (ub - ua) * sw + (lastC ? 0 : 0.5), (e - a) * sh + (last ? 0 : 0.5),
-        dx + ua * dw + o, dy + a * dh, (ub - ua) * dw + (lastC ? 0 : 0.5 * dw / sw), (e - a) * dh + (last ? 0 : 0.5 * dh / sh));
-    }
+function plantStrips(g, img, sx, sy, sw, sh, dx, dy, dw, dh, yb, off) {
+  const H = Math.max(1, yb - dy), top = dy, bot = Math.min(dy + dh, yb);
+  const ofs = y => off * Math.pow(clamp((yb - y) / H, 0, 1), 1.6);
+  const T = g.getTransform(), ky = sh / dh;   // ky：画面の1 → 画像の画素
+  // 根もとより下（すき間のふち）はずらさずに描く
+  if (bot < dy + dh) g.drawImage(img, sx, sy + (bot - dy) * ky, sw, (dy + dh - bot) * ky, dx, bot, dw, dy + dh - bot);
+  const N = clamp(Math.ceil(Math.abs(off) / 0.7), 8, 40), ov = 1 / Math.max(1e-6, ky);   // 下へ1画素ぶん重ねる（さかいの線が出ないように）
+  for (let i = 0; i < N; i++) {
+    const ya = top + (bot - top) * i / N, ye = top + (bot - top) * (i + 1) / N, h = ye - ya + (i < N - 1 ? ov : 0);
+    if (h <= 0) continue;
+    const oa = ofs(ya), k = (ofs(ye) - oa) / Math.max(1e-6, ye - ya);
+    g.setTransform(T); g.transform(1, 0, k, 1, oa - k * ya, 0);
+    g.drawImage(img, sx, sy + (ya - dy) * ky, sw, h * ky, dx, ya, dw, h);
   }
+  g.setTransform(T);
 }
 function drawPlantSprite(g, t, p, L, now, flow, M, redo, b0) {
   if (PLANT_STATIC && b0) return drawPlantStatic(g, t, p, L, now, flow, M, b0);
@@ -6308,7 +6382,7 @@ function drawPlantSprite(g, t, p, L, now, flow, M, redo, b0) {
   g.save();
   g.setTransform(1, 0, 0, 1, 0, 0);
   const pq = b0 ? G.proj(b0[0], b0[1], b0[2]) : null, off = pq ? plantPushOff(p) * G.ppc * pq.s * M.a : 0;
-  if (Math.abs(off) > 0.3) plantStrips(g, sp.c, 0, 0, sp.w, sp.h, sp.x, sp.y, sp.w, sp.h, pq.Y * M.d + M.f, off, p);
+  if (Math.abs(off) > 0.3) plantStrips(g, sp.c, 0, 0, sp.w, sp.h, sp.x, sp.y, sp.w, sp.h, pq.Y * M.d + M.f, off);
   else g.drawImage(sp.c, 0, 0, sp.w, sp.h, sp.x, sp.y, sp.w, sp.h);
   g.restore();
   if (sp.clear) { PSCR.g.clearRect(sp.x, sp.y, sp.w, sp.h); sp.clear = false; }
@@ -7270,8 +7344,8 @@ function drawScene(g, t, opt) {
   // ---- 奥から手前へ：流木・石・水草・魚・器具 ----
   const items = [];
   DECO_HIT = [];
-  for (const W of L.woods) items.push({ z: W.z, draw: () => drawDeco(g, t, W, res) });
-  for (const R of L.rocks) items.push({ z: R.z, draw: () => drawDeco(g, t, R, res) });
+  for (const W of L.woods) items.push({ z: W.z, deco: W, draw: () => drawDeco(g, t, W, res) });
+  for (const R of L.rocks) items.push({ z: R.z, deco: R, draw: () => drawDeco(g, t, R, res) });
   const flow = FILTERS[t.filter].flow * (1 - t.dirt / 220);
   const plist = t.plants.filter(p => p.hp > 0 || p.g > 0.06);
   const redo = plantRedo(plist, now, M, g.canvas);
@@ -7285,13 +7359,16 @@ function drawScene(g, t, opt) {
   for (const f of (SCENE_EXTRA && SCENE_EXTRA.length ? t.fish.concat(SCENE_EXTRA) : t.fish)) {   // 配信の見ている人の生きものも
     const A = ANIM.get(f.id);
     if (!A || (f.dead && f.dead.out)) continue;
-    items.push({ z: typeof fishDecoZ === 'function' ? fishDecoZ(A, f, L) : A.z, fish: f, draw: () => {
+    const it = { z: typeof fishDecoZ === 'function' ? fishDecoZ(A, f, L) : A.z, fish: f, hb: null };
+    it.draw = () => {
       let hb = null;
       // 1匹でまちがいが起きても、その魚だけ描かない（ほかの魚・手前の水草・名札まで描けなくならないように）
       try { hb = drawFish(g, f, A, V); } catch (e) { g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; if (!drawScene.errLogged) { drawScene.errLogged = 1; console.error('drawFish', f.sp, e); } }
       g.setTransform(M);
       if (hb) HIT.push({ f, hb, z: A.z });
-    } });
+      it.hb = hb;
+    };
+    items.push(it);
   }
   // エビのぬけがら（脱皮したから。1日ほどで消える）・石巻貝の卵（うしろのガラスの白いつぶ）
   if (t.molts && t.molts.length) for (const m of t.molts) {
@@ -7325,6 +7402,7 @@ function drawScene(g, t, opt) {
     if (it.z < zSplit) dofEnd();
     while (bi < bands.length && it.z < bands[bi]) { haze(); bi++; }
     it.draw();
+    if (SCENE_FX) try { SCENE_FX(g, it, M); } catch (e) {}
   }
   dofEnd();
   while (bi < bands.length) { haze(); bi++; }
@@ -7708,7 +7786,7 @@ function drawJumped(g, f, M) {
 // ============================================================================
 // game.html：セーブ・時計・天気・画面・手入れ・お店・魚の一覧・図鑑・設定・コイン連携・起動
 // ============================================================================
-const GAME_VERSION = 'v0.7.5';
+const GAME_VERSION = 'v0.7.6';
 const GAME_TITLE = 'おてんきアクアリウム';
 const SAVE_KEY = 'aqua_save';
 const ID_KEY = 'aqua_id';
