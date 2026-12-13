@@ -10062,7 +10062,7 @@ const F3P = { on: true, d: {}, im: {}, e: new Map(), ld: {}, base: 'fish/', smal
     const l = this.ld[k] || (this.ld[k] = { t0: performance.now(), n: 0, at: 0, busy: false, err: 0 }), now = performance.now();
     if (l.busy || this.im[k] || l.n >= 6 || now < l.at) return l;
     l.busy = true; l.n++;
-    this.get(k).then(() => { l.err = 0; f3redo(); }).catch(e => { l.err = 1; l.at = performance.now() + 15000 * l.n; console.warn('魚の写真を読めませんでした', k, String(e)); f3redo(); }).finally(() => { l.busy = false; });
+    this.get(k).then(() => { l.err = 0; f3redo(); }).catch(e => { l.err = 1; l.at = performance.now() + 2500 * l.n * l.n; console.warn('魚の写真を読めませんでした', k, String(e)); f3redo(); }).finally(() => { l.busy = false; });
     return l;
   },
   async get(k) {
@@ -11805,9 +11805,9 @@ function openBook(tab) {
 // ---------------------------------------------------------------------------
 // 設定・コイン連携
 // ---------------------------------------------------------------------------
-// 写真の使い方の決まり（CC BY など）へのリンク
+// 写真の使い方の決まり（CC BY など）へのリンク（★ GAS は `…` の中の // をコメントとして消すので、住所はふつうの引用符で書く）
 function licLink(l) {
-  const m = /^CC BY (\d\.\d)( de)?/.exec(l), u = m ? `https://creativecommons.org/licenses/by/${m[1]}/${m[2] ? 'de/' : ''}` : l === 'CC0' ? 'https://creativecommons.org/publicdomain/zero/1.0/' : '';
+  const m = /^CC BY (\d\.\d)( de)?/.exec(l), u = m ? 'https://creativecommons.org/licenses/by/' + m[1] + '/' + (m[2] ? 'de/' : '') : l === 'CC0' ? 'https://creativecommons.org/publicdomain/zero/1.0/' : '';
   return u ? `<a href="${u}" target="_blank" rel="noopener">${esc(l)}</a>` : 'パブリックドメイン';
 }
 function openSettings() {
