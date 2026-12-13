@@ -1,18 +1,26 @@
 // おてんきアクアリウム ウェブアプリ版のサービスワーカー（おてんきプランターと同じ）
 // いつもは新しいファイルを取りにいき（すぐ新しい版になる）、電波がないときだけ取っておいたものを出す。
 // サーバー（GAS）や天気への問い合わせは取っておかない。
-const CACHE = 'aqua-mxkyaeod';
+const CACHE = 'aqua-mxluaxs5';
+const FISH = 'aqua-fish';   // 魚の写真（fish/〇〇.json?v=版）。大きいので、版が同じなら取っておいたものを出す（通信をへらす）
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE && k !== FISH).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
 self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
+  if (/\/fish\/.*\.json$/.test(new URL(req.url).pathname)) {
+    e.respondWith(caches.open(FISH).then(c => c.match(req).then(hit => hit || fetch(req).then(res => {
+      if (res.ok) { const copy = res.clone(); c.matchAll(req, { ignoreSearch: true }).then(() => c.delete(req, { ignoreSearch: true })).then(() => c.put(req, copy)); }   // 前の版は消す
+      return res;
+    }))));
+    return;
+  }
   e.respondWith(
     fetch(req).then(res => {
       if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)); }
