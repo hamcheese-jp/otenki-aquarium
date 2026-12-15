@@ -4645,6 +4645,8 @@ function fishDecoZ(A, f, L) {
     }
   }
   if (!best) return A.z;
+  const sl = best[0].W.sl;
+  if (sl) return A.z;   // 流木を奥行きで分けてあるとき（woodSlices）は、そのままの奥行きでよい
   const wz = best[0].W.z;
   return A.z < best[1][2] ? Math.min(A.z, wz - 0.002) : Math.max(A.z, wz + 0.002);
 }
@@ -4671,6 +4673,7 @@ function plantHitBox(t, p, L) {   // 当たる範囲（cm）：根もと b・高
   return { b, H, hw };
 }
 function updatePlantPush(t, G, dt, live) {
+  if (typeof p3dyn === 'function') p3dyn(t, G, dt, live);   // 写真の葉：1枚ずつのしなり（plant3d.html）
   const L = typeof SCENE_LAYOUT !== 'undefined' ? SCENE_LAYOUT : null;
   if (!L || L.t !== t || !t.plants.length) { PLANT_PUSH.clear(); return; }
   const k = 15, c = 1.9;   // ばね：1回ゆれるのに1.6秒ほど。少しずつおさまる
@@ -5416,6 +5419,7 @@ function dropPictures() {
   PSCR.c = PSCR.g = null; ALG.c = null; PH.F = PH.S = PH.B = null;
   Object.assign(CAUS, { frames: [], gray: [], k: 0, ready: false, acc: null, row: 0, tab: null });
   TEX_CACHE.clear(); TEX_QUEUE.length = 0; TEX_JOB = null; EYE_CACHE.clear(); CRIT_CACHE.clear(); MASK.c = MASK.g = null;
+  if (typeof p3reset === 'function') p3reset();   // 写真の水草
   if (typeof f3reset === 'function') { f3reset(); s3reset(); for (const k in F3P.im) delete F3P.im[k]; for (const k in F3P.ld) delete F3P.ld[k]; }   // 立体の魚・エビ（写真も読みなおす）
 }
 // canvas の一部を写しておく（canvas から同じ canvas へ何度も描くと、そのたびに画面全体の写しが作られて重い）
@@ -5580,7 +5584,8 @@ function sandDot(FS, px, py, rw, rh, cr, cg2, cb) {
 // 1粒を画素に直接描く：形は少しいびつ（角の丸い多角形のような輪郭）・ぬれたつや・石ごとの質感。
 //   kind 0：みかげ石（白と黒のこまかいつぶ）1：黒い石（なめらかで、つやが強い）2：石英（白くて少しすける）3：茶色の石（さび色のまだら）4：ソイル（土の粒・つやなし）
 //   まわりの下がわに、となりの粒へ落ちるうすいかげ
-function pebblePx(FS, px, py, rw, rh, rot, c, kind, r, amb) {
+function pebblePx(FS, px, py, rw, rh, rot, c, kind, r, amb, sub) {
+  if (typeof P3 !== 'undefined' && P3.on) { P3.need('grain'); if (P3.grain) { p3grain(FS, px, py, rw * 1.25, rh * 1.25, rot, c, sub, r, amb ? amb * 2.5 : 1.1); return; } }   // 写真から切りぬいた粒
   amb = amb == null ? 0.32 : amb;
   const D = FS.img.data, W = FS.W, Hh = FS.Hh;
   const R = Math.max(rw, rh) * 1.3;
@@ -5681,7 +5686,7 @@ function paintSubstrate(g, G, t) {
       if (FS) {
         const k = 0.88 + r() * 0.24, rw = rad * FS.res, rot = (r() - 0.5) * 0.8;
         if (rw * sq < 1.6) sandDot(FS, (p.X - FS.bx0) * FS.res, (p.Y - FS.by0) * FS.res, Math.max(0.5, rw), Math.max(0.5, rw * sq), c[0] * k, c[1] * k, c[2] * k);
-        else pebblePx(FS, (p.X - FS.bx0) * FS.res, (p.Y - FS.by0) * FS.res, rw * (0.9 + r() * 0.25), rw * sq, rot, [c[0] * k, c[1] * k, c[2] * k], pebbleKind(t, c), r);
+        else pebblePx(FS, (p.X - FS.bx0) * FS.res, (p.Y - FS.by0) * FS.res, rw * (0.9 + r() * 0.25), rw * sq, rot, [c[0] * k, c[1] * k, c[2] * k], pebbleKind(t, c), r, null, t.sub);
         continue;
       }
       if (rad < 1.1) { g.fillStyle = `rgb(${c[0]},${c[1]},${c[2]})`; g.fillRect(p.X - rad, p.Y - rad * sq, rad * 2, rad * 2 * sq); continue; }
@@ -5734,7 +5739,7 @@ function paintSubFront(g, G, t) {
       if (FS) {
         const rr = Math.max(0.5, rad * FS.res), q = 0.72 + r() * 0.34, rot = r() * 3;
         if (rr < 1.6) sandDot(FS, (xx - FS.bx0) * FS.res, (yy - FS.by0) * FS.res, rr, rr * q, c[0] * m, c[1] * m, c[2] * m);
-        else pebblePx(FS, (xx - FS.bx0) * FS.res, (yy - FS.by0) * FS.res, rr * (0.95 + r() * 0.2), rr * q, rot, [c[0] * m, c[1] * m, c[2] * m], pebbleKind(t, c), r, 0.48);
+        else pebblePx(FS, (xx - FS.bx0) * FS.res, (yy - FS.by0) * FS.res, rr * (0.95 + r() * 0.2), rr * q, rot, [c[0] * m, c[1] * m, c[2] * m], pebbleKind(t, c), r, 0.48, t.sub);
         continue;
       }
       const gr = g.createRadialGradient(xx - rad * 0.3, yy - rad * 0.35, 0, xx, yy, rad);
@@ -5769,11 +5774,14 @@ function paintSubFront(g, G, t) {
 //   木の皮：長さの方向に走るみぞ（割れ目）・こまかい繊維・ふし・色のむら。光は左上の前から、みぞは光の向きで明暗がつく（でこぼこ）。
 //   砂利にうまっているところは見えない。地面に近いところは暗く、砂利に影を落とす
 const WOOD_COL = [[86, 66, 50], [80, 70, 60], [98, 74, 54], [70, 58, 48], [92, 78, 62]];
-function paintWood(g, G, branches, tex, look) {
+function paintWood(g, G, branches, tex, look, keep) {
   const res = g.getTransform().a;
   const so = ((tex >>> 0) % 500) * 0.37;
   const r = rng32(tex ^ 0x3c);
-  const base = (look && look.col) || WOOD_COL[(tex >>> 0) % WOOD_COL.length];
+  let base = (look && look.col) || WOOD_COL[(tex >>> 0) % WOOD_COL.length];
+  if (typeof P3 !== 'undefined' && P3.on && P3.wood) {   // 写真の木はだ：1本ずつ、明るさ・色のぬけかたがちがう
+    const a = ((tex >>> 3) % 97) / 97, b = ((tex >>> 7) % 89) / 89, m = (base[0] + base[1] + base[2]) / 3; base = base.map((v, i) => (v + (m * [1.1, 1, 0.9][i] - v) * b * 0.75) * (0.8 + a * 0.45));
+  }
   const smooth = (look && look.smooth) || 0;     // スパイダーウッドは皮がなめらか（割れ目・木目がうすい）
   // 1) 中心線をなめらかに（3倍に細かく）して、画素の座標に
   const BR = [];
@@ -5886,8 +5894,10 @@ function paintWood(g, G, branches, tex, look) {
       }
     }
   }
-  // 4) 光と木の皮
-  const img = new ImageData(W, H), D = img.data;
+  // 4) 光と木の皮（木はだの写真が読めていれば、それをはる：plant3d.html の p3woodAt）
+  const photo = typeof P3 !== 'undefined' && P3.on && !!P3.wood;
+  if (typeof P3 !== 'undefined' && P3.on && !photo) P3.need('wood');
+  const img = new ImageData(W, H), D = img.data, ZC = keep ? new Float32Array(N) : null;
   const lx = -0.3, ly = -0.8, lz = 0.52, ll = Math.hypot(lx, ly, lz);
   const LX = lx / ll, LY = ly / ll, LZ = lz / ll;
   const hx = LX, hy = LY, hz = LZ + 1, hl = Math.hypot(hx, hy, hz);
@@ -5917,34 +5927,42 @@ function paintWood(g, G, branches, tex, look) {
     const rc = a.rc + (b.rc - a.rc) * uR, Bs = a.s + (b.s - a.s) * u;
     const A = Math.asin(ts) * rc;                        // まわりの長さ（cm）
     // ふし
-    let kn = 0, knR = 0, kw = 0;
+    let kn = 0, knR = 0, kw = 0, kz = null, kb = 9;
     for (const k of B.knots) {
       const da = (A / Math.max(0.3, rc) - k.a) * rc, ds = Bs - k.s, sz = k.sz * Math.min(1.4, rc * 0.9 + 0.3);
       const e = (da * da) / (sz * sz * 0.35) + (ds * ds) / (sz * sz);
+      if (photo) { const u = ds / (sz * 2.1), v = da / (sz * 1.7), q = u * u + v * v; if (q < 1 && q < kb) { kb = q; kz = [da, ds, sz]; } continue; }
       if (e < 7) kw += Math.sign(da) * sz * 0.55 * Math.exp(-e * 0.7);     // 木目がふしをよける
       if (e < 2.2) { kn = Math.max(kn, sst(1.0, 0.15, e)); knR = Math.max(knR, sst(2.2, 1.0, e) * sst(0.7, 1.05, e)); }
     }
     // でこぼこ：まわりの方向のかたむき
-    const h1 = bark(A + 0.05, Bs, B.bi, kw), h0 = bark(A, Bs, B.bi, kw);
-    const slope = clamp((h1 - h0) / 0.05, -2.5, 2.5) * 0.55 + knR * 0.25;
+    let slope = 0, WP = null;
+    if (photo) { WP = p3woodAt(A, Bs, B.bi, so, (a.R + (b.R - a.R) * uR) / rc * Math.max(0.35, ct), smooth, kz); slope = WP[4]; }
+    else { const h1 = bark(A + 0.05, Bs, B.bi, kw), h0 = bark(A, Bs, B.bi, kw); slope = clamp((h1 - h0) / 0.05, -2.5, 2.5) * 0.55 + knR * 0.25; }
     let nx = pvx * ts, ny = pvy * ts, nz = ct;
     const tx = pvx * ct, ty = pvy * ct, tz = -ts;
     nx -= slope * tx; ny -= slope * ty; nz -= slope * tz;
+    if (photo) { nx -= WP[3] * pvy; ny += WP[3] * pvx; }   // 長さの向きのでこぼこ
     const nl = Math.hypot(nx, ny, nz) || 1; nx /= nl; ny /= nl; nz /= nl;
     const dif = Math.max(0, nx * LX + ny * LY + nz * LZ);
     const spec = Math.pow(Math.max(0, nx * HX + ny * HY + nz * HZ), 18) * 0.1;
     // 色：木ごとの色＋大きなむら（色のぬけたところ・暗いところ）＋みぞの中は暗い
-    const mot = fbm2(BK.Aw * 0.2 + so + B.bi * 5.1, Bs * 0.09 + B.bi, 3);
+    const mot = fbm2((photo ? A : BK.Aw) * 0.2 + so + B.bi * 5.1, Bs * 0.09 + B.bi, 3);
     // 出っぱったところはこすれて明るく（木目の山）、割れ目の中は赤茶色で暗い
     const wear = sst(-0.1, 0.5, pn(BK.Aw * 1.4 + B.bi * 9.1, Bs * 0.12 + so)) * (1 - BK.grain) * (1 - BK.crack);
     let m = (1 + mot * 0.4) * (1 - BK.crack * 0.72) * (1 - BK.grain * 0.32) * (1 + BK.fib * 0.12) * (1 - kn * 0.55) * (1 + wear * 0.16);
     const gray = sst(0.1, 0.5, mot) * 0.35 + wear * 0.12;    // 色がぬけて灰色っぽいところ
     let cr = lerp(base[0], 118, gray) * m, cg2 = lerp(base[1], 110, gray) * m, cb = lerp(base[2], 100, gray) * m;
-    if (BK.crack > 0.3) { const k2 = (BK.crack - 0.3) / 0.7; cr = lerp(cr, cr * 0.9 + 8, k2); cg2 *= 1 - k2 * 0.12; cb *= 1 - k2 * 0.2; }
+    if (photo) {   // 写真の色の比 × 木ごとの色。大きなむらは前と同じ
+      const k2 = (1 + mot * 0.35) * (smooth ? 1.12 : 1.22), g2 = sst(0.1, 0.5, mot) * 0.3, c2 = smooth ? 0.75 : 1.08;
+      cr = lerp(base[0], 112, g2) * k2 * Math.max(0.12, 1 + (WP[0] - 1) * c2); cg2 = lerp(base[1], 104, g2) * k2 * Math.max(0.12, 1 + (WP[1] - 1) * c2); cb = lerp(base[2], 94, g2) * k2 * Math.max(0.12, 1 + (WP[2] - 1) * c2);
+    }
+    if (!photo && BK.crack > 0.3) { const k2 = (BK.crack - 0.3) / 0.7; cr = lerp(cr, cr * 0.9 + 8, k2); cg2 *= 1 - k2 * 0.12; cb *= 1 - k2 * 0.2; }
     // 3Dの位置（地面の近くは暗く、うまっているところは消す）
     const x3 = a.x + (b.x - a.x) * u + pvx * ts * rc, y3 = a.y + (b.y - a.y) * u - pvy * ts * rc, z3 = a.z + (b.z - a.z) * u - ct * rc;
     let alpha = COV[i];
     let ao = 1;
+    if (ZC) ZC[i] = a.z + (b.z - a.z) * u;
     if (y3 < subMax) {
       const sy = G.subAt(clamp(x3, 0, G.w), clamp(z3, 0, G.d));
       ao = 0.5 + 0.5 * sst(sy, sy + 1.8, y3);
@@ -5962,6 +5980,25 @@ function paintWood(g, G, branches, tex, look) {
   const c = makeCanvas(W, H);
   c.getContext('2d').putImageData(img, 0, 0);
   g.drawImage(c, bx0 / res, by0 / res, W / res, H / res);
+  if (keep) keep({ D, ZC, W, H, bx0, by0, res });
+}
+// 流木を奥行きで何枚かに分ける：ぜんぶの絵（いちばん奥の枝の奥行きで描く）＋「この奥行きより手前の枝だけ」の絵を何枚か。
+//   奥から順に魚・水草と交互に重ねると、魚が枝と枝のあいだを通って見える（前は1枚だったので、奥の枝より手前を泳ぐ魚が、流木ぜんぶの前や後ろへ急に入れかわった）
+function woodSlices(o) {
+  const { D, ZC, W, H, bx0, by0, res } = o; let z0 = 1e9, z1 = -1e9;
+  for (let i = 0; i < ZC.length; i++) if (D[i * 4 + 3] > 8) { const z = ZC[i]; if (z < z0) z0 = z; if (z > z1) z1 = z; }
+  if (z1 < z0) return null;
+  const n = clamp(Math.round((z1 - z0) / 1.8), 1, typeof P3 !== 'undefined' && P3.small ? 3 : 6), list = [], half = (z1 - z0) / n / 2;   // 1枚の奥行きは、その中の枝のまん中
+  for (let j = 1; j < n; j++) {
+    const zj = z1 - (z1 - z0) * j / n; let x0 = W, y0 = H, x1 = -1, y1 = -1;
+    for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i++) if (ZC[i] < zj && D[i * 4 + 3] > 0) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    if (x1 < x0) continue;
+    const w = x1 - x0 + 1, h = y1 - y0 + 1, m = new ImageData(w, h), E = m.data;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = (y + y0) * W + x + x0; if (ZC[i] < zj && D[i * 4 + 3]) { const a = i * 4, b = (y * w + x) * 4; E[b] = D[a]; E[b + 1] = D[a + 1]; E[b + 2] = D[a + 2]; E[b + 3] = D[a + 3]; } }
+    const t0 = makeCanvas(w, h); t0.getContext('2d', { willReadFrequently: true }).putImageData(m, 0, 0); const c = makeCanvas(w, h); c.getContext('2d').drawImage(t0, 0, 0);
+    list.push({ z: zj - half, c, x: (bx0 + x0) / res, y: (by0 + y0) / res, w: w / res, h: h / res });
+  }
+  return { zf: z1 - half, list };
 }
 // 平らな面の集まり（石の稜線）：まわりの点ごとに板（かたむき＋高さ）を置いて、いちばん低い板の高さ
 //   dome があれば、その丸い形に接する板（とがった面で丸い形を作る）。なければ0のまわりの板（小さな欠け）
@@ -5987,6 +6024,7 @@ function paintRock(g, G, R, t) {
   // 青龍石：凹凸（高さ）をノイズで作り、1ピクセルずつ光を計算する。白い方解石のすじ入り
   //   溶岩石：赤黒く、小さな穴だらけ。川石：まるくなめらかで、ぬれたつや
   const kind = R.k === 'lava' ? 'lava' : R.k === 'river' ? 'river' : 'seiryu';
+  if (typeof P3 !== 'undefined' && P3.on) { P3.need('stone'); P3.need('grain'); if (P3.stone && p3rock(g, G, R, t, kind)) return; }   // 本物の石の写真をはった立体
   const res = g.getTransform().a;
   const r = rng32(R.seed);
   const base = G.proj(R.x, G.subAt(R.x, R.z), R.z);
@@ -6283,7 +6321,8 @@ const PREC = (() => {
     rect(x, y, w, h) { P(x, y); P(x + w, y + h); g.rect(x, y, w, h); },
     fillRect(x, y, w, h) { P(x, y); P(x + w, y + h); g.fillRect(x, y, w, h); },
     fill() { g.fill(); }, stroke() { if (g.lineWidth > lw) lw = g.lineWidth; g.stroke(); },
-    drawImage(img, x, y, w, h) { P(x, y); P(x + w, y + h); g.drawImage(img, x, y, w, h); },
+    drawImage(img, x, y, w, h, a, b, c, d) { if (c == null) { P(x, y); P(x + w, y + h); g.drawImage(img, x, y, w, h); } else { P(a, b); P(a + c, b + d); g.drawImage(img, x, y, w, h, a, b, c, d); } },
+    getTransform() { return g.getTransform(); }, get canvas() { return g.canvas; },
     createLinearGradient(a, b, c, d) { return g.createLinearGradient(a, b, c, d); },
     createRadialGradient(a, b, c, d, e, f) { return g.createRadialGradient(a, b, c, d, e, f); },
     createPattern(img, rep) { return g.createPattern(img, rep); },
@@ -6355,7 +6394,7 @@ function plantStrips(g, img, sx, sy, sw, sh, dx, dy, dw, dh, yb, off) {
   if (bot < dy + dh) g.drawImage(img, sx, sy + (bot - dy) * ky, sw, (dy + dh - bot) * ky, dx, bot, dw, dy + dh - bot);
   const N = clamp(Math.ceil(Math.abs(off) / 0.7), 8, 40), ov = 1 / Math.max(1e-6, ky);   // 下へ1画素ぶん重ねる（さかいの線が出ないように）
   for (let i = 0; i < N; i++) {
-    const ya = top + (bot - top) * i / N, ye = top + (bot - top) * (i + 1) / N, h = ye - ya + (i < N - 1 ? ov : 0);
+    const ya = top + (bot - top) * i / N, ye = top + (bot - top) * (i + 1) / N, h = ye - ya + (i < N - 1 || bot < dy + dh ? ov : 0);
     if (h <= 0) continue;
     const oa = ofs(ya), k = (ofs(ye) - oa) / Math.max(1e-6, ye - ya);
     g.setTransform(T); g.transform(1, 0, k, 1, oa - k * ya, 0);
@@ -6697,6 +6736,8 @@ function carpetSprite(t, p, base, sick, alg) {
   // ランナーの茎
   cx.strokeStyle = 'rgba(150,175,110,0.8)'; cx.lineWidth = Math.max(0.25, 0.04 * G.ppc);
   for (const s of stems) { cx.beginPath(); s.forEach((v, i) => { const q = G.proj(v[0], v[1], v[2]); i ? cx.lineTo(q.X, q.Y) : cx.moveTo(q.X, q.Y); }); cx.stroke(); }
+  // 写真の葉（plant3d.html）
+  if (typeof P3 !== 'undefined' && p3carpet(cx, L, x0, y0, x1 - x0, y1 - y0, res, sick, alg, p.seed)) L.length = 0;
   // 奥・下の葉から。上の葉ほど明るい黄緑、中は暗い緑。元気がないと黄色っぽく、コケがつくと茶色っぽく
   const ord = L.map((o, i) => i).sort((a, b) => (L[b].z - L[b].y * 0.9) - (L[a].z - L[a].y * 0.9));
   const hue0 = lerp(96, 58, sick * 0.8) - alg * 30, sat = lerp(58, 34, sick) - alg * 18;
@@ -6732,10 +6773,12 @@ function carpetSprite(t, p, base, sick, alg) {
 }
 const MOSS = new Map();
 function mossSprite(p, R, sick, alg) {
-  const res = Math.min(3, (window.devicePixelRatio || 1) * (typeof VIEW !== 'undefined' ? VIEW.zoom : 1));
+  const ph = typeof P3 !== 'undefined' && p3ok();   // 写真のモス（plant3d.html）
+  const res = ph ? CARPET_RES.find(s => s >= PLANT_RES * 0.92) || 24 : Math.min(3, (window.devicePixelRatio || 1) * (typeof VIEW !== 'undefined' ? VIEW.zoom : 1));
   const key = p.seed + '|' + Math.round(R * res) + '|' + Math.round(sick * 5) + '|' + Math.round(alg * 5);
   let c = MOSS.get(key);
   if (c) return c;
+  if (ph && (c = p3moss(p, R, res, sick, alg))) { MOSS.set(key, c); if (MOSS.size > 30) MOSS.delete(MOSS.keys().next().value); return c; }
   c = makeCanvas(R * 2.6 * res, R * 1.8 * res); c.res = res;
   const g = c.getContext('2d');
   g.scale(res, res);
@@ -7226,7 +7269,7 @@ function phDofStart(g0, M) {
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.filter = 'none';
   ctx.clearRect(0, 0, c.width, c.height);
   ctx.setTransform(M);
-  return { ctx, r, done: false };
+  return { ctx, r, done: false, hole: [] };
 }
 // 奥の絵をくっきりのまま置いて、その上にぼかした絵を重ねる（底は y0 より上だけぼかし、y1 でくっきりにもどる）
 function phDofEnd(g0, D, M, y0, y1) {
@@ -7249,6 +7292,16 @@ function phDofEnd(g0, D, M, y0, y1) {
     const gr = sc.createLinearGradient(0, Y0, 0, Math.max(Y0 + 1, Y1));
     gr.addColorStop(0, '#000'); gr.addColorStop(1, 'rgba(0,0,0,0)');
     sc.fillStyle = gr; sc.fillRect(0, 0, sw, sh);
+  }
+  if (D.hole.length) {
+    sc.globalCompositeOperation = 'destination-out'; sc.fillStyle = '#000'; sc.setTransform(s, 0, 0, s, 0, 0);
+    for (const [hb, k] of D.hole) {   // 魚の形（画面の画素。ol：横 x・上・下・はば の並び）
+      const ol = hb.ol; sc.globalAlpha = k; sc.beginPath();
+      if (ol && ol.length >= 8) { const q = (i, e) => { const m = (ol[i + 1] + ol[i + 2]) / 2; return m + (ol[i + e] - m) * 1.5; }; for (let i = 0; i < ol.length; i += 4) i ? sc.lineTo(ol[i], q(i, 1)) : sc.moveTo(ol[i], q(i, 1)); for (let i = ol.length - 4; i >= 0; i -= 4) sc.lineTo(ol[i], q(i, 2)); sc.closePath(); }
+      else sc.ellipse(hb.cx, hb.cy, Math.max(1, (hb.x1 - hb.x0) / 2), Math.max(1, (hb.y1 - hb.y0) / 2), 0, 0, 6.2832);
+      sc.fill();
+    }
+    sc.setTransform(1, 0, 0, 1, 0, 0); sc.globalAlpha = 1;
   }
   sc.globalCompositeOperation = 'source-over';
   g0.imageSmoothingEnabled = true; g0.imageSmoothingQuality = 'high';
@@ -7359,12 +7412,23 @@ function drawScene(g, t, opt) {
   // ---- 奥から手前へ：流木・石・水草・魚・器具 ----
   const items = [];
   DECO_HIT = [];
-  for (const W of L.woods) items.push({ z: W.z, deco: W, draw: () => drawDeco(g, t, W, res) });
-  for (const R of L.rocks) items.push({ z: R.z, deco: R, draw: () => drawDeco(g, t, R, res) });
+  // 1枚の絵の物は、魚の順が決まってから場所を決める（placeSingle）
+  const singles = [];
+  for (const o of L.woods.concat(L.rocks)) {
+    const drag = DECO_DRAG && DECO_DRAG.it === o.it, Ly = drag ? null : decoLayer(t, o, res), b = Ly && Ly.bb, sl = drag ? (o.sl = null) : Ly.sl;
+    singles.push([{ z: sl ? sl.zf : o.z, deco: o, draw: () => drawDeco(g, t, o, res) }, 'd' + o.it.id, b ? [b.x / Ly.res, b.y / Ly.res, (b.x + b.w) / Ly.res, (b.y + b.h) / Ly.res] : null]);
+    if (sl) sl.list.forEach((q, i) => singles.push([{ z: q.z, deco: o, slice: q, draw: () => g.drawImage(q.c, q.x, q.y, q.w, q.h) }, 'd' + o.it.id + '/' + i, [q.x, q.y, q.x + q.w, q.y + q.h]]));
+  }
   const flow = FILTERS[t.filter].flow * (1 - t.dirt / 220);
   const plist = t.plants.filter(p => p.hp > 0 || p.g > 0.06);
-  const redo = plantRedo(plist, now, M, g.canvas);
-  plist.forEach(p => { const b = plantBase(t, p, L); items.push({ z: b[2] + (PLANTS[p.k].where === 'wood' ? -0.6 : 0), draw: () => drawPlantSprite(g, t, p, L, now, flow, M, redo.has(p), b) }); });
+  // 写真の葉（plant3d.html）で描けるものは、あとで魚の前後を決めてから
+  const p3 = typeof P3 !== 'undefined' && p3ok(), rest = p3 ? plist.filter(p => !P3GROW[p.k]) : plist;
+  const redo = plantRedo(rest, now, M, g.canvas);
+  const oldPlant = p => {
+    const b = plantBase(t, p, L), B = plantHitBox(t, p, L), sc = (2 + Math.min(1.6, p.g) * 5.5) * (0.7 + G.w / 150), hw = B ? B.hw : sc, H = B ? B.H : 0.7 + p.g * 1.7, q0 = G.proj(b[0] - hw, b[1] + H, b[2]), q1 = G.proj(b[0] + hw, b[1] - (p.k === 'moss' ? H * 0.5 : 0), b[2]);
+    singles.push([{ z: b[2] + (PLANTS[p.k].where === 'wood' ? -0.6 : 0), draw: () => drawPlantSprite(g, t, p, L, now, flow, M, redo.has(p), b) }, 'p' + p.id, [q0.X, q0.Y, q1.X, q1.Y]]);
+  };
+  rest.forEach(oldPlant);
   items.push({ z: G.heatZ, draw: () => drawHeater(g, t, now) });
   items.push({ z: G.d - 1.3, draw: () => drawIntake(g, t) });
   if (t.filter === 'hang' || t.filter === 'top') items.push({ z: G.outZ, draw: () => drawOutflowUnder(g, t, now) });
@@ -7385,6 +7449,16 @@ function drawScene(g, t, opt) {
     };
     items.push(it);
   }
+  {
+    sideBegin(now); const F = orderFish(items.filter(i => i.fish));
+    if (p3) {
+      const alg = clamp((t.alg.film + t.alg.diatom * 0.6) / 140, 0, 0.6), R = p3scene(t, plist, L, M, g.canvas.width, g.canvas.height, F, p => [1 - p.hp / 100, alg]);
+      for (const q of R.out) items.push({ z: q.z, bz: PLANTS[q.p.k].where === 'wood' ? (q.m.bz = q.m.bz == null ? q.z : q.m.bz) : q.p.z * G.d, slot: q.n, plant: q.p, q, draw: () => p3blit(g, q, M) });
+      for (const p of plist) if (P3GROW[p.k] && !R.done.has(p)) oldPlant(p);
+    }
+    for (const [it, key, box] of singles) placeSingle(items, it, key, box, F);
+    drawScene.F = F;
+  }
   // エビのぬけがら（脱皮したから。1日ほどで消える）・石巻貝の卵（うしろのガラスの白いつぶ）
   if (t.molts && t.molts.length) for (const m of t.molts) {
     if (m.x == null) { const B = ANIM.get(m.id); m.x = B ? B.x : 2 + hash01(m.seed, 1, 1) * (G.w - 4); m.z = B ? B.z : 1 + hash01(m.seed, 2, 1) * (G.d - 2); m.yaw = B ? B.yaw : hash01(m.seed, 3, 1) * 6.28; }
@@ -7399,12 +7473,16 @@ function drawScene(g, t, opt) {
     for (const b of BUBBLES) { const k = Math.round(b.z); let a = bz.get(k); if (!a) bz.set(k, a = []); a.push(b); }
     for (const [k, list] of bz) items.push({ z: k - 0.02, draw: () => drawBubbles(g, list, now, light) });
   }
-  items.sort((a, b) => b.z - a.z);
-  const bands = [G.d * 0.66, G.d * 0.33];
+  // 奥から順に：slot＝その物より奥にいる魚の数（魚は自分の番号）。同じ場所では奥行きの順
+  { const F = drawScene.F; for (const it of items) if (it.slot == null) { let k = 0; while (k < F.length && F[k].z > it.z) k++; it.slot = k; } }
+  items.sort((a, b) => a.slot - b.slot || (a.fish ? 1 : 0) - (b.fish ? 1 : 0) || b.z - a.z);
+  drawScene.items = items;
+  // かすみは5段（前は2段で、魚がさかいをこえると色がかくんと変わった）
+  const bands = [0.8, 0.64, 0.48, 0.32, 0.16].map(k => G.d * k);
   let bi = 0;
   // 奥ほどかすむ。明るい背景（グレージュ）のときは背景の色へかすんで、奥行きが出る
   const Bk = BACKS[t.back] || BACKS.black, hz = Bk.glow ? Bk.top.map((v, i) => lerp(v, Bk.bot[i], 0.35)) : null;
-  const hazeA = 0.04 + t.cloud * 0.06 + t.alg.green * 0.08 + (hz ? 0.035 : 0);
+  const hazeA = 1 - Math.pow(1 - Math.min(0.9, 0.04 + t.cloud * 0.06 + t.alg.green * 0.08 + (hz ? 0.035 : 0)), 0.4);
   const haze = () => {
     g.fillStyle = hz ? `rgba(${hz[0] * (0.45 + light * 0.5)},${hz[1] * (0.45 + light * 0.5)},${hz[2] * (0.45 + light * 0.5)},${hazeA})`
       : `rgba(${tone[0] * (0.25 + light * 0.25)},${tone[1] * (0.28 + light * 0.25)},${tone[2] * (0.28 + light * 0.25)},${hazeA})`;
@@ -7413,10 +7491,18 @@ function drawScene(g, t, opt) {
   const zSplit = dof ? Math.max(G.d * 0.68, (PHOTO.focusZ != null ? PHOTO.focusZ : 0) + G.d * 0.35) : -1;   // 奥の3割だけ（流木・石はたいていくっきり）
   const dofY0 = lerp(pb0Y(), pf0Y(), 0.12), dofY1 = lerp(pb0Y(), pf0Y(), 0.45);
   const dofEnd = () => { if (dof && !dof.done) { phDofEnd(g0, dof, M, dofY0, dofY1); g = g0; } };
+  // ピント・かすみを切りかえる場所：いちばん最後の「奥の物」のあと
+  //   （前は、はじめの「手前の物」で切りかえた。重なっている魚の前後を守るために、手前の葉が少し早い番になると、奥の水草ぜんぶが急にくっきりした）
+  const lastZ = new Float32Array(items.length + 1); lastZ[items.length] = -1; for (let i = items.length - 1; i >= 0; i--) { const it = items[i]; lastZ[i] = Math.max(lastZ[i + 1], it.bz == null ? it.z : it.bz); }   // bz：水草は、魚の前後に分けても1つの奥行き（とちゅうでピントが変わらない）
+  let ii = 0;
   for (const it of items) {
-    if (it.z < zSplit) dofEnd();
-    while (bi < bands.length && it.z < bands[bi]) { haze(); bi++; }
+    const zl = lastZ[ii++]; if (zl < zSplit) dofEnd();
+    while (bi < bands.length && zl < bands[bi]) { haze(); bi++; }
+    if (it.gf) {   // 魚の上に、もう1回（その魚の四角だけ）
+      const f = it.gf; g.save(); g.beginPath(); g.rect(f.x - f.hx * 1.25, f.y - f.hy * 1.3, f.hx * 2.5, f.hy * 2.6); g.clip(); g.globalAlpha = it.ghost; const nh = DECO_HIT.length; it.draw(); DECO_HIT.length = nh; g.restore(); g.setTransform(M); continue;
+    }
     it.draw();
+    if (dof && !dof.done && it.hb && it.z < zSplit + 3) dof.hole.push([it.hb, clamp((zSplit + 3 - it.z) / 3, 0, 1)]);   // ピントのさかいの近くの魚は、少しずつくっきり
     if (SCENE_FX) try { SCENE_FX(g, it, M); } catch (e) {}
   }
   dofEnd();
@@ -7491,6 +7577,62 @@ function decoKey(t, it) {
   return 'deco' + (t.seed >>> 0) + '_' + it.id + '#' + [it.k, it.seed, it.tex || 0, Math.round(it.x * 4000), Math.round(it.z * 4000), it.flip ? 1 : 0, Math.round((it.len || it.w) * 100), Math.round((it.rad || it.h) * 100), it.ang || 0, G.LW + 'x' + G.LH, t.size].join('|');
 }
 function decoBase(it) { const x = it.x * G.w, z = it.z * G.d; return G.proj(x, G.subAt(x, z), z); }
+// 飾り1つの絵（取りおき）。流木は、奥行きで分けた絵（sl）も
+function decoLayer(t, o, res) {
+  let k = null; const Ly = layer(decoKey(t, o.it), G.LW, G.LH, res, gg => o.br ? paintWood(gg, G, o.br, o.it.tex || o.it.seed, DECOS[o.it.k], q => { k = q; }) : paintRock(gg, G, o, t));
+  if (k) Ly.sl = woodSlices(k); o.sl = Ly.sl || null; return Ly;
+}
+// ---- 魚と、水草・流木・石・ほかの魚との前後 ----
+//   前は、物ごとに1つの奥行きで並べかえるだけだったので、重なって見えている魚がその奥行きをこえたとたんに、前後が入れかわった
+//   （魚が急に消えて水草のうしろにいた）。今は：
+//   ・重なりはじめたときの前後を覚えて、重なっているあいだは変えない（DSIDE）
+//   ・どうしても変わるとき（体の厚みより大きくこえて、しばらくそのまま）は、0.3秒かけて少しずつ重ねる（急に消えない）
+const DSIDE = new Map(), FHH = { angel: 0.52, altum: 0.62, discus: 0.42, pearl: 0.27, ram: 0.28, betta: 0.3, arowana: 0.15 };
+let DFR = 0, DDT = 0, DLAST = 0, FISH_ORD = new Map();
+function sideBegin(now) { DDT = clamp((now - DLAST) / 1000, 0, 0.1); DLAST = now; DFR++; if (DFR % 120 === 0) for (const [k, m] of DSIDE) { for (const [id, q] of m) if (q.fr < DFR - 3) m.delete(id); if (!m.size) DSIDE.delete(k); } }
+function sideMem(key) { let m = DSIDE.get(key); if (!m) DSIDE.set(key, m = new Map()); return m; }
+// 物（奥行き z）は魚 F の手前か。d：はなれ具合（1より小さいと重なって見える）。返す a：0＝うしろ・1＝手前・そのあいだ＝入れかわりの途中
+function sideOf(mem, F, z, d) {
+  let q = mem.get(F.id); const nat = z < F.z ? 1 : 0;
+  if (q && q.fr < DFR - 2) { mem.delete(F.id); q = null; }
+  if (d > (q ? 1.25 : 1.12)) { if (q) mem.delete(F.id); return null; }
+  if (!q) { q = { s: nat, a: nat, u: 0, fr: DFR }; mem.set(F.id, q); return q; }
+  if (q.fr === DFR) return q; q.fr = DFR;
+  if (d > 1) { q.s = q.a = nat; q.u = 0; return q; }   // まだふれて見えない
+  if (nat !== q.s) { q.u += DDT; if (q.u > 0.25 && Math.abs(z - F.z) > F.th + 0.8) { q.s = nat; q.u = 0; } } else q.u = 0;
+  q.a += clamp(q.s - q.a, -DDT / 0.3, DDT / 0.3); return q;
+}
+// C：重なっている魚の [何番目, a, 魚]。k0：ふつうの場所（この物より奥にいる魚の数）。返す [場所, 上からもう1回重ねる魚 [[何番目, こさ, 魚]…]]
+//   どの魚とも前後が合う場所があればそこへ。ない・入れかわりの途中のときは、うしろに描いておいて、その魚のところだけ（魚の四角で切りぬいて）あとからもう1回重ねる
+function sideSlot(C, k0) {
+  let lo = 0, hi = 1e9, g = null; for (const c of C) if (c[1] >= 1) lo = Math.max(lo, c[0] + 1); else hi = Math.min(hi, c[0]);
+  const k = lo > hi ? hi : clamp(k0, lo, hi); for (const c of C) if (c[1] > 0 && c[0] >= k) (g = g || []).push(c);
+  return [k, g];
+}
+// 魚を奥から順に並べる。重なって見える2匹の順は、はなれるまで変えない。返す F：[{ it, id, z（描く奥行き）, x, y, hx, hy（画面の絵の単位）, th（体の厚み cm）}]
+function orderFish(fit) {
+  const F = fit.map(it => { const A = ANIM.get(it.fish.id), l = it.fish.L, P = G.proj(A.x, A.y, A.z), k = G.ppc * P.s, c = Math.abs(Math.cos(A.yaw || 0) * Math.cos(A.pitch || 0)), h = FHH[it.fish.sp] || 0.17; return { it, id: it.fish.id, z: it.z, x: P.X, y: P.Y, hx: l * k * (0.5 * c + 0.1), hy: l * k * (h + 0.4 * Math.abs(Math.sin(A.pitch || 0)) + 0.03), th: Math.min(2.2, l * 0.09) }; }).sort((a, b) => b.z - a.z);
+  const n = F.length, N = new Map(), back = F.map(() => []);   // back[i]：i より先に描く魚
+  for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
+    const a = F[i], b = F[j]; if (Math.abs(a.x - b.x) > a.hx + b.hx || Math.abs(a.y - b.y) > a.hy + b.hy) continue;
+    const s = a.id < b.id, key = s ? a.id + '|' + b.id : b.id + '|' + a.id, cur = s ? 1 : -1, use = FISH_ORD.get(key) || cur; N.set(key, use);   // 1：番号の小さいほうが奥
+    if ((use === 1) === s) back[j].push(i); else back[i].push(j);
+  }
+  FISH_ORD = N;
+  const out = [], done = new Uint8Array(n);
+  while (out.length < n) { let p = -1; for (let i = 0; i < n; i++) if (!done[i] && back[i].every(q => done[q])) { p = i; break; } if (p < 0) p = done.indexOf(0); done[p] = 1; out.push(F[p]); }
+  // 描く奥行きを、この順に合わせて少しだけならす
+  const B = []; for (const f of out) { B.push([f.z, 1]); while (B.length > 1 && B[B.length - 2][0] < B[B.length - 1][0]) { const b = B.pop(), a = B.pop(); B.push([(a[0] * a[1] + b[0] * b[1]) / (a[1] + b[1]), a[1] + b[1]]); } }
+  let i = 0; for (const b of B) for (let k = 0; k < b[1]; k++) { out[i].z = out[i].it.z = b[0]; out[i].it.slot = i; i++; }
+  return out;
+}
+// 1枚の絵の物（流木の1枚・石・モス・前景草・前の水草の絵）：box は画面の絵の単位 [x0, y0, x1, y1]。魚の前後を見て、描く場所 slot をつける。途中なら、うすい絵をもう1つ
+function placeSingle(items, it, key, box, F) {
+  const C = [], mem = sideMem(key); let k0 = 0;
+  F.forEach((f, r) => { if (f.z > it.z) k0++; if (!box) return; const d = Math.max(Math.abs(f.x - (box[0] + box[2]) / 2) / (f.hx + (box[2] - box[0]) / 2), Math.abs(f.y - (box[1] + box[3]) / 2) / (f.hy + (box[3] - box[1]) / 2)); const q = d < 1.3 ? sideOf(mem, f, it.z, d) : null; if (q) C.push([r, q.a, f]); });
+  const [k, gh] = sideSlot(C, k0); it.slot = k; it.key = key; it.box = box; items.push(it);
+  if (gh) for (const [r, a, f] of gh) items.push(Object.assign({}, it, { slot: r + 1, z: Math.min(it.z, f.z), ghost: a, gf: f }));
+}
 function drawDeco(g, t, o, res) {
   const it = o.it;
   if (DECO_DRAG && DECO_DRAG.it === it && DECO_DRAG.layer && DECO_DRAG.tank === t) {
@@ -7502,7 +7644,7 @@ function drawDeco(g, t, o, res) {
     if (b) DECO_HIT.push({ it, L: DECO_DRAG.layer, z: o.z, x0: p1.X + (b.x / rr - p0.X) * k, y0: p1.Y + (b.y / rr - p0.Y) * k, x1: p1.X + ((b.x + b.w) / rr - p0.X) * k, y1: p1.Y + ((b.y + b.h) / rr - p0.Y) * k });
     return;
   }
-  const Ly = layer(decoKey(t, it), G.LW, G.LH, res, gg => o.br ? paintWood(gg, G, o.br, it.tex || it.seed, DECOS[it.k]) : paintRock(gg, G, o, t));
+  const Ly = decoLayer(t, o, res);
   drawLayer(g, Ly);
   const b = Ly.bb;
   if (b) DECO_HIT.push({ it, L: Ly, z: o.z, x0: b.x / Ly.res, y0: b.y / Ly.res, x1: (b.x + b.w) / Ly.res, y1: (b.y + b.h) / Ly.res });
@@ -10024,11 +10166,23 @@ function f3stick(C, f, A, M, dt, cruise, maxV, y0) {
 // --- 設定の「🐠 魚の絵」（この端末だけ）---
 function fish3dSet(on) {
   try { localStorage.setItem('aqua_fish3d', on ? 'on' : 'off'); } catch (e) {}
-  F3.on = F3.move = F3P.on = S3D.on = on;
+  F3.on = F3.move = F3P.on = S3D.on = on; if (typeof P3 !== 'undefined') p3set(on);   // 水草・流木・石も（plant3d.html）
   document.querySelectorAll('canvas').forEach(c => { if (c.again) c.again(); });
 }
 F3.move = true;
-window.addEventListener('DOMContentLoaded', () => { let v = null; try { v = localStorage.getItem('aqua_fish3d'); } catch (e) {} if (v === 'off' && !SERVER_BOOT.live) F3.on = F3.move = F3P.on = S3D.on = false; });
+window.addEventListener('DOMContentLoaded', () => { let v = null; try { v = localStorage.getItem('aqua_fish3d'); } catch (e) {} if (v === 'off' && !SERVER_BOOT.live) { F3.on = F3.move = F3P.on = S3D.on = false; if (typeof P3 !== 'undefined') P3.on = false; } });
+// 絵を描く部品（GPU）が落ちると、ブラウザは2分ほど、この画面に立体の絵を使わせない。そのあいだに「使えない機械」と思うと、ずっと前の絵のままになる
+//   → 使えるようになったか20秒ごとに見て、使えたら新しい絵にもどす（配信では、操作パネルのボタンを押したときも）
+function f3back() {
+  const p = typeof P3 !== 'undefined' && P3.on && P3.bad; if (document.hidden || !F3.on || !((F3.bad && !F3.err) || S3D.bad || p)) return;
+  const c = document.createElement('canvas'); c.width = c.height = 8;
+  const gl = c.getContext('webgl2', { failIfMajorPerformanceCaveat: !window.F3FORCE }); if (!gl) return;
+  const x = gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext();
+  if (!F3.err) { F3.bad = false; F3.fail = 0; F3.retry = 0; }
+  S3D.bad = false; S3D.fail = 0; S3D.retry = 0; if (p) { P3.bad = false; P3.fail = 0; P3.retry = 0; p3fresh('leaf'); }
+  console.log('立体の絵がまた使えるようになったので、新しい絵にもどす');
+}
+setInterval(f3back, 20000);
 // --- 今のゲームの描き方・動かし方に、つなぐ（F3.on = false で今までの絵、F3.move = false で今までの動き）---
 (() => {
   const df0 = drawFish, ds0 = drawScene, us0 = updateSwim;
@@ -10181,10 +10335,657 @@ F3P.eye = f => { const D = F3P.use(f), q = F3P.opt[D.key], S = 190, c = makeCanv
 </script>
 
 <script>
+// ---------------------------------------------------------------------------
+// 水草と流木に、本物の写真をはる（魚の fishphoto と同じやり方）
+//   写真：web/plant/leaf.webp（葉を1枚ずつ切りぬいて、まっすぐにのばしたもの）・wood.webp（流木の木はだ）。〇〇_s はスマホ用
+//   水草：葉を1枚ずつ、曲がった立体の面にして WebGL で描く。場所・向き・曲がり・色は、水草の seed で1本ずつちがう
+//   流木：draw.html の paintWood が、枝のまわり・長さの場所（cm）で木はだの写真を読む（woodAt）
+//   写真が読めない・WebGL が使えないときは、前の絵（draw.html）のまま
+//   ★ このファイルは tools/plantphoto/plant.js から pack.js が作る。plant3d.html を直接直さない
+// ---------------------------------------------------------------------------
+const P3 = { on: true, bad: false, base: 'plant/', small: false, im: {}, ld: {}, gl: null, cv: null, U: null, tex: null, retry: 0, fail: 0, mesh: new Map(), wood: null, stone: null, grain: null,
+  need(k) {
+    const l = this.ld[k] || (this.ld[k] = { n: 0, at: 0, busy: false }), now = performance.now();
+    if (this.im[k] || l.busy || l.n >= 6 || now < l.at) return;
+    l.busy = true; l.n++;
+    this.get(k).then(() => p3fresh(k)).catch(e => { l.at = performance.now() + 2500 * l.n * l.n; console.warn('水草の写真を読めませんでした', k, String(e)); }).finally(() => { l.busy = false; });
+  },
+  async get(k) {
+    const r = await fetch(this.base + k + (this.small ? '_s' : '') + '.webp?v=' + this.ver[k]); if (!r.ok) throw new Error(r.status);
+    const u = URL.createObjectURL(new Blob([await r.arrayBuffer()], { type: 'image/webp' })), i = new Image();
+    await new Promise((ok, no) => { i.onload = ok; i.onerror = no; i.src = u; });
+    if (k === 'wood') this.wood = p3wood(i);
+    if (k === 'stone') this.stone = await p3stone(i);
+    if (k === 'grain') this.grain = p3grains(i);
+    this.im[k] = i;
+  } };
+P3.AT = [2048,1984]; P3.R = {"clump":[0,0,496,576,0.5806,51.6,61.5,28.9],"anubias0":[512,0,496,320,0.1989,145.7,199.5,112.4],"anubias1":[1024,0,496,320,0.3541,36.6,108.4,37.7],"anubias2":[1536,0,496,320,0.3077,92,156.2,93.8],"sword0":[0,592,1008,256,0.1472,99.2,174.3,93.5],"sword1":[1024,592,1008,256,0.2173,85.8,179.8,35.9],"sword2":[0,864,1008,256,0.1373,65.2,144.4,55.7],"sword3":[1024,864,1008,256,0.4299,111.4,165.8,124],"moss0":[0,1136,304,192,0.3158,60.4,71.3,32.5],"moss1":[320,1136,304,192,0.3158,58.4,70,28.8],"moss2":[640,1136,304,192,0.3158,58.7,72.4,35],"moss3":[960,1136,304,192,0.3158,57.8,69.6,30.2],"fern0":[0,1344,1008,160,0.0886,58.1,82.1,10.8],"fern1":[1024,1344,1008,160,0.0761,142.9,167.1,19.6],"fern2":[0,1520,1008,160,0.0894,146.6,190.1,14.9],"fern3":[1024,1520,1008,160,0.057,150,177.1,36.7],"vallis":[0,1696,1008,160,0.1462,37.5,50.3,8.4],"carpet0":[1024,1696,152,160,0.5392,135.8,155.6,77.1],"carpet1":[1192,1696,152,160,0.5053,99.8,120.1,31.1],"carpet2":[1360,1696,152,160,0.3954,132.8,152.1,66.1],"rotala0":[1528,1696,240,64,0.1874,157.5,120.1,109.5],"rotala1":[1784,1696,240,64,0.1051,190.5,156.1,143.3],"rotala2":[0,1872,240,64,0.0936,180.5,123.2,117],"rotala3":[256,1872,240,64,0.1203,204.3,140.5,132.9],"rotala4":[512,1872,240,64,0.1298,130.3,57.9,91.1]}; P3.cells = Object.keys(P3.R);
+P3.ST = {"seiryu":[0,0,1024,1024],"lime":[1024,0,1024,1024],"lava":[0,1024,512,512],"scoria":[512,1024,512,512],"peb0":[1024,1024,256,256],"peb1":[1280,1024,256,256],"peb2":[1536,1024,256,256],"peb3":[1792,1024,256,256],"peb4":[1024,1280,256,256],"peb5":[1280,1280,256,256],"peb6":[1536,1280,256,256],"peb7":[1792,1280,256,256],"peb8":[0,1536,256,256],"peb9":[256,1536,256,256],"peb10":[512,1536,256,256],"peb11":[768,1536,256,256],"peb12":[1024,1536,256,256],"peb13":[1280,1536,256,256],"peb14":[1536,1536,256,256],"peb15":[1792,1536,256,256]}; P3.GR = [[0.68,123,137,148],[0.63,137,159,180],[0.81,129,141,146],[0.65,103,111,116],[0.78,112,124,135],[0.73,99,108,115],[0.46,103,118,133],[0.84,119,128,127],[0.61,126,137,147],[0.78,166,173,178],[0.54,86,97,105],[0.81,100,111,120],[0.89,144,164,181],[0.7,104,115,124],[0.58,147,164,178],[0.57,93,97,97],[0.62,132,136,138],[0.78,115,129,142],[0.6,133,136,132],[0.65,126,137,147],[0.89,112,119,124],[0.63,132,145,155],[0.5,112,130,146],[0.82,133,144,153],[0.76,111,130,148],[0.62,122,133,144],[0.62,119,129,138],[0.55,109,125,135],[0.79,101,119,131],[0.8,114,122,132],[0.71,109,111,111],[0.73,147,163,178],[0.75,120,140,156],[0.72,87,93,98],[0.47,113,136,157],[0.65,103,116,126],[0.79,106,115,124],[0.78,140,163,179],[0.73,124,122,113],[0.69,115,128,141],[0.72,107,111,121],[0.75,132,148,161],[0.49,115,131,144],[0.91,161,176,191],[0.93,116,132,147],[0.53,98,101,102],[0.71,115,131,143],[0.53,111,123,134],[0.59,132,149,165],[0.87,135,152,166],[0.84,70,83,98],[0.76,127,145,164],[0.5,96,106,111],[0.88,94,108,117],[0.5,119,131,135],[0.84,116,124,127],[0.57,123,129,130],[0.45,120,128,129],[0.63,112,117,120],[0.64,129,139,147],[0.65,130,141,153],[0.76,108,122,133],[0.74,121,124,124],[0.68,107,117,128],[0.86,109,118,128],[0.85,131,143,156],[0.7,142,158,174],[0.6,87,92,90],[0.58,143,152,154],[0.87,123,137,148],[0.51,107,115,120],[0.69,119,124,121],[0.66,127,145,161],[0.69,131,148,164],[0.51,124,137,147],[0.91,85,94,103],[0.63,116,131,146],[0.82,114,124,133],[0.55,130,152,167],[0.61,129,140,152],[0.52,106,116,127],[0.56,123,137,150],[0.6,149,164,176],[0.68,98,109,121],[0.68,104,122,135],[0.62,112,125,136],[0.84,96,109,121],[0.76,89,102,109],[0.55,122,130,130],[0.67,119,130,140],[0.85,108,127,144],[0.56,108,115,121],[0.53,105,120,137],[0.78,116,126,131],[0.95,97,104,109],[0.62,125,131,130]];
+P3.ver = {"leaf":"5124fd54","wood":"485435fa","stone":"5f54ae78","grain":"caa10c74"};
+// 写真の出どころ（切りぬき・色を変えている）
+P3.credits = [["Starr-130318-1778-Echinodorus cordifolius-leaves-Hanalei NWR-Kauai (25181296356).jpg","Forest and Kim Starr","CC BY 3.0 us","https://commons.wikimedia.org/wiki/File%3AStarr-130318-1778-Echinodorus_cordifolius-leaves-Hanalei_NWR-Kauai_(25181296356).jpg"],["Echinodorus amazonicus-2-veda aquarium-bengaluru-India.jpg","Yercaud-elango","CC BY 4.0","https://commons.wikimedia.org/wiki/File%3AEchinodorus_amazonicus-2-veda_aquarium-bengaluru-India.jpg"],["Anubias bateri var nana-2-veda aquarium-bengaluru-India.jpg","Yercaud-elango","CC BY 4.0","https://commons.wikimedia.org/wiki/File%3AAnubias_bateri_var_nana-2-veda_aquarium-bengaluru-India.jpg"],["Leptochilus pteropus-1-veda aquarium-bengaluru-India.jpg","Yercaud-elango","CC BY 4.0","https://commons.wikimedia.org/wiki/File%3ALeptochilus_pteropus-1-veda_aquarium-bengaluru-India.jpg"],["Leptochilus pteropus Trident-1-veda aquarium-bengaluru-India.jpg","Yercaud-elango","CC BY 4.0","https://commons.wikimedia.org/wiki/File%3ALeptochilus_pteropus_Trident-1-veda_aquarium-bengaluru-India.jpg"],["Vallisneria americana Michx. (AM AK301171-2).jpg","Auckland Museum","CC BY 4.0","https://commons.wikimedia.org/wiki/File%3AVallisneria_americana_Michx._(AM_AK301171-2).jpg"],["Rotala rotundifolia pink-1-veda aquarium-bengaluru-India.jpg","Yercaud-elango","CC BY 4.0","https://commons.wikimedia.org/wiki/File%3ARotala_rotundifolia_pink-1-veda_aquarium-bengaluru-India.jpg"],["Rotala Hi Red-1-veda aquarium-bengaluru-India.jpg","Yercaud-elango","CC BY 4.0","https://commons.wikimedia.org/wiki/File%3ARotala_Hi_Red-1-veda_aquarium-bengaluru-India.jpg"],["Willow moss.JPG","S.Tanaka","Public domain","https://commons.wikimedia.org/wiki/File%3AWillow_moss.JPG"],["Beach Wood Texture (7688424780).jpg","Nicolas Raymond","CC BY 2.0","https://commons.wikimedia.org/wiki/File%3ABeach_Wood_Texture_(7688424780).jpg"],["Micranthemum umbrosum (J.F. Gmel.) S.F. Blake (9717812622).jpg","Alex Popovkin, Bahia, Brazil","CC BY 2.0","https://commons.wikimedia.org/wiki/File%3AMicranthemum_umbrosum_(J.F._Gmel.)_S.F._Blake_(9717812622).jpg"],["Gelehrtenstein Museum Rietberg RCH 167.jpg","Andreas Praefcke","Public domain","https://commons.wikimedia.org/wiki/File%3AGelehrtenstein_Museum_Rietberg_RCH_167.jpg"],["Limestone boulder A 20261022 01.jpg","Jstuby","CC0","https://commons.wikimedia.org/wiki/File%3ALimestone_boulder_A_20261022_01.jpg"],["Scoria 01 10x (39669390031).jpg","Randolph Black","Public domain","https://commons.wikimedia.org/wiki/File%3AScoria_01_10x_(39669390031).jpg"],["Scoria (Holocene, 1200s A.D.; crater of Stampar Volcano, Reykjanes Peninsula, Iceland) 5.jpg","James St. John","CC BY 2.0","https://commons.wikimedia.org/wiki/File%3AScoria_(Holocene,_1200s_A.D.%3B_crater_of_Stampar_Volcano,_Reykjanes_Peninsula,_Iceland)_5.jpg"],["Quartzose pebbles (clasts in a Pleistocene lacustrine deposit; west of Givens, Ohio, USA).jpg","James St. John","CC BY 2.0","https://commons.wikimedia.org/wiki/File%3AQuartzose_pebbles_(clasts_in_a_Pleistocene_lacustrine_deposit%3B_west_of_Givens,_Ohio,_USA).jpg"],["Natural vintage background with small stones (54033076886).jpg","AS Photography","CC BY 4.0","https://commons.wikimedia.org/wiki/File%3ANatural_vintage_background_with_small_stones_(54033076886).jpg"]];
+try { if (typeof SERVER_BOOT !== 'undefined' && SERVER_BOOT.web) P3.base = SERVER_BOOT.web + 'plant/'; } catch (e) {}   // GAS 版は、アプリ版の住所から読む
+try { P3.small = Math.min(screen.width, screen.height) < 700 || (navigator.deviceMemory || 8) <= 4; } catch (e) {}
+// 写真が読めたら、取りおいた前の絵をすてて描き直す
+function p3fresh(k) {
+  if (k === 'wood' || k === 'stone' || k === 'grain') { for (const n of [...LAYERS.keys()]) if (String(n).startsWith('deco') || (k === 'grain' && /^(sub|front)#/.test(n))) LAYERS.delete(n); }
+  else { CARPET.clear(); MOSS.clear(); PSTAT.m.clear(); if (G) G.pspr = null; }
+}
+function p3set(on) { P3.on = on; p3fresh('grain'); p3fresh('leaf'); }
+// 絵を描く部品（GPU）が落ちたとき（draw.html の dropPictures から）
+function p3reset() { P3.gl = P3.cv = P3.sh = null; P3.mesh.clear(); P3.retry = 0; }
+
+// ---- 流木の木はだ・石のはだ ----
+// 写真の四角 (x0, y0, w, h) を、細かさごと（1/2・1/4…）に、色の比（平均を1として）と、明るさのかたむきにして持つ（4096 で1）
+function p3levels(D, W, x0, y0, w0, h0, M, n) {
+  const a0 = new Float32Array(w0 * h0 * 3); for (let y = 0; y < h0; y++) for (let x = 0; x < w0; x++) for (let k = 0; k < 3; k++) a0[(y * w0 + x) * 3 + k] = D[((y + y0) * W + x + x0) * 4 + k];
+  const half = m => { const w = m.w >> 1, h = m.h >> 1, a = new Float32Array(w * h * 3); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) for (let k = 0; k < 3; k++) { const i = (y * 2 * m.w + x * 2) * 3 + k; a[(y * w + x) * 3 + k] = (m.a[i] + m.a[i + 3] + m.a[i + m.w * 3] + m.a[i + m.w * 3 + 3]) / 4; } return { w, h, a }; };
+  if (!M) { M = [0, 0, 0, 0]; for (let i = 0; i < a0.length; i += 3) for (let k = 0; k < 3; k++) M[k] += a0[i + k] / (a0.length / 3); M[3] = (M[0] + M[1] + M[2]) / 3; }
+  const fin = m => {   // 5つ組：赤・緑・青の比、横のかたむき、たてのかたむき
+    const { w, h, a } = m, o = new Int16Array(w * h * 5), L = (x, y) => { const i = (((y + h) % h) * w + (x + w) % w) * 3; return (a[i] + a[i + 1] + a[i + 2]) / 3 / M[3]; };
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * 3, j = (y * w + x) * 5; for (let k = 0; k < 3; k++) o[j + k] = Math.min(7.9, a[i + k] / M[k]) * 4096; o[j + 3] = (L(x + 1, y) - L(x - 1, y)) * 2048; o[j + 4] = (L(x, y + 1) - L(x, y - 1)) * 2048; }
+    return { w, h, d: o };
+  };
+  let m = { w: w0, h: h0, a: a0 }; const R = []; for (let l = 0; l < (n || 6); l++) { R.push(fin(m)); if (m.w < 4 || m.h < 4) break; m = half(m); } R.M = M; return R;
+}
+function p3px(im) { const W = im.naturalWidth, H = im.naturalHeight, c = makeCanvas(W, H), g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0); return { W, H, D: g.getImageData(0, 0, W, H).data }; }
+function p3wood(im) { const { W, H, D } = p3px(im), n = H, T = p3levels(D, W, 0, 0, n, n); return { T, K: p3levels(D, W, n, 0, Math.round(n / 3), n / 2, T.M), n, out: new Float32Array(5) }; }
+// 写真の (u, v)（0〜1 でくりかえす）を、細かさ l で読んで o に足す（k：重さ。fv：たてを裏返したとき -1）
+function p3pick(S, l, u, v, k, o, fv) {
+  const m = S[l], w = m.w, h = m.h, d = m.d; k /= 4096; u = (u - Math.floor(u)) * w; v = (v - Math.floor(v)) * h;
+  const x = u | 0, y = v | 0, a = u - x, b = v - y, x1 = x + 1 >= w ? 0 : x + 1, y1 = y + 1 >= h ? 0 : y + 1;
+  const A = (y * w + x) * 5, B = (y * w + x1) * 5, C = (y1 * w + x) * 5, E = (y1 * w + x1) * 5, p = (1 - a) * (1 - b) * k, q = a * (1 - b) * k, r = (1 - a) * b * k, s = a * b * k;
+  for (let i = 0; i < 4; i++) o[i] += d[A + i] * p + d[B + i] * q + d[C + i] * r + d[E + i] * s;
+  o[4] += (d[A + 4] * p + d[B + 4] * q + d[C + 4] * r + d[E + 4] * s) * fv;
+}
+const P3CM = 9.4;   // 木はだの写真1枚の、本物の大きさ（cm）
+// 枝 bi の、まわり A・長さ B（cm）の木はだ。ppc：画面の1cmの画素。knots：ふし。kz：ふしの形 [まわりのずれ, 長さのずれ, 大きさ]
+//   もどり：[赤, 緑, 青（1が平均）, 長さの向きのかたむき, まわりの向きのかたむき]（かたむきは cm あたり）
+function p3woodAt(A, B, bi, so, ppc, smooth, kz) {
+  const Wd = P3.wood, o = Wd.out, q = Wd.n / P3CM, l = clamp(Math.round(Math.log2(q / Math.max(1, ppc)) - 0.15), 0, 5); o.fill(0);
+  const tw = Math.sin(bi * 2.7 + so) * 0.16, A2 = A * (smooth ? 0.8 : 1) + B * tw + 0.3 * pn(B * 0.22 + so, A * 0.25 + bi * 3.3), B2 = B * (smooth ? 0.6 : 1);
+  // 2か所の木はだを、大きなむらで入れかえる（同じもようのくりかえしが見えない）
+  const k = sst(-0.12, 0.12, pn(B * 0.21 + bi * 1.9 + so, A2 * 0.3 + 7)), ou = bi * 0.371 + so * 0.13, ov = bi * 0.613 + so * 0.29;
+  if (k < 1) p3pick(Wd.T, l, B2 / P3CM + ou, A2 / P3CM + ov, 1 - k, o, 1);
+  if (k > 0) p3pick(Wd.T, l, B2 / P3CM * 0.87 + ou + 0.43, -A2 / P3CM * 0.87 + ov + 0.31, k, o, -1);
+  if (kz) {
+    const u = kz[1] / (kz[2] * 2.1), v = kz[0] / (kz[2] * 1.7), e = u * u + v * v, w = sst(1, 0.45, e);
+    if (w > 0) { for (let i = 0; i < 5; i++) o[i] *= 1 - w; p3pick(Wd.K, clamp(l - 1, 0, 5), 0.5 + u * 0.48, 0.5 + v * 0.48, w, o, 1); }
+  }
+  const s = q / (1 << l) * 0.045; o[3] = clamp(o[3] * s, -1.4, 1.4); o[4] = clamp(o[4] * s, -1.4, 1.4);
+  return o;
+}
+
+// ---- 石：形も、はだの写真の使い方も、1つずつちがう立体（WebGL は使わない。1回だけ描いて取りおく） ----
+//   形：まん中からの長さを向きごとに決めた立体を 1〜3こ重ねる。青龍石＝でたらめな向きの平らな面で切ったもの＋たてのみぞ＋層の段、溶岩石＝こぶと穴、川石＝少しゆがんだ丸
+//   はだ：3つの向き（横・上・前）から写真をはって、面の向きで混ぜる。写真の明るさのかたむきで、でこぼこをつける
+async function p3stone(im) {
+  const { W, H, D } = p3px(im), q = W / 2048, o = {}, nap = () => new Promise(ok => setTimeout(ok, 8));
+  for (const k in P3.ST) { const c = P3.ST[k]; o[k] = p3levels(D, W, c[0] * q, c[1] * q, c[2] * q, c[3] * q); await nap(); }
+  return o;
+}
+function p3n3(x, y, z) {   // 立体のなめらかなノイズ（-1〜1）
+  const i = Math.floor(x), j = Math.floor(y), k = Math.floor(z); x -= i; y -= j; z -= k; x = x * x * (3 - 2 * x); y = y * y * (3 - 2 * y); z = z * z * (3 - 2 * z);
+  const h = (a, b, c) => { let n = Math.imul(a, 374761393) + Math.imul(b, 668265263) + Math.imul(c, 1274126177) | 0; n = Math.imul(n ^ n >>> 13, 1103515245); return ((n ^ n >>> 16) & 65535) / 32767.5 - 1; };
+  const e = (c) => { const p = h(i, j, c), q = h(i + 1, j, c), r = h(i, j + 1, c), s = h(i + 1, j + 1, c); return (p + (q - p) * x) * (1 - y) + (r + (s - r) * x) * y; };
+  return e(k) * (1 - z) + e(k + 1) * z;
+}
+const P3SK = {
+  seiryu: { cell: ['seiryu', 'lime'], cm: [11, 14], bump: 0.8, ct: 0.72, col: [[126, 132, 136], [138, 140, 139], [112, 118, 123], [146, 149, 148], [130, 130, 125], [104, 109, 112]], sat: 0.5, gain: 1.1, spec: 1.5, gl: 16 },
+  lava: { cell: ['lava', 'scoria'], cm: [6, 8], bump: 1.15, ct: 0.95, col: [[98, 74, 66], [84, 64, 59], [112, 88, 78], [70, 60, 58], [94, 68, 58]], sat: 0.6, gain: 1, spec: 5, gl: 16 },
+  river: { cell: null, cm: [1, 1], bump: 0.35, ct: 0.9, col: [[134, 124, 108], [112, 110, 104], [148, 136, 118], [98, 96, 92], [140, 116, 92], [120, 122, 122]], sat: 0.5, gain: 1.04, spec: 18, gl: 24 }
+};
+// 形：[まん中 x, y, z, 長さの関数(向き) → 点（cm）, くぼみ] の並び
+function p3form(kind, W, H, Dz, r) {
+  const L = [], so = r() * 90, sg = Math.min(W, H * 1.3);
+  const lobe = (cx, cz, w, h, dz) => {
+    const o1 = r() * 50, lean = (r() - 0.5) * 0.5, pk = 0.2 + r() * 0.5; let f;
+    if (kind === 'seiryu') {
+      const P = []; for (let i = 0, n = 10 + r() * 9; i < n; i++) { const a = r() * 6.283, y = -0.25 + r() * 1.15, q = Math.sqrt(Math.max(0, 1 - y * y)); P.push(Math.cos(a) * q, y, Math.sin(a) * q, 0.6 + r() * 0.42); }
+      for (const v of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, 0, 1], [0, 0, -1], [0, -1, 0]]) P.push(v[0], v[1], v[2], 0.86 + r() * 0.16);
+      const ga = 0.35 + r() * 0.5, gd = 0.09 + r() * 0.07, sa = (r() - 0.5) * 1.5, sx = Math.sin(sa), sy = Math.cos(sa), sf = (2.2 + r() * 2.6) / sg * 2, sd = 0.02 + r() * 0.035, gt = (r() - 0.5) * 0.9;
+      f = (x, y, z, o) => {
+        let s = 0; for (let i = 0; i < P.length; i += 4) { const d = (x * P[i] + y * P[i + 1] + z * P[i + 2]) / P[i + 3]; if (d > 0.4) s += Math.pow(d, 24); }
+        let R = Math.pow(s, -1 / 24); const X = x * R * w / sg * 3.2 + so, Y = y * R * h / sg * 3.2 + o1, Z = z * R * dz / sg * 3.2;
+        const g1 = Math.abs(p3n3((X + Y * gt) * 1.15, Y * ga * 0.6, Z * 1.15)), g2 = Math.abs(p3n3((X + Y * gt) * 2.7 + 9, Y * ga * 1.4, Z * 2.7)), c1 = Math.pow(1 - g1, 7), c2 = Math.pow(1 - g2, 6);
+        const st = (X * sx + Y * sy) * sf * sg / 6.4 + p3n3(X * 0.6, Y * 0.6, Z * 0.6 + 5) * 1.1, fr = st - Math.floor(st), m = clamp(p3n3(X * 0.7 + 30, Y * 0.7, Z * 0.7) * 2 + 0.7, 0, 1);
+        const bite = Math.max(0, p3n3(X * 0.95 + 60, Y * 0.95, Z * 0.95) - 0.22);
+        R *= 1 - c1 * gd - c2 * gd * 0.4 + (fr * fr - 0.4) * sd * 1.6 * m + p3n3(X * 4.6, Y * 4.6, Z * 4.6) * 0.022 + p3n3(X * 9, Y * 9, Z * 9) * 0.01 - bite * 0.34;
+        o[3] = 1 - c1 * 0.55 - c2 * 0.25 - Math.min(0.35, bite * 1.1) - (fr < 0.14 ? (0.14 - fr) * 2 * m : 0);
+        return R * (1 + pk * Math.max(0, y) * Math.max(0, y) * 0.28);
+      };
+    } else if (kind === 'lava') {
+      const q = 1.2 + r() * 0.9;
+      f = (x, y, z, o) => {
+        const a = p3n3(x * q + so, y * q + o1, z * q), b = p3n3(x * q * 2.3 + 7 + so, y * q * 2.3, z * q * 2.3 + o1), c = p3n3(x * 9 + so, y * 9 + o1, z * 9), p = Math.max(0, p3n3(x * 5.5 + o1, y * 5.5, z * 5.5 + so) - 0.3);
+        o[3] = 1 - Math.min(0.5, p * 1.6) + Math.min(0, b) * 0.22; return 0.86 + a * 0.2 + b * 0.11 + c * 0.035 - p * 0.3;
+      };
+    } else {
+      const e = 1.9 + r() * 0.8, a = (r() - 0.5) * 1.1, ca = Math.cos(a), sa = Math.sin(a), b = (r() - 0.5) * 0.42, hi = 0.82 + r() * 0.36, q = 0.05 + r() * 0.08;
+      f = (x, y, z, o) => { const X = x * ca - y * sa, Y = x * sa + y * ca; o[3] = 1; return (0.95 + p3n3(x * 1.3 + so, y * 1.3, z * 1.3 + o1) * q + p3n3(x * 3 + so, y * 3, z * 3 + o1) * 0.018 + X * b) * (1 + (hi - 1) * Math.abs(y)) / Math.pow(Math.pow(Math.abs(X), e) + Math.pow(Math.abs(Y), e) + Math.pow(Math.abs(z), e), 1 / e); };
+    }
+    L.push({ cx, cz, w, h, dz, f, lean: kind === 'river' ? 0 : lean });
+  };
+  if (kind === 'river') lobe(0, 0, W * 0.5, H * 0.64, Dz * 0.5);
+  else {
+    const n = kind === 'seiryu' ? (r() < 0.25 ? 1 : r() < 0.6 ? 2 : 3) : (r() < 0.6 ? 1 : 2), sd = r() < 0.5 ? -1 : 1;
+    const mx = n > 1 ? sd * W * (0.04 + r() * 0.1) : 0; lobe(mx, 0, W * (n > 1 ? 0.38 : 0.47), H, Dz * 0.5);
+    if (n > 1) lobe(-sd * W * (0.2 + r() * 0.08), -Dz * (r() * 0.16), W * (0.24 + r() * 0.07), H * (0.4 + r() * 0.35), Dz * 0.4);
+    if (n > 2) lobe(sd * W * (0.28 + r() * 0.06), -Dz * (0.06 + r() * 0.16), W * (0.17 + r() * 0.06), H * (0.24 + r() * 0.3), Dz * 0.32);
+  }
+  return L;
+}
+function p3rock(g, G, R, t, kind) {
+  const res = g.getTransform().a, r = rng32((R.seed ^ 0x9e37) >>> 0), K = P3SK[kind], ST = P3.stone, W = R.w, H = R.h;
+  const Dz = Math.max(W * 0.35, Math.min(W * (0.62 + r() * 0.3), (R.z - 0.15) * 2, (G.d - R.z) * 2.4)), LB = p3form(kind, W, H, Dz, r), y0 = G.subAt(R.x, R.z), sink = kind === 'river' ? H * 0.36 : H * 0.02;
+  // 点の場所（cm と画面）
+  const NU = 190, NV = 84, o4 = [0, 0, 0, 1], M = []; let X0 = 1e9, X1 = -1e9, Y0 = 1e9, Y1 = -1e9;
+  for (const l of LB) {
+    const n = (NU + 1) * (NV + 1), P = new Float32Array(n * 3), S = new Float32Array(n * 2), N = new Float32Array(n * 3), C = new Float32Array(n);
+    for (let j = 0, i = 0; j <= NV; j++) { const a = Math.min(1, j / NV) * 2.2, cy = Math.cos(a), sy = Math.sin(a); for (let u = 0; u <= NU; u++, i++) {
+      const b = (u % NU) / NU * 6.28318, x = sy * Math.sin(b), z = -sy * Math.cos(b), q = l.f(x, cy, z, o4);
+      const py = cy * q * l.h, px = R.x + l.cx + x * q * l.w + l.lean * py * 0.5, pz = clamp(R.z + l.cz + z * q * l.dz, 0.1, G.d - 0.05), wy = y0 + sink + py, pp = G.proj(px, wy, pz);
+      P[i * 3] = px; P[i * 3 + 1] = wy; P[i * 3 + 2] = pz; C[i] = o4[3]; S[i * 2] = pp.X; S[i * 2 + 1] = pp.Y;
+      if (wy > y0 - 1.5) { if (pp.X < X0) X0 = pp.X; if (pp.X > X1) X1 = pp.X; if (pp.Y < Y0) Y0 = pp.Y; if (pp.Y > Y1) Y1 = pp.Y; }
+    } }
+    const I = (j, u) => j * (NU + 1) + u;
+    for (let j = 0; j < NV; j++) for (let u = 0; u < NU; u++) {   // 面の向き
+      const a = I(j, u) * 3, b = I(j, u + 1) * 3, c = I(j + 1, u) * 3, e = I(j + 1, u + 1) * 3, ax = P[e] - P[a], ay = P[e + 1] - P[a + 1], az = P[e + 2] - P[a + 2], bx = P[c] - P[b], by = P[c + 1] - P[b + 1], bz = P[c + 2] - P[b + 2];
+      const nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx, m = 1 / (Math.sqrt(Math.hypot(nx, ny, nz)) + 1e-9); for (const k of [a, b, c, e]) { N[k] += nx * m; N[k + 1] += ny * m; N[k + 2] += nz * m; }
+    }
+    for (let j = 0; j <= NV; j++) { const a = I(j, 0) * 3, b = I(j, NU) * 3; for (let k = 0; k < 3; k++) N[a + k] = N[b + k] = N[a + k] + N[b + k]; }
+    let ux = 0, uy = 0, uz = 0; for (let u = 0; u < NU; u++) { const a = I(0, u) * 3; ux += N[a]; uy += N[a + 1]; uz += N[a + 2]; } for (let u = 0; u <= NU; u++) { const a = I(0, u) * 3; N[a] = ux; N[a + 1] = uy; N[a + 2] = uz; }
+    M.push({ P, S, N, C });
+  }
+  if (!(X1 > X0)) return false;
+  const gz = (SUB_LOOK[t.sub] || SUB_LOOK.oiso).size * G.ppc, q = Math.min(res * ((X1 - X0) * res < 280 ? 1.5 : 1), 620 / (X1 - X0 + 1), 620 / (Y1 - Y0 + 1)), bx = X0 - gz * 1.5 - 2, by = Y0 - 3, bw = X1 - X0 + gz * 3 + 4, bh = Y1 - Y0 + gz * 2 + 6, cw = Math.ceil(bw * q), ch = Math.ceil(bh * q), n = cw * ch;
+  // 手前の面をえらぶ
+  const ZB = new Float32Array(n).fill(1e9), A = new Float32Array(n * 7);
+  for (const { P, S, N, C } of M) {
+    const tri = (a, b, c) => {
+      const ax = (S[a * 2] - bx) * q, ay = (S[a * 2 + 1] - by) * q, ex = (S[b * 2] - bx) * q, ey = (S[b * 2 + 1] - by) * q, cx = (S[c * 2] - bx) * q, cy = (S[c * 2 + 1] - by) * q, ar = (ex - ax) * (cy - ay) - (ey - ay) * (cx - ax);
+      if (ar >= -1e-7) return; const i0 = Math.max(0, Math.ceil(Math.min(ax, ex, cx) - 0.5)), i1 = Math.min(cw - 1, Math.floor(Math.max(ax, ex, cx) - 0.5 + 1e-4)), j0 = Math.max(0, Math.ceil(Math.min(ay, ey, cy) - 0.5)), j1 = Math.min(ch - 1, Math.floor(Math.max(ay, ey, cy) - 0.5 + 1e-4));
+      for (let y = j0; y <= j1; y++) for (let x = i0; x <= i1; x++) {
+        const u = x + 0.5, v = y + 0.5, w1 = ((u - ax) * (cy - ay) - (v - ay) * (cx - ax)) / ar, w2 = ((ex - ax) * (v - ay) - (ey - ay) * (u - ax)) / ar, w0 = 1 - w1 - w2; if (w0 < -1e-4 || w1 < -1e-4 || w2 < -1e-4) continue;
+        const z = P[a * 3 + 2] * w0 + P[b * 3 + 2] * w1 + P[c * 3 + 2] * w2, i = y * cw + x; if (z >= ZB[i]) continue;
+        ZB[i] = z; const k = i * 7; for (let d = 0; d < 2; d++) A[k + d] = P[a * 3 + d] * w0 + P[b * 3 + d] * w1 + P[c * 3 + d] * w2; for (let d = 0; d < 3; d++) A[k + 2 + d] = N[a * 3 + d] * w0 + N[b * 3 + d] * w1 + N[c * 3 + d] * w2; A[k + 5] = C[a] * w0 + C[b] * w1 + C[c] * w2;
+      }
+    };
+    for (let j = 0; j < NV; j++) for (let u = 0; u < NU; u++) { const a = j * (NU + 1) + u, b = a + 1, c = a + NU + 1, e = c + 1; if (j) tri(a, c, b); tri(b, c, e); if (j) tri(a, b, c); tri(b, e, c); }
+  }
+  // 砂利にうまったところを消す
+  const sub = []; for (let i = 0; i <= 24; i++) sub.push(G.subAt(clamp(R.x + (i / 12 - 1) * W * 0.8, 0, G.w), R.z));
+  for (let i = 0; i < n; i++) if (ZB[i] < 1e8) { const k = i * 7, s = clamp((A[k] - R.x) / (W * 0.8) * 12 + 12, 0, 23.99), a = s | 0, yy = A[k + 1] - (sub[a] + (sub[a + 1] - sub[a]) * (s - a)); A[k + 6] = yy; if (yy < 0) ZB[i] = 1e9; }
+  // くぼみのかげ：まわりより奥にあるところは暗い
+  const J = new Float32Array((cw + 1) * (ch + 1)), Jn = new Float32Array((cw + 1) * (ch + 1));
+  for (let y = 0; y < ch; y++) { let a = 0, b = 0; for (let x = 0; x < cw; x++) { const z = ZB[y * cw + x]; if (z < 1e8) { a += z; b++; } J[(y + 1) * (cw + 1) + x + 1] = J[y * (cw + 1) + x + 1] + a; Jn[(y + 1) * (cw + 1) + x + 1] = Jn[y * (cw + 1) + x + 1] + b; } }
+  const avg = (x, y, e) => { const a = Math.max(0, x - e), b = Math.min(cw, x + e + 1), c = Math.max(0, y - e), d = Math.min(ch, y + e + 1), w = cw + 1; return (J[d * w + b] - J[c * w + b] - J[d * w + a] + J[c * w + a]) / Math.max(1, Jn[d * w + b] - Jn[c * w + b] - Jn[d * w + a] + Jn[c * w + a]); };
+  // 色：写真のはだ
+  const im = new ImageData(cw, ch), d = im.data, rot = kind === 'seiryu' ? (r() < 0.25 ? 1.57 : 0) + (r() - 0.5) * 1.3 : r() * 6.28, ca = Math.cos(rot), sa = Math.sin(rot), fl = r() < 0.5 ? -1 : 1, mix0 = kind === 'seiryu' ? 0.35 + r() * 1.1 : r() * 1.5 - 0.25, off = []; for (let i = 0; i < 12; i++) off.push(r());
+  const ck = K.cell || ['peb' + Math.floor(r() < 0.7 ? 8 + r() * 8 : r() * 8)], T = ck.map(k => ST[k]), CMx = K.cm.map((c, i) => c * (0.85 + r() * 0.35) * (kind === 'river' ? 1 : clamp(W / 11, 0.8, 1.35))), lv = T.map((m, i) => clamp(Math.round(Math.log2((kind === 'river' ? m[0].w / W / 1.1 : m[0].w / CMx[i]) / (G.ppc * G.proj(R.x, y0, R.z).s * q)) - 0.2), 0, m.length - 1));
+  const c0 = K.col[Math.floor(r() * K.col.length)], lum = 0.88 + r() * 0.26, hue = (r() - 0.5) * 0.04, sat = K.sat * (0.6 + r() * 0.6), own = kind === 'river' ? 0.2 + r() * 0.6 : 0, pm0 = T[0].M, gry = kind === 'river' && +ck[0].slice(3) > 7, pm = [0, 1, 2].map(i => (gry ? pm0[3] * [1.03, 1, 0.95][i] : pm0[i] * 0.55 + pm0[3] * 0.45)), o = new Float32Array(5), E1 = Math.max(2, Math.round(W * G.ppc * q * 0.02)), E2 = Math.max(3, Math.round(W * G.ppc * q * 0.07)), vn = r() * 40, vk = kind === 'seiryu' ? r() : 0, rw = kind === 'river';
+  const B = c0.map((c, i) => (c * (1 - own) + pm[i] * 0.82 * own) * lum * (1 + (i ? i === 2 ? -hue : 0 : hue))), al = new Uint8Array(n), U = (a, b, k) => { const m = T[k], cm = CMx[k], e = off.length; return [m, cm, e]; };
+  for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) {
+    const i = y * cw + x, z = ZB[i]; if (z > 1e8) continue; const k = i * 7, px = A[k] - R.x, py = A[k + 1] - y0, pz = z - R.z; let nx = A[k + 2], ny = A[k + 3], nz = A[k + 4], l = 1 / (Math.hypot(nx, ny, nz) + 1e-9); nx *= l; ny *= l; nz *= l;
+    let cr = 0, cg = 0, cb = 0, gx = 0, gy = 0, gz2 = 0;
+    const take = (a, b, w, ax) => {   // ax：0＝横・1＝上・2＝前から見た写真
+      const ua = (a * ca + b * sa) * fl, va = -a * sa + b * ca, m = T.length > 1 ? clamp((p3n3(px / W * 2.6 + vn, py / W * 2.6, pz / W * 2.6) * 0.8 + mix0 - 0.5) * 3 + 0.5, 0, 1) : 0;
+      for (let s = 0; s < T.length; s++) {
+        const wt = w * (s ? m : 1 - m); if (wt < 0.02) continue; const cm = CMx[s]; o.fill(0); p3pick(T[s], lv[s], ua / cm + off[ax * 2 + s * 6], va / cm + off[ax * 2 + 1 + s * 6], 1, o, 1);
+        const gs = ck[s] === 'seiryu' ? 0.45 : 1; if (gs < 1) for (let e = 0; e < 3; e++) o[e] = o[e] > 1 ? 1 + (o[e] - 1) * 0.4 : 0.15 + o[e] * 0.85;   // もとの写真の照明のてかりをおさえる
+        cr += o[0] * wt; cg += o[1] * wt; cb += o[2] * wt; const f = T[s][lv[s]].w / cm * 0.1 * wt * gs, gu = clamp(o[3] * f, -1, 1) * fl, gv = clamp(o[4] * f, -1, 1), ga = gu * ca - gv * sa, gb = gu * sa + gv * ca;
+        if (ax === 0) { gz2 += ga; gy -= gb; } else if (ax === 1) { gx += ga; gz2 += gb; } else { gx += ga; gy -= gb; }
+      }
+    };
+    if (rw) {   // 川石：1つの石の写真を、前からそのままはる（少しゆがめる）
+      const wv = p3n3(px / W * 3 + vn, py / W * 3, 1) * 0.05, a0 = px / W * 2 + wv, b0 = -(py - sink) / H / 0.64 - wv, rd = Math.min(1, 0.8 / (Math.hypot(a0, b0) + 1e-6)) * 0.94, a = a0 * Math.min(0.78, rd), b = b0 * Math.min(0.78, rd), u = 0.5 + (a * ca + b * sa) * 0.5 * fl, v = 0.5 + (-a * sa + b * ca) * 0.5; o.fill(0); p3pick(T[0], lv[0], clamp(u, 0.02, 0.98), clamp(v, 0.02, 0.98), 1, o, 1); cr = o[0]; cg = o[1]; cb = o[2]; gx = (o[3] * ca * fl - o[4] * sa) * 2; gy = -(o[3] * sa * fl + o[4] * ca) * 2;
+      const e = 1 + p3n3(px * 8 + vn, py * 8, pz * 8) * 0.05 + p3n3(px * 17 + vn, py * 17, pz * 17) * 0.06; cr *= e; cg *= e; cb *= e;   // こまかいざらざら
+    } else {
+      let wx = Math.pow(Math.abs(nx), 4), wy = Math.pow(Math.abs(ny), 4), wz = Math.pow(Math.abs(nz), 4), s = wx + wy + wz; wx /= s; wy /= s; wz /= s; if (wx < 0.1) wx = 0; if (wy < 0.1) wy = 0; if (wz < 0.1) wz = 0; s = wx + wy + wz;
+      if (wx) take(pz, -py, wx / s, 0); if (wy) take(px, pz, wy / s, 1); if (wz) take(px, -py, wz / s, 2);
+    }
+    nx -= gx * K.bump; ny -= gy * K.bump; nz -= gz2 * K.bump; l = 1 / Math.hypot(nx, ny, nz); nx *= l; ny *= l; nz *= l;
+    const pk = Math.max(cr, cg, cb); if (pk > 1.45) { const e = (1.45 + (pk - 1.45) * 0.25) / pk; cr *= e; cg *= e; cb *= e; } cr = Math.pow(cr, K.ct); cg = Math.pow(cg, K.ct); cb = Math.pow(cb, K.ct); const tn = 1 + p3n3(px / W * 2 + 11 + vn, py / W * 2, pz / W * 2) * 0.12, gm = (cr + cg + cb) / 3; let R1 = B[0] * (gm + (cr - gm) * sat) * tn, G1 = B[1] * (gm + (cg - gm) * sat) * tn, B1 = B[2] * (gm + (cb - gm) * sat) * tn;
+    if (vk > 0.35) {   // 白い方解石のすじ（石ごとに、あるものとないもの）
+      const Q = (px * ca + py * sa) / W * 5, V = (-px * sa + py * ca) / W * 5, w = Math.abs(p3n3(V * 1.5 + Q * 0.16 + vn, pz / W * 4, 3.3) + p3n3(Q * 1.4, V * 1.4, 8.1) * 0.16), e = sst(0.045, 0.012, w) * sst(0, 0.35, p3n3(Q * 0.6, V * 0.6 + vn, 5)) * (vk - 0.2); R1 += (212 - R1) * e; G1 += (214 - G1) * e; B1 += (208 - B1) * e;
+    }
+    const sl = clamp(-A[k + 4] / (Math.hypot(A[k + 2], A[k + 3], A[k + 4]) + 1e-9), 0.04, 1), e1 = clamp(1 - Math.max(0, z - avg(x, y, E1)) * sl / (W * 0.03) * 0.5, 0.5, 1), e2 = clamp(1 - Math.max(0, z - avg(x, y, E2)) * sl / (W * 0.09) * 0.6, 0.45, 1), gr = 0.5 + 0.5 * sst(0, H * 0.16, A[k + 6]), ao = A[k + 5] * e1 * e2 * gr;
+    const df = (0.4 + 0.16 * ny + 0.12 * Math.max(0, -nz)) * ao + 0.92 * Math.max(0, nx * -0.34 + ny * 0.8 - nz * 0.5) * (0.35 + 0.65 * ao), sp = Math.pow(Math.max(0, nx * -0.2 + ny * 0.56 - nz * 0.8), K.gl) * K.spec * ao, j = i * 4;
+    d[j] = R1 * df * K.gain + sp; d[j + 1] = G1 * df * K.gain + sp; d[j + 2] = B1 * df * K.gain + sp; al[i] = 1;
+  }
+  // ふちをなめらかに
+  for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) { const i = y * cw + x; if (!al[i]) continue; let s = 0; for (let b = -1; b < 2; b++) for (let a = -1; a < 2; a++) { const u = x + a, v = y + b; if (u >= 0 && v >= 0 && u < cw && v < ch) s += al[v * cw + u]; } d[i * 4 + 3] = clamp((s - 2.2) / 4.6, 0, 1) * 255; }
+  // 砂利に落ちる影 → 石 → 根もとに少しかぶる砂利
+  const bp = G.proj(R.x, y0, R.z), sw = W * G.ppc * bp.s * 0.6; g.save(); g.translate(bp.X, bp.Y + 1); g.scale(1, 0.24); const sg = g.createRadialGradient(0, 0, sw * 0.4, 0, 0, sw * 1.12); sg.addColorStop(0, 'rgba(0,0,0,0.6)'); sg.addColorStop(0.65, 'rgba(0,0,0,0.3)'); sg.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = sg; g.beginPath(); g.arc(0, 0, sw * 1.12, 0, 6.2832); g.fill(); g.restore();
+  if (P3.grain) {
+    const FS = { res: q, bx0: bx, by0: by, W: cw, Hh: ch, img: im }, lk = SUB_LOOK[t.sub] || SUB_LOOK.oiso, rr = gz * bp.s * q;
+    let pl = 0; for (let x = 0; x < cw; x += Math.max(1.2, rr * 0.3)) { const xi = x | 0; let y = ch - 1; while (y > 0 && !al[y * cw + xi]) y--; if (y < 3) continue; pl = p3n3(x / rr * 0.21 + vn, 1.5, 2); const w = rr * (0.2 + r() * 0.34), far = r() < 0.4 ? r() * 0.9 : 0, c = lk.col[Math.floor(r() * lk.col.length)]; p3grain(FS, x + (r() - 0.5) * rr, y - (r() * 1.1 * (0.5 + pl) - 0.3 - far) * rr, w, w * 0.62, (r() - 0.5) * 0.9, c, t.sub, r, 0.42 + r() * 0.24 + far * 0.2); }
+  }
+  const cv = makeCanvas(cw, ch); cv.getContext('2d').putImageData(im, 0, 0); g.imageSmoothingQuality = 'high'; g.drawImage(cv, bx, by, cw / q, ch / q); return true;
+}
+
+// ---- 砂利：写真から1粒ずつ切りぬいたもの（96種類）を、向き・大きさ・色を変えてならべる ----
+function p3grains(im) {
+  const { W, H, D } = p3px(im), n = W / 12, o = [];
+  for (let i = 0; i < 96; i++) {
+    const x0 = i % 12 * n, y0 = Math.floor(i / 12) * n, m = P3.GR[i], L = []; let a = new Float32Array(n * n * 4), v = 0, c = 0; const M = [0, 0, 0];
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const j = ((y + y0) * W + x + x0) * 4, e = D[j + 3] / 255, k = (y * n + x) * 4; for (let q = 0; q < 3; q++) { a[k + q] = D[j + q] * e; M[q] += a[k + q]; } a[k + 3] = e; c += e; }
+    const l = (M[0] + M[1] + M[2]) / 3 / c; for (let k = 0; k < a.length; k += 4) if (a[k + 3] > 0.9) v += Math.abs((a[k] + a[k + 1] + a[k + 2]) / 3 - l);
+    let w = n; for (;;) { L.push({ w, a }); if (w < 12) break; const h = w >> 1, b = new Float32Array(h * h * 4); for (let y = 0; y < h; y++) for (let x = 0; x < h; x++) for (let q = 0; q < 4; q++) { const j = (y * 2 * w + x * 2) * 4 + q; b[(y * h + x) * 4 + q] = (a[j] + a[j + 4] + a[j + w * 4] + a[j + w * 4 + 4]) / 4; } a = b; w = h; }
+    o.push({ L, k: m[0], M: M.map(q => q / c), l, v: v / c / l });
+  }
+  return { all: o, soft: [...o].sort((a, b) => a.v - b.v).slice(0, 44) };   // soft：もようのうすい粒（砂・ソイル用）
+}
+// 1粒。rw・rh：横・たての半分（画素）。c：色（大磯は写真の色のまま、少し c に寄せる）
+function p3grain(FS, px, py, rw, rh, rot, c, sub, r, amb) {
+  const S = P3.grain, oi = !sub || sub === 'oiso', s = oi ? S.all[Math.floor(r() * 96)] : S.soft[Math.floor(r() * S.soft.length)], fx = r() < 0.5 ? -1 : 1, fy = r() < 0.5 ? -1 : 1, D = FS.img.data, W = FS.W;
+  rh = Math.max(rh, rw * s.k * 0.8) * (oi ? 1 : 1.05); let l = 0; while (l < s.L.length - 1 && s.L[l].w > rw * 4) l++; const m = s.L[l], a = m.a, n = m.w, cs = Math.cos(rot), sn = Math.sin(rot), ex = Math.hypot(rw * cs, rh * sn) * 1.12 + 1, ey = Math.hypot(rw * sn, rh * cs) * 1.12 + 1, sh = rh * 0.34;
+  const own = oi ? 0.55 : sub === 'soil' ? 0 : 0.12, dt = oi ? 1 : sub === 'soil' ? 0.7 : sub === 'white' ? 0.55 : 0.85, cl = (c[0] + c[1] + c[2]) / 3, g0 = oi ? 1.16 : sub === 'soil' ? 1.4 : 1.06, C0 = [0, 1, 2].map(i => ((s.M[i] * (i ? i === 2 ? 0.84 : 0.97 : 1.08)) * own + c[i] * (1 - own)) * g0);
+  const x0 = Math.max(0, Math.floor(px - ex)), x1 = Math.min(W - 1, Math.ceil(px + ex)), y0 = Math.max(0, Math.floor(py - ey)), y1 = Math.min(FS.Hh - 1, Math.ceil(py + ey + sh)), kx = n / 2 / 1.06 / rw * fx, ky = n / 2 / 1.06 / (rh / Math.max(0.3, s.k)) * fy;
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+    const dx = x + 0.5 - px, dy = y + 0.5 - py, u = dx * cs + dy * sn, v = -dx * sn + dy * cs, i = (y * W + x) * 4; let q = u * kx + n / 2 - 0.5, w = v * ky + n / 2 - 0.5, al = 0, R = 0, G1 = 0, B = 0;
+    if (q > 0 && w > 0 && q < n - 1 && w < n - 1) { const a0 = q | 0, b0 = w | 0; q -= a0; w -= b0; const j = (b0 * n + a0) * 4, e = j + n * 4, k1 = (1 - q) * (1 - w), k2 = q * (1 - w), k3 = (1 - q) * w, k4 = q * w; R = a[j] * k1 + a[j + 4] * k2 + a[e] * k3 + a[e + 4] * k4; G1 = a[j + 1] * k1 + a[j + 5] * k2 + a[e + 1] * k3 + a[e + 5] * k4; B = a[j + 2] * k1 + a[j + 6] * k2 + a[e + 2] * k3 + a[e + 6] * k4; al = a[j + 3] * k1 + a[j + 7] * k2 + a[e + 3] * k3 + a[e + 7] * k4; }
+    const t = u / rw, f = v / rh, dk = al < 0.98 ? clamp(1.25 - Math.hypot(dx / (rw * 1.15), (dy - sh * 0.7) / (rh * 1.2)), 0, oi ? 0.3 : 0.18) : 0;   // 下とまわりのすき間の暗さ
+    if (dk > 0 && D[i + 3]) { const k = 1 - dk * 1.3 * (1 - al); D[i] *= k; D[i + 1] *= k; D[i + 2] *= k; } else if (dk > 0 && al < 0.02) continue;
+    if (al < 0.02) continue; const li = (1.02 - dy / ey * 0.34 - (t * t + f * f) * 0.1) * amb, e = 1 / al, r1 = 1 + (R * e / s.M[0] - 1) * dt, r2 = 1 + (G1 * e / s.M[1] - 1) * dt, r3 = 1 + (B * e / s.M[2] - 1) * dt, b = D[i + 3] / 255 * (1 - al), o = al + b;
+    D[i] = (C0[0] * r1 * li * al + D[i] * b) / o; D[i + 1] = (C0[1] * r2 * li * al + D[i + 1] * b) / o; D[i + 2] = (C0[2] * r3 * li * al + D[i + 2] * b) / o; D[i + 3] = o * 255;
+  }
+}
+
+// ---- 水草：葉を立体の面にして描く ----
+//   uB：葉（ロタラは茎）1枚ごとのしなり [先の横のずれ, 手前へのずれ, ひらひら, 長さ]（p3dyn が計算する）。根もとは動かず、先ほど大きく
+const P3VS = `#version 300 es
+layout(location=0) in vec3 aP; layout(location=1) in vec2 aU; layout(location=2) in vec3 aN; layout(location=3) in vec3 aT; layout(location=4) in vec3 aC; layout(location=5) in vec4 aM;
+uniform vec4 uV; uniform vec4 uW; uniform vec4 uG; uniform vec4 uQ; uniform vec3 uS; uniform vec4 uB[32];
+out vec2 vU; out vec3 vN; out vec3 vT; out vec3 vC; out vec2 vA; flat out int vI; out vec2 vP;
+void main(){
+  int li = int(aM.y / 64.0 + 0.001); vI = int(aM.y - 64.0 * float(li) + 0.5) - 1;
+  vec4 b = uB[li]; float y = aM.w, c = pow(max(y, 0.0001), 1.7), q = uW.x * 2.1 - y * 5.0 + aM.z; vec3 p = aP, N = aN;
+  p.x += b.x * c + sin(q) * b.z * y; p.z += b.y * c + cos(q * 0.83) * b.z * y * 0.7;
+  p.y += sin(q * 1.31 + 1.0) * b.z * y * 0.2 - dot(b.xy, b.xy) * c * y * 0.5 / max(b.w, 1.0); p.y = min(p.y, uQ.w);
+  float th = clamp((b.x * 1.7 * pow(max(y, 0.0001), 0.7) - cos(q) * b.z * 5.0 * y) / max(b.w, 1.0), -0.9, 0.9); N = vec3(N.x + N.y * th, N.y - N.x * th, N.z);
+  float s = uG.w / (uG.w - p.z / 1.33);
+  vec2 P = vec2(uG.x + (uQ.x + (p.x - uQ.x) * s) * uG.z, uG.y + (uQ.y - uQ.z - (p.y - uQ.z) * s) * uG.z) + uS.xy;
+  vU = aU; vN = N; vT = aT; vC = aC; vA = aM.xz; vP = aP.xy;
+  gl_Position = vec4((P.x - uV.x) * uV.z - 1.0, 1.0 - (P.y - uV.y) * uV.w, 0.0, 1.0);
+}`;
+const P3FS = `#version 300 es
+precision highp float;
+in vec2 vU; in vec3 vN; in vec3 vT; in vec3 vC; in vec2 vA; flat in int vI; in vec2 vP;
+uniform sampler2D uT; uniform vec3 uM[32]; uniform vec2 uD; uniform vec3 uS; uniform vec4 uK; uniform vec4 uH; uniform float uF;
+out vec4 o;
+float h2(vec2 p){ p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
+float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }
+void main(){
+  vec3 N = normalize(vN), T = normalize(vT), c; float a = 1.0, lum = 1.0;
+  if (vI < 0) {
+    float v = clamp(vU.y, -1.0, 1.0); a = smoothstep(1.0, 0.8, abs(vU.y)); N = normalize(T * v + N * sqrt(1.0 - v * v));
+    if (uS.z > 0.0) { o = vec4(0.0, 0.0, 0.0, a * uS.z * 0.6); return; }
+    c = vC * (0.82 + 0.3 * vn(vec2(vU.x * 9.0, v * 2.0) + vA.y * 7.0)); lum = 1.0;
+  } else {
+    if (uS.z > 0.0) { float s = textureLod(uT, vU, uK.w).a; if (s < 0.02) discard; o = vec4(0.0, 0.0, 0.0, s * uS.z); return; }
+    vec4 t = texture(uT, vU, -0.5); a = clamp((t.a - 0.45) / max(fwidth(t.a), 0.04) + 0.5, 0.0, 1.0); if (a < 0.01) discard;
+    vec3 m = uM[vI]; vec3 r = t.rgb / m; lum = dot(t.rgb, vec3(0.3333)) / dot(m, vec3(0.3333));
+    c = vC * min(pow(mix(r, vec3(lum), uK.x), vec3(uK.y)), vec3(2.3)); lum = min(lum, 2.0);
+    vec2 d = max(fwidth(vU) * 0.5, uD * 0.75);
+    float gx = dot(texture(uT, vU + vec2(d.x, 0.0)).rgb - texture(uT, vU - vec2(d.x, 0.0)).rgb, vec3(0.3333)) / dot(m, vec3(0.3333));
+    float gy = dot(texture(uT, vU + vec2(0.0, d.y)).rgb - texture(uT, vU - vec2(0.0, d.y)).rgb, vec3(0.3333)) / dot(m, vec3(0.3333));
+    vec3 B = cross(N, T); N = normalize(N - (T * gx + B * gy) * uK.z);
+    if (uH.x > 0.02) { float s = vn(vU * vec2(90.0, 46.0) + vA.y * 13.0) * 0.6 + vn(vU * vec2(260.0, 130.0) + vA.y * 5.0) * 0.4; float y = smoothstep(0.16, -0.16, s - uH.x * 1.05); c = mix(c, vec3(0.50, 0.40, 0.12) * (0.55 + 0.5 * lum), y * 0.85); a *= 1.0 - smoothstep(0.10, -0.05, s - (uH.x - 0.62) * 1.2); }
+    if (uH.y > 0.02) { float s = vn(vP * 0.9 + vA.y * 3.0); c = mix(c, vec3(0.27, 0.22, 0.10) * (0.6 + 0.4 * lum), clamp(uH.y * (0.55 + 0.9 * s), 0.0, 0.85)); }
+  }
+  vec3 V = vec3(0.0, 0.0, 1.0); if (N.z < 0.0) N = -N;
+  vec3 L = normalize(vec3(-0.28, 0.86, 0.42)), H = normalize(L + V);
+  float nl = dot(N, L), df = max(nl, 0.0), bk = max(-nl, 0.0);
+  vec3 q = c * (0.30 + 0.17 * N.y + 0.10 * N.z + 0.82 * df) + (c * vec3(1.12, 1.22, 0.55) + vec3(0.02, 0.03, 0.0)) * (bk * 0.72 + 0.06) * uH.z;
+  q += vec3(0.95, 1.0, 0.92) * pow(max(dot(N, H), 0.0), 34.0) * uH.w * (0.4 + 0.6 * lum);
+  q *= vA.x; a *= uF;
+  o = vec4(clamp(q, 0.0, 1.0) * a, a);
+}`;
+function p3init() {
+  if (P3.bad || !P3.on) return false;
+  if (P3.gl && !P3.gl.isContextLost()) return true;
+  if (performance.now() < P3.retry) return false;
+  try {
+    const cv = document.createElement('canvas'); cv.width = 512; cv.height = 512;
+    const gl = cv.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: !window.F3FORCE });
+    if (!gl) { if (++P3.fail < 8 && P3.had) { P3.retry = performance.now() + 2500; return false; } P3.bad = true; return false; }
+    const sh = (ty, src) => { const s = gl.createShader(ty); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
+    const pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, P3VS)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, P3FS)); gl.linkProgram(pr);
+    if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(pr));
+    gl.useProgram(pr); const U = {}; for (const n of ['uV', 'uW', 'uG', 'uQ', 'uB', 'uS', 'uT', 'uM', 'uD', 'uK', 'uH', 'uF']) U[n] = gl.getUniformLocation(pr, n);
+    const im = P3.im.leaf, tx = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tx); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, im); gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LEVEL, P3.small ? 3 : 4); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    const ex = gl.getExtension('EXT_texture_filter_anisotropic'); if (ex) gl.texParameteri(gl.TEXTURE_2D, ex.TEXTURE_MAX_ANISOTROPY_EXT, 8);
+    gl.uniform1i(U.uT, 0); gl.uniform1f(U.uF, 1); gl.uniform2f(U.uD, 1 / im.naturalWidth, 1 / im.naturalHeight);
+    const M = new Float32Array(96); P3.cells.forEach((c, i) => { for (let k = 0; k < 3; k++) M[i * 3 + k] = P3.R[c][5 + k] / 255; }); gl.uniform3fv(U.uM, M);
+    gl.enable(gl.BLEND); gl.enable(gl.SCISSOR_TEST); gl.clearColor(0, 0, 0, 0);
+    P3.gl = gl; P3.cv = cv; P3.U = U; P3.mesh.clear(); P3.had = true;
+    return true;
+  } catch (e) { console.warn('水草の立体の絵を作れませんでした', String(e)); P3.bad = true; return false; }
+}
+// 描ける用意ができているか（写真がまだなら、読みはじめる）
+function p3ok() { if (!P3.on || P3.bad) return false; if (!P3.im.leaf) { P3.need('leaf'); return false; } return p3init(); }
+
+// ---- 形を作る ----  座標は cm：x 右・y 上・z 手前（水槽の z は奥が大きいので、向きを変えて持つ）
+const P3B = { V: new Float32Array(1 << 18), n: 0, it: [], lf: [], li: 0 };
+const P3F = 18, p3v = { sub: (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], cr: (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], dt: (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], nm: a => { const l = Math.hypot(a[0], a[1], a[2]) || 1e-9; return [a[0] / l, a[1] / l, a[2] / l]; }, mix: (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k] };
+function p3begin() { P3B.n = 0; P3B.it = []; P3B.lf = []; P3B.li = 0; }
+// これから作る葉（茎）を1つのまとまりにする。fx：やわらかさ・H：長さ（cm）・hw：はばの半分。まとまりごとに、しなり・魚の前後を決める
+function p3grp(fx, H, hw) { P3B.li = P3B.lf.length; P3B.lf.push({ S: [], fx, H: Math.max(0.5, H), hw, dx: 0, dz: 0, vx: 0, vz: 0, sd: new Map(), w: 1.9 + 1.6 * (1 - Math.min(1, fx)) + (P3B.li * 0.37) % 0.5 }); }
+function p3smp(P, hs, k) { const q = P3B.lf[P3B.li]; if (!q) return; const n = P.length - 1; for (let i = 0; i <= k; i++) { const a = Math.round(n * i / k); q.S.push([P[a][0], P[a][1], -P[a][2], hs ? hs(a) : 0]); } }   // 奥行きは水槽の向き（奥が大きい）
+function p3room(n) { if ((P3B.n + n) * P3F > P3B.V.length) { const a = new Float32Array(Math.max(P3B.V.length * 2, (P3B.n + n) * P3F)); a.set(P3B.V); P3B.V = a; } }
+function p3put(p, u, v, N, T, r, g, b, ao, id, ph, hs) {
+  const V = P3B.V, i = P3B.n++ * P3F; V[i] = p[0]; V[i + 1] = p[1]; V[i + 2] = p[2]; V[i + 3] = u; V[i + 4] = v; V[i + 5] = N[0]; V[i + 6] = N[1]; V[i + 7] = N[2]; V[i + 8] = T[0]; V[i + 9] = T[1]; V[i + 10] = T[2]; V[i + 11] = r; V[i + 12] = g; V[i + 13] = b; V[i + 14] = ao; V[i + 15] = P3B.li * 64 + id + 1; V[i + 16] = ph; V[i + 17] = hs;
+}
+// 葉1枚：まん中の線 P（根もと→先）・半分のはば hw（cm）・おもての向き N0・写真 cell・色 c0→c1
+//   o：flip 左右を返す／cup ふちの反り／wave・wn 波打ち／tw・roll ねじれ／ao0・ao1 明るさ（根もと・先）／hs(i) ゆれの大きさ／u0・u1 写真の使う所／uv(i) 写真の横の場所
+function p3leaf(P, hw, N0, cell, c0, c1, o) {
+  const X = p3v, n = P.length - 1, nv = o.nv || 4, id = P3.cells.indexOf(cell), R = P3.R[cell], [W, H] = P3.AT, st = P3B.n;
+  const u0 = o.u0 || 0, u1 = o.u1 || 1, Q = [], row = [];
+  for (let i = 0; i <= n; i++) {
+    const T = X.nm(X.sub(P[Math.min(n, i + 1)], P[Math.max(0, i - 1)])), s = i / n; let N = X.sub(N0, T.map(v => v * X.dt(N0, T))); if (Math.hypot(...N) < 0.05) N = X.cr(T, [0.3, 0, 1]); N = X.nm(N);
+    const S0 = X.cr(T, N), th = (o.roll || 0) + (o.tw || 0) * s, ct = Math.cos(th), sn = Math.sin(th), S = [0, 1, 2].map(k => S0[k] * ct + N[k] * sn), N1 = [0, 1, 2].map(k => N[k] * ct - S0[k] * sn), w = hw * (o.prof ? o.prof(s) : 1);
+    row.push(T);
+    for (let j = 0; j <= nv; j++) {
+      const v = j / nv * 2 - 1, up = w * ((o.cup || 0) * (v * v - 0.25) + (o.wave || 0) * Math.pow(Math.abs(v), 1.6) * Math.sin(s * (o.wn || 3) * 6.283 + (o.ph || 0) + (v > 0 ? 1.7 : 0)));
+      Q.push([0, 1, 2].map(k => P[i][k] + S[k] * v * w + N1[k] * up));
+    }
+  }
+  let zm = 0; p3room((n + 1) * (nv + 1)); if (!o.ns) p3smp(P, o.hs, n > 5 ? 5 : n);
+  for (let i = 0; i <= n; i++) for (let j = 0; j <= nv; j++) {
+    const at = (a, b) => Q[clamp(a, 0, n) * (nv + 1) + clamp(b, 0, nv)], p = at(i, j), s = i / n, us = o.uv ? o.uv(i) : lerp(u0, u1, s);
+    const N = X.nm(X.cr(X.sub(at(i + 1, j), at(i - 1, j)), X.sub(at(i, j + 1), at(i, j - 1)))), vv = o.flip ? 1 - j / nv : j / nv; zm += p[2];
+    p3put(p, (R[0] + 0.5 + (R[2] - 1) * us) / W, (R[1] + 0.5 + (R[3] - 1) * vv) / H, N, row[i], lerp(c0[0], c1[0], s), lerp(c0[1], c1[1], s), lerp(c0[2], c1[2], s), lerp(o.ao0 == null ? 1 : o.ao0, o.ao1 == null ? 1 : o.ao1, s), id, o.ph || 0, o.hs ? o.hs(i) : 0);
+  }
+  P3B.it.push({ li: P3B.li, z: (o.z == null ? zm / Q.length : o.z), st, n, nv });
+}
+// 茎・柄・根：細い管
+function p3tube(P, r0, r1, c, o) {
+  o = o || {}; const X = p3v, n = P.length - 1, st = P3B.n; let zm = 0, acc = 0; p3room((n + 1) * 2); if (o.sm) p3smp(P, o.hs, o.sm);
+  for (let i = 0; i <= n; i++) {
+    const T = X.nm(X.sub(P[Math.min(n, i + 1)], P[Math.max(0, i - 1)])), S = X.nm(X.cr(T, [0, 0, 1])), N = X.nm(X.cr(S, T)), r = lerp(r0, r1, i / n); if (N[2] < 0) for (let k = 0; k < 3; k++) N[k] = -N[k]; if (i) acc += Math.hypot(...X.sub(P[i], P[i - 1])); zm += P[i][2];
+    const m = Math.max(r, 0.02);
+    for (const v of [-1, 1]) p3put([0, 1, 2].map(k => P[i][k] + S[k] * v * m * 1.15), acc, v * 1.15, N, S, c[0], c[1], c[2], lerp(o.ao0 == null ? 1 : o.ao0, o.ao1 == null ? 1 : o.ao1, i / n), -1, o.ph || 0, o.hs ? o.hs(i) : 0);
+  }
+  P3B.it.push({ li: P3B.li, z: o.z == null ? zm / (n + 1) - 0.05 : o.z, st, n, nv: 1 });
+}
+// 曲がった線：a から b へ。横へ out、先がたれる drop
+function p3arc(a, b, n, bow, drop) { const R = []; for (let i = 0; i <= n; i++) { const s = i / n, k = 4 * s * (1 - s); R.push([0, 1, 2].map(j => a[j] + (b[j] - a[j]) * s + bow[j] * k - (j === 1 ? drop * s * s * s : 0))); } return R; }
+
+// 小さな葉を速く作る（前景草）：まん中 c・向き D・おもて N・長さ l・半分のはば w
+function p3quad(c, D, N, l, w, cell, col, ao0, ao1, z) {
+  const R = P3.R[P3.cells[cell]], [W, H] = P3.AT, st = P3B.n, S = p3v.cr(D, N), p = [0, 0, 0], N2 = [0, 0, 0]; p3room(6);
+  for (let i = 0; i < 3; i++) for (let j = -1; j <= 1; j += 2) {
+    for (let k = 0; k < 3; k++) { p[k] = c[k] + D[k] * l * (i / 2 - 0.5) + S[k] * w * j + (i === 1 ? -N[k] * l * 0.08 : 0); N2[k] = N[k] + D[k] * (i - 1) * -0.3 + S[k] * j * 0.18; }
+    const q = i ? 1 : 0.85; p3put(p, (R[0] + 0.5 + (R[2] - 1) * i / 2) / W, (R[1] + 0.5 + (R[3] - 1) * (j + 1) / 2) / H, N2, D, col[0] * q, col[1] * q, col[2] * q, ao0 + (ao1 - ao0) * i / 2, cell, 0, 0);
+  }
+  P3B.it.push({ li: 0, z, st, n: 2, nv: 1 });
+}
+// できた形を GPU へ（まとまりごとに、奥から順）
+function p3end() {
+  const gl = P3.gl, V = P3B.V, lf = P3B.lf; let ni = 0, k = 0;
+  for (const q of lf) q.z = q.S.length ? q.S.reduce((a, b) => a + b[2], 0) / q.S.length : 0;
+  const gz = li => lf[li] ? (lf[li].fz != null ? lf[li].fz : lf[li].z) : 0, it = P3B.it.sort((a, b) => a.li !== b.li ? gz(b.li) - gz(a.li) || a.li - b.li : a.z - b.z);
+  for (const q of it) ni += q.n * q.nv * 6; if (!ni) return null;
+  const I = new Uint32Array(ni), cmd = [];
+  for (const q of it) { const a = k, w = q.nv + 1; for (let i = 0; i < q.n; i++) for (let j = 0; j < q.nv; j++) { const p = q.st + i * w + j; I[k++] = p; I[k++] = p + 1; I[k++] = p + w; I[k++] = p + 1; I[k++] = p + w + 1; I[k++] = p + w; } const c = cmd[cmd.length - 1]; if (c && c[2] === q.li) c[1] += k - a; else cmd.push([a, k - a, q.li]); }
+  const vao = gl.createVertexArray(), vb = gl.createBuffer(), ib = gl.createBuffer(); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, V.subarray(0, P3B.n * P3F), gl.STATIC_DRAW); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, I, gl.STATIC_DRAW);
+  let off = 0; [3, 2, 3, 3, 3, 4].forEach((c, i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, c, gl.FLOAT, false, P3F * 4, off); off += c * 4; });
+  const m = { vao, vb, ib, ni, cmd, lf, B: new Float32Array(128) }; lf.forEach((q, i) => { if (i < 32) m.B[i * 4 + 3] = q.H; });
+  const b = m.bb = { x0: 1e9, x1: -1e9, y0: 1e9, y1: -1e9, z0: 1e9, z1: -1e9 }; for (const q of lf) for (const a of q.S) { b.x0 = Math.min(b.x0, a[0] - q.hw); b.x1 = Math.max(b.x1, a[0] + q.hw); b.y0 = Math.min(b.y0, a[1] - q.hw); b.y1 = Math.max(b.y1, a[1] + q.hw); b.z0 = Math.min(b.z0, a[2]); b.z1 = Math.max(b.z1, a[2]); }
+  return m;
+}
+function p3free(m) { const gl = P3.gl; if (gl && m) { gl.deleteVertexArray(m.vao); gl.deleteBuffer(m.vb); gl.deleteBuffer(m.ib); } }
+// 描く場所（P3.cv）の大きさ。たりなければ広げる
+function p3size(w, h) { const cv = P3.cv; if (cv.width < w || cv.height < h) { cv.width = Math.max(cv.width, Math.ceil(w / 256) * 256); cv.height = Math.max(cv.height, Math.ceil(h / 256) * 256); } }
+// 形 m を、P3.cv の (rx, ry) に w×h 画素で描く。(x0, y0)：左上の場所（水槽の絵の単位）・s：1単位の画素
+//   part：まとまりごとの「何番目の絵か」。そのまとまりだけ描き、もっと手前の絵のまとまりは「かげ」だけ落とす（分けて描いても、分けないときと同じ絵になる）
+function p3render(m, rx, ry, x0, y0, w, h, s, gq, ppc, L, sick, alg, part, pn, ga) {
+  const gl = P3.gl, U = P3.U, Y = P3.cv.height - ry - h;
+  gl.viewport(rx, Y, w, h); gl.scissor(rx, Y, w, h); gl.clear(gl.COLOR_BUFFER_BIT);
+  gl.uniform4f(U.uV, x0, y0, 2 * s / w, 2 * s / h); gl.uniform4f(U.uW, P3.T, 0, 0, 0); gl.uniform4fv(U.uG, gq[0]); gl.uniform4fv(U.uQ, gq[1]); gl.uniform4fv(U.uB, m.B);
+  gl.uniform4f(U.uK, L.mono, L.con, L.bump, L.blur || 0); gl.uniform4f(U.uH, sick, alg, L.trans, L.gloss);
+  gl.bindVertexArray(m.vao);
+  const leaf = () => { gl.uniform3f(U.uS, 0, 0, 0); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); };
+  if (!L.sh) { leaf(); gl.drawElements(gl.TRIANGLES, m.ni, gl.UNSIGNED_INT, 0); return; }
+  if (ga) {   // 前後が入れかわる途中の葉：うすく重ねる
+    leaf(); for (const [a, n, li] of m.cmd) if (ga[li]) { gl.uniform1f(U.uF, ga[li]); gl.drawElements(gl.TRIANGLES, n, gl.UNSIGNED_INT, a * 4); } gl.uniform1f(U.uF, 1); return;
+  }
+  let any = false;
+  for (const [a, n, li] of m.cmd) {
+    const q = part ? part[li] : 0; if (q < (pn || 0)) continue;
+    if (any) { gl.uniform3f(U.uS, L.sx * ppc, L.sy * ppc, L.sh); gl.blendFuncSeparate(gl.ZERO, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE); gl.drawElements(gl.TRIANGLES, n, gl.UNSIGNED_INT, a * 4); }
+    if (q === (pn || 0)) { leaf(); gl.drawElements(gl.TRIANGLES, n, gl.UNSIGNED_INT, a * 4); any = true; }
+  }
+}
+// 見え方：mono 写真の色を使わない割合・con 写真の濃淡・bump でこぼこ・trans 光のすけ・gloss つや・sh かげ
+const P3LOOK = {
+  sword: { mono: 0.35, con: 1.15, bump: 1.1, trans: 1.0, gloss: 0.16, sh: 0.34, sx: 0.12, sy: 0.4, blur: 3 },
+  anubias: { mono: 0.45, con: 1.1, bump: 1.2, trans: 0.45, gloss: 0.34, sh: 0.5, sx: 0.1, sy: 0.35, blur: 2.6 },
+  javafern: { mono: 0.4, con: 1.05, bump: 1.4, trans: 0.75, gloss: 0.2, sh: 0.4, sx: 0.1, sy: 0.35, blur: 2.6 },
+  vallis: { mono: 0.75, con: 0.8, bump: 0.5, trans: 1.0, gloss: 0.14, sh: 0.26, sx: 0.12, sy: 0.1, blur: 3 },
+  rotala: { mono: 0.8, con: 1.1, bump: 0.5, trans: 1.0, gloss: 0.1, sh: 0.3, sx: 0.08, sy: 0.3, blur: 3 },
+  montecarlo: { mono: 0.75, con: 0.95, bump: 0.6, trans: 0.8, gloss: 0.12, sh: 0 },
+  moss: { mono: 0.75, con: 0.85, bump: 0.3, trans: 0.5, gloss: 0.04, sh: 0.3, sx: 0.0, sy: 0.12, blur: 3 }
+};
+// 水草の種類ごとの形。場所・長さの乱数の順は、前の絵（drawPlant）と同じ（植えてある水草の形があまり変わらないように）
+const P3GROW = {
+  vallis(p, b, r, h, jit, yw, fd) {
+    // 株（ロゼット）がいくつかならぶ。葉は株もとの細い所から出て、外へひらきながら上へのび、水面まで来ると流れにそって横たわる
+    const g = Math.min(1.25, p.g), n = Math.round(6 + g * 16), nc = Math.max(1, Math.round(1.6 + g * 2.6)), top = yw;
+    for (let i = 0; i < n; i++) {
+      const cw = i % nc, bx0 = b[0] + (nc > 1 ? (cw / (nc - 1) - 0.5) * 4.6 : 0) + (h(cw, 31) - 0.5) * 1.4, bz0 = b[2] + (h(cw, 32) - 0.5) * 3, a = h(i, 33) * 6.283, bx = bx0 + Math.cos(a) * 0.22, bz = bz0 + Math.sin(a) * 0.2, by = G.subAt(bx0, bz0) - 0.1;
+      const len = (top - by) * g * (0.5 + r() * 0.62), wid = 0.42 + r() * 0.3, ph = r() * 6, tw = r() * 6, out = (0.7 + r() * 2.6) * Math.min(1, len / 22), bw = (r() - 0.5) * len * 0.05;
+      const N = 18, P = [], hs = []; let lay = false, ox = 0;
+      for (let k = 0; k <= N; k++) { const s = k / N, l = len * s, e = 1 - Math.exp(-l / 7); if (!lay && by + l >= top - 0.3) { lay = true; }
+        const x = bx + Math.cos(a) * out * e + bw * Math.sin(s * 3.1) + Math.sin(s * 5.2 + ph) * 0.22 * Math.min(1, l / 6), z = bz + Math.sin(a) * out * e * 0.6 + Math.sin(s * 3.4 + ph * 2) * 0.35 * Math.min(1, l / 6);
+        if (lay) { const ov = by + l - (top - 0.3); if (!ox) ox = x; P.push([ox + ov * 0.9 * fd, top - 0.3 - Math.min(0.6, ov * 0.04), -(z + ov * 0.1)]); hs.push(Math.min(1.25, l / (top - by))); } else { P.push([x, by + l, -z]); hs.push(l / (top - by)); } }
+      p3grp(1.15, len, wid * 0.6); const dl = 1 + jit(i, 2) * 0.4, dh = jit(i, 1) * 0.09, c = [(0.27 + dh) * dl, 0.42 * dl, 0.12 * dl];
+      p3leaf(P, wid * 0.52, [Math.sin(tw) * 0.8, 0.1, 1], 'vallis', [c[0] * 1.25, c[1] * 1.1, c[2] * 1.7], [c[0] * 0.95, c[1] * 1.05, c[2]], { nv: 2, tw: jit(i, 3) * 4.2, cup: 0.25, ph, hs: k => hs[k], uv: k => k % 2, ao0: 0.4, ao1: 1.05, prof: s => (s > 0.92 ? 0.2 + 0.8 * Math.sqrt((1 - s) / 0.08) : 1) * Math.min(1, 0.42 + s * 5) });
+    }
+  },
+  rotala(p, b, r, h, jit, yw) {
+    const n = Math.round(4 + Math.min(1.6, p.g) * 8), strong = typeof S !== 'undefined' && S && S.gear && S.gear.led2;
+    for (let i = 0; i < n; i++) {
+      const bx = b[0] + (r() - 0.5) * 4.5, bz = b[2] + (r() - 0.5) * 2.5, by = G.subAt(bx, bz), hg = Math.min(yw - by - 0.5, (yw - by) * Math.min(1.6, p.g) * (0.5 + r() * 0.45)), ph = r() * 6, lean = (r() - 0.5) * 0.25, sg = Math.max(5, Math.round(hg / 0.62)), P = [];
+      for (let k = 0; k <= sg; k++) { const s = k / sg; P.push([bx + lean * hg * s * s + Math.sin(s * 5 + ph) * 0.12, by + hg * s, -(bz + Math.sin(s * 4 + ph * 1.7) * 0.2)]); }
+      const hs = k => k / sg; p3grp(0.9, hg, 1.1);
+      p3tube(P, 0.075, 0.04, strong ? [0.50, 0.26, 0.20] : [0.42, 0.42, 0.20], { ph, hs, ao0: 0.5, ao1: 1, z: -bz - 0.4, sm: 6 });
+      for (let k = 1; k <= sg; k++) {
+        const s = k / sg, tip = clamp((s - 0.5) / 0.5, 0, 1), a0 = (k % 2) * 1.571 + ph + k * 0.12, crown = k >= sg - 1, up = crown ? 1.5 : lerp(0.15, 0.6, tip), ln = (1.08 + 0.35 * (1 - tip)) * (crown ? 0.62 : 1) * (0.9 + 0.2 * h(i * 40 + k, 3));
+        const lo = [0.25, 0.38, 0.10], hi = strong ? [0.74, 0.30, 0.22] : [0.52, 0.56, 0.18], c = p3v.mix(lo, hi, Math.pow(tip, 1.3)), d = 0.86 + 0.28 * h(i * 40 + k, 5);
+        for (let m = 0; m < (crown ? 4 : 2); m++) {
+          const a = a0 + m * (crown ? 1.571 : 3.1416), D = p3v.nm([Math.cos(a), up, Math.sin(a)]), q = P[k], e = [q[0] + D[0] * ln, q[1] + D[1] * ln, q[2] + D[2] * ln];
+          p3leaf(p3arc(q, e, 2, [0, 0.06, 0], crown ? 0 : 0.16), ln * 0.205, [-D[0] * up * 0.8, 1, -D[2] * up * 0.8 + 0.25], 'rotala' + Math.floor(h(i * 97 + k * 4 + m, 7) * 4.99), c.map(v => v * d * 0.9), c.map(v => v * d * 1.08), { nv: 2, cup: 0.35, flip: m, ph, hs: () => hs(k), ao0: lerp(0.42, 0.95, s), ao1: lerp(0.62, 1.08, s), ns: 1, z: -bz + D[2] * 0.35 + (h(i * 31 + k, 9) - 0.5) * 0.2 });
+        }
+      }
+    }
+  },
+  sword(p, b, r, h, jit) {
+    const n = Math.round(5 + Math.min(1.25, p.g) * 7), B = [b[0], b[1], -b[2]];
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + r() * 0.6, len = (6 + r() * 6) * Math.min(1.25, p.g) * (G.h / 24), pet = len * 0.35, ox = Math.cos(a), oz = -Math.sin(a);   // oz：手前が正
+      const md = [B[0] + ox * pet * 0.45, B[1] + pet * 0.85, B[2] + oz * pet * 0.3], tp = [md[0] + ox * len * 0.55, md[1] + len * (0.55 + r() * 0.25), md[2] + oz * len * 0.25]; r(); r();
+      const ph = a * 3, k = 1 + jit(i, 2) * 0.28, old = h(i, 8) < 0.22 ? 1 : 0, c = [(0.265 + jit(i, 1) * 0.07 + old * 0.06) * k, 0.405 * k, (0.135 - old * 0.03) * k], L = Math.hypot(tp[0] - md[0], tp[1] - md[1], tp[2] - md[2]);
+      const cell = 'sword' + [1, 0, 2, 1, 3, 2][Math.floor(h(i, 6) * 5.99)], wk = cell === 'sword3' ? 0.145 : cell === 'sword1' ? 0.175 : 0.15;
+      p3grp(0.5, pet + L, L * 0.13);
+      p3tube(p3arc([B[0] + ox * 0.15, B[1] - 0.2, B[2] + oz * 0.15], md, 6, [-ox * pet * 0.1, 0, 0], 0), 0.13, 0.09, [c[0] * 1.2, c[1] * 1.05, c[2] * 1.3], { ph, hs: q => q / 6 * 0.3, ao0: 0.45, ao1: 0.8, sm: 2 });
+      p3leaf(p3arc(md, tp, 14, [ox * -0.02 * L, L * 0.05, oz * L * 0.05], L * (0.06 + 0.16 * h(i, 4))), L * wk, [-ox * 0.62, 0.42, 0.75 - oz * 0.25], cell, c.map(v => v * 0.82), c.map((v, q) => v * (q === 2 ? 1 : 1.12)), { nv: 6, flip: h(i, 5) > 0.5, cup: 0.22 + jit(i, 3) * 0.2, wave: cell === 'sword3' ? 0.2 : 0.14, wn: 2.5 + h(i, 9) * 2, ph, roll: jit(i, 7) * 0.9, tw: jit(i, 10) * 0.9, hs: q => 0.3 + q / 14 * 0.7, ao0: 0.62, ao1: 1.06, u0: cell === 'sword0' ? 0.16 : 0.005, u1: cell === 'sword2' ? 0.965 : 0.995, prof: s => s < 0.2 ? 0.12 + 0.88 * Math.sin(s / 0.2 * 1.571) : 1 });
+    }
+  },
+  javafern(p, b, r, h, jit) {
+    const n = Math.round(5 + Math.min(1.25, p.g) * 6), B = [b[0], b[1], -b[2]];
+    p3rhizome(B, 1.3 * Math.min(1, 0.5 + p.g * 0.5), 0.2, [0.16, 0.17, 0.08], h, 7);
+    for (let i = 0; i < n; i++) {
+      const a = (r() - 0.5) * 1.9, len = (6 + r() * 7) * Math.min(1.25, p.g) * (G.h / 24), dz = (r() - 0.5) * 2, k = 1 + (r() - 0.5) * 0.3; r(); r();
+      const oz = jit(i, 1) * 1.5, st = [B[0] + jit(i, 2) * 1.6, B[1] + 0.1, B[2] + jit(i, 3) * 0.5], tp = [st[0] + Math.sin(a) * len * 0.8, st[1] + Math.cos(a) * len * 0.78, st[2] - dz + oz * len * 0.15];
+      const cell = 'fern' + [0, 1, 2, 0, 3][Math.floor(h(i, 6) * 4.99)], c = [0.20 * k, 0.335 * k, 0.085 * k], z = cell === 'fern0';
+      p3grp(0.45, len, len * 0.06); p3leaf(p3arc(st, tp, 14, [Math.sign(a || 1) * len * 0.07, len * 0.06, 0], len * (0.08 + 0.22 * h(i, 4))), len * (z ? 0.082 : 0.062), [-Math.sin(a) * 0.5, 0.35, 0.85 + oz * 0.2], cell, c.map(v => v * 0.78), c.map((v, q) => v * [1.2, 1.15, 0.9][q]), { nv: 4, flip: h(i, 5) > 0.5, cup: 0.18, wave: 0.28, wn: 4 + h(i, 9) * 3, ph: i * 1.7, roll: jit(i, 7) * 1.1, tw: jit(i, 10) * 1.4, hs: q => q / 14, ao0: 0.5, ao1: 1.05, prof: z ? null : s => Math.min(1, 0.3 + s * 4) * (s > 0.8 ? 1 - (s - 0.8) * 2.6 : 1) });
+    }
+  },
+  anubias(p, b, r, h, jit) {
+    const n = Math.round(4 + Math.min(1.25, p.g) * 5), B = [b[0], b[1], -b[2]], gk = Math.min(1.25, p.g);
+    p3rhizome(B, 1.5 * Math.min(1, 0.5 + p.g * 0.5), 0.26, [0.20, 0.25, 0.10], h, 6);
+    for (let i = 0; i < n; i++) {
+      const a = (i / n - 0.5) * 2.6 + (r() - 0.5) * 0.3, len = (2.6 + r() * 1.6) * gk * (G.h / 24), oz = jit(i, 1) * 2; r();
+      const s0 = [B[0] + (i / n - 0.5) * 1.6, B[1] + 0.1, B[2] + jit(i, 2) * 0.4], st = [s0[0] + Math.sin(a) * len * 0.5, s0[1] + Math.cos(a) * len * 0.55 + 0.45, s0[2] + oz * len * 0.22], tp = [st[0] + Math.sin(a) * len * 0.95, st[1] + Math.cos(a) * len * 0.45 - 0.12 * len * Math.abs(Math.sin(a)), st[2] + oz * len * 0.35 + len * 0.18];
+      const k = 1 + jit(i, 3) * 0.35, nw = h(i, 8) < 0.2, c = nw ? [0.26, 0.46, 0.13] : [0.125 * k, 0.285 * k, 0.095 * k], cell = 'anubias' + [2, 1, 0, 2][Math.floor(h(i, 6) * 3.99)];
+      p3grp(0.16, len * 1.6, len * 0.28); p3tube(p3arc(s0, st, 5, [0, 0.12, 0], 0), 0.085, 0.07, [0.24, 0.36, 0.14], { ao0: 0.5, ao1: 0.85, ph: i, hs: q => q / 5 * 0.35, sm: 1 });
+      p3leaf(p3arc(st, tp, 8, [0, len * 0.09, 0], len * 0.12), len * 0.31, [-Math.sin(a) * 0.45, 0.72, 0.62], cell, c.map(v => v * 0.9), c.map(v => v * 1.05), { nv: 6, flip: h(i, 5) > 0.5, cup: -0.16, wave: 0.07, wn: 1.5, ph: i * 2.1, roll: jit(i, 7) * 0.8, tw: jit(i, 10) * 0.4, ao0: 0.72, ao1: 1.05, hs: q => 0.35 + q / 8 * 0.65 });
+    }
+  }
+};
+// 根茎（流木につく水草の、横にはう太い茎）と、下へのびる細い根
+function p3rhizome(B, len, rad, c, h, nr) {
+  const P = []; for (let i = 0; i <= 6; i++) { const s = i / 6 - 0.5; P.push([B[0] + s * len * 2, B[1] + 0.05 + Math.sin(i * 1.3) * 0.06, B[2] + 0.1]); }
+  p3grp(0, 1, rad); p3tube(P, rad, rad * 0.8, c, { ao0: 0.7, ao1: 0.8, sm: 2 });
+  for (let i = 0; i < nr; i++) { const x = B[0] + (h(i, 21) - 0.5) * len * 1.8, l = 0.7 + h(i, 22) * 1.3, sx = (h(i, 23) - 0.5) * 0.9; p3tube([0, 1, 2, 3, 4].map(k => [x + sx * k / 4 + Math.sin(k * 2 + i) * 0.05, B[1] - l * k / 4, B[2] + 0.15]), 0.03, 0.015, [0.30, 0.25, 0.15], { ao0: 0.7, ao1: 0.6 }); }
+}
+// ---- 水の流れ・魚とのふれあい ----
+// 水の流れ（横の速さ。だいたい -1〜1.5）：ろ過器の出口から水面にそって流れ、むこうのガラスで下りて、底をもどる。
+//   強さは、むら（流れの波）が流れにのって通りすぎるように変わる → となりの水草へ順にゆれが伝わる。エアーの泡の柱は水面で左右へ押し分ける
+function p3cur(t, x, y, z, T) {
+  const F = FILTERS[t.filter] || {}, fl = (F.flow || 0) * (1 - (t.dirt || 0) / 220), x0 = t.filter === 'canister' || t.filter === 'sump' ? G.w - 5 : G.outX, dir = x0 < G.w / 2 ? 1 : -1;
+  const ds = Math.abs(x - x0) / G.w, top = Math.exp(-Math.max(0, G.yW - y) / (0.42 * G.h)), near = Math.tanh((x - x0) * dir / 3) * dir;
+  const gu = 0.72 + 0.42 * Math.sin(0.52 * T - dir * x * 0.13 + z * 0.16) + 0.27 * Math.sin(1.17 * T - dir * x * 0.26 + 1.7) + 0.16 * Math.sin(2.3 * T - dir * x * 0.43 + z * 0.3);
+  let u = fl * (near * top * Math.exp(-ds * 1.0) - dir * (1 - top) * 0.3) * gu;
+  if (typeof S !== 'undefined' && S && S.gear && S.gear.air && t.airOn) { const d = x - G.airX; u += Math.tanh(d / 2) * Math.exp(-Math.abs(d) / 9) * top * 0.7 * (0.8 + 0.3 * Math.sin(T * 1.9 + x)); }
+  return u;
+}
+const P3HR = { angel: 0.52, altum: 0.62, discus: 0.42, pearl: 0.26, ram: 0.26, betta: 0.27, arowana: 0.15 };   // 体の高さの半分（全長に対して。ヒレも少し）
+P3.T = 0;
+// 1コマ分：葉1枚ずつのしなり。ばね（もどる力）＋水の流れに押される力＋近くを泳ぐ魚（体が葉をよけさせ、まわりの水が葉を引っぱる）
+function p3dyn(t, G1, dt, live) {
+  if (!P3.gl || !P3.mesh.size || !(dt > 0)) return;
+  const fs = []; for (const f of live) { if (SPECIES[f.sp].crit) continue; const A = ANIM.get(f.id); if (!A || !Number.isFinite(A.x + A.y + A.z + A.yaw)) continue; const cp = Math.cos(A.pitch || 0), v = A.v || 0, ax = Math.cos(A.yaw) * cp, ay = Math.sin(A.pitch || 0), az = Math.sin(A.yaw) * cp; fs.push({ id: f.id, L: f.L, x: A.x, y: A.y, z: A.z, ax, ay, az, vx: ax * v, vz: az * v, hh: (P3HR[f.sp] || 0.15) * f.L, th: f.L * 0.075 + 0.12 }); }
+  const ns = dt > 0.04 ? Math.ceil(dt / 0.034) : 1, h = dt / ns; P3.T += dt;
+  for (const p of t.plants) {
+    const m = P3.mesh.get(p); if (!m) continue;
+    const b = m.bb, nr = fs.filter(f => { const e = f.L * 0.6 + 3; return f.x > b.x0 - e && f.x < b.x1 + e && f.y > b.y0 - e && f.y < b.y1 + e && f.z > b.z0 - e && f.z < b.z1 + e; });
+    m.lf.forEach((q, i) => {
+      if (i > 31 || !q.fx || !q.S.length) return;
+      const tp = q.S[q.S.length - 1], u = p3cur(t, tp[0] + q.dx, tp[1], tp[2], P3.T + q.w), aim = u * q.fx * Math.min(q.H, 30) * 0.12; q.u = u;
+      let fx = 0, fz = 0;
+      for (const f of nr) {
+        let bw = 0, bf = null;   // この魚にいちばん近い葉の場所
+        for (const a of q.S) {
+          const c = Math.pow(Math.max(0, a[3]), 1.7); if (c < 0.02) continue;
+          const px = a[0] + q.dx * c - f.x, py = a[1] - f.y, pz = a[2] + q.dz * c - f.z, al = clamp(px * f.ax + py * f.ay + pz * f.az, -f.L * 0.5, f.L * 0.5), rx = px - f.ax * al, ry = py - f.ay * al, rz = pz - f.az * al;
+          const e = Math.hypot(rx, Math.max(0, Math.abs(ry) - f.hh + f.th), rz), rg = f.th + 0.9 + f.L * 0.14 + q.hw * 0.5, w = (1 - e / rg) * Math.min(1, c * 2.2); if (w > bw) { bw = w; bf = [e, rx, rz, c]; }
+        }
+        if (!bf) continue;
+        const [e, rx, rz, c] = bf, big = clamp(f.L / 4, 0.5, 3), k = bw * 3.6 * big * q.fx;   // まわりの水に引っぱられて、魚の泳ぐほうへ
+        fx += (f.vx - q.vx * c) * k; fz += (f.vz - q.vz * c) * k * 0.6;
+        const tc = f.th + q.hw * 0.3; if (e < tc) { const sd = q.sd.get(f.id), sg = sd ? (sd.s ? -1 : 1) : (rz >= 0 ? 1 : -1), ps = (tc - e) * 90 * Math.max(0.3, q.fx); fz += sg * ps; fx += Math.sign(rx || 1) * ps * 0.35; }   // 体にふれた葉は、体の手前か奥へよける
+      }
+      const k = q.w * q.w, c = 0.95 * q.w, lm = q.H * 0.42;
+      for (let n = 0; n < ns; n++) { q.vx += ((aim - q.dx) * k - q.vx * c + fx) * h; q.vz += (-q.dz * k - q.vz * c + fz) * h; q.dx += q.vx * h; q.dz += q.vz * h; }
+      if (Math.abs(q.dx) > lm) { q.dx = Math.sign(q.dx) * lm; q.vx *= 0.3; } if (Math.abs(q.dz) > lm * 0.5) { q.dz = Math.sign(q.dz) * lm * 0.5; q.vz *= 0.3; }
+      if (!Number.isFinite(q.dx + q.dz + q.vx + q.vz)) q.dx = q.dz = q.vx = q.vz = 0;
+      const B = m.B; B[i * 4] = q.dx; B[i * 4 + 1] = -q.dz; B[i * 4 + 2] = Math.min(q.H, 30) * 0.013 * q.fx * (0.3 + Math.min(1.6, Math.abs(u)) * 1.1); B[i * 4 + 3] = q.H;
+    });
+  }
+}
+
+// ---- 水槽の中の水草をまとめて描く ----
+// 水草1本の形（育ち・場所が変わったときだけ作り直す）
+function p3mesh(t, p, base) {
+  const key = [p.k, p.seed, p.g.toFixed(2), base.map(v => v.toFixed(2)), t.size, Math.round(G.yW * 2), S && S.gear && S.gear.led2 ? 1 : 0].join('|'); let m = P3.mesh.get(p); if (m && m.key === key) { m.used = P3.fr; return m; }
+  p3begin(); const h = (i, k) => hash01(p.seed, i * 7 + 3, k), n = (P3GROW[p.k](p, base, rng32(p.seed), h, (i, k) => h(i, k) - 0.5, G.yW, p3cur(t, base[0], G.yW - 1, base[2], 0) >= 0 ? 1 : -1), p3end()); if (!n) return null;
+  if (m) { if (m.lf.length === n.lf.length) { m.lf.forEach((a, i) => { const b = n.lf[i]; b.dx = a.dx; b.dz = a.dz; b.vx = a.vx; b.vz = a.vz; b.sd = a.sd; }); n.B.set(m.B); } p3free(m); P3.mesh.delete(p); }
+  n.key = key; n.used = P3.fr; P3.mesh.set(p, n); if (P3.mesh.size > 110) for (const [k, v] of P3.mesh) if (v.used < P3.fr - 5) { p3free(v); P3.mesh.delete(k); }
+  return n;
+}
+P3.fr = 0;
+// 写真の葉で描ける水草（plist の中から）を、1回でまとめて描いておき、奥から順にならべる品 [{ z, draw… }] を返す
+//   魚が水草の中にいるときは、その魚より奥の葉・手前の葉に分ける（葉ごとに決める）。前か後ろかは、重なりはじめたときに決めて、はなれるまで変えない
+//   M：水槽の絵 → 画面。F：奥から順の魚（orderFish）。葉と魚の前後は draw.html の sideOf・sideSlot（重なっているあいだは変えない・変わるときは少しずつ）
+function p3scene(t, plist, L, M, cw, ch, F, sickOf) {
+  const out = [], done = new Set(); if (!p3ok()) return { out, done }; P3.fr++;
+  const gq = [new Float32Array([G.TX0, G.TY0, G.ppc, G.f]), new Float32Array([G.w / 2, G.h, G.yEye, G.yW - 0.12])], s0 = Math.abs(M.a) || 1, vx0 = -M.e / s0, vy0 = -M.f / s0, vx1 = (cw - M.e) / s0, vy1 = (ch - M.f) / s0;
+  for (const p of plist) {
+    if (!P3GROW[p.k]) continue; const base = plantBase(t, p, L), m = p3mesh(t, p, base); if (!m) continue; done.add(p);
+    const wood = PLANTS[p.k].where === 'wood', z0 = base[2] - (wood ? 0.6 : 0), bb = m.bb, N = m.lf.length, kp = G.ppc, part = new Int16Array(N), gs = new Map(), hard = new Uint8Array(N);
+    // この水草と重なって見えそうな魚
+    const c0 = G.proj(bb.x0 - 4, bb.y1 + 2, bb.z0), c1 = G.proj(bb.x1 + 4, bb.y0 - 2, bb.z0), c2 = G.proj(bb.x0 - 4, bb.y1 + 2, bb.z1), c3 = G.proj(bb.x1 + 4, bb.y0 - 2, bb.z1), X0 = Math.min(c0.X, c2.X), X1 = Math.max(c1.X, c3.X), Y0 = Math.min(c0.Y, c2.Y), Y1 = Math.max(c1.Y, c3.Y);
+    const nr = []; F.forEach((f, r) => { if (f.x + f.hx > X0 && f.x - f.hx < X1 && f.y + f.hy > Y0 && f.y - f.hy < Y1) nr.push([f, r]); });
+    const lz = m.lf.map(q => q.fx === 0 ? z0 : q.z - (wood ? 0.6 : 0));
+    m.lf.forEach((q, i) => {
+      const C = []; let k0 = 0; for (const f of F) if (f.z > lz[i]) k0++; else break;
+      if (nr.length && q.S.length) {
+        // 画面で見た葉の線（しなったあと）。魚ごとに、いちばん近い所で前後を見る
+        const P = q.S.map(a => { const c = Math.pow(Math.max(0, a[3]), 1.7), z = a[2] + q.dz * c, v = G.proj(a[0] + q.dx * c, a[1], z); return [v.X, v.Y, z, v.s]; }), w = (q.hw + (m.B[i * 4 + 2] || 0)) * kp;
+        for (const [f, r] of nr) {
+          let bd = 1e9, z = 0; const hx = f.hx + w, hy = f.hy + w * 0.5;
+          for (let n = 0; n < P.length; n++) { const a = P[n], b = P[n + 1] || a, ex = (b[0] - a[0]) / hx, ey = (b[1] - a[1]) / hy, qx = (f.x - a[0]) / hx, qy = (f.y - a[1]) / hy, e2 = ex * ex + ey * ey, u = e2 > 0 ? clamp((qx * ex + qy * ey) / e2, 0, 1) : 0, d = Math.hypot(qx - ex * u, qy - ey * u); if (d < bd) { bd = d; z = a[2] + (b[2] - a[2]) * u; } }
+          const s = sideOf(q.sd, f, z - (wood ? 0.6 : 0), bd); if (s) C.push([r, s.a, f]);
+        }
+      }
+      const [k, gh] = sideSlot(C, k0); part[i] = k; hard[i] = C.length ? 1 : 0; if (gh) for (const [r, a, f] of gh) { let o = gs.get(r); if (!o) gs.set(r, o = { f, ga: new Float32Array(N) }); o.ga[i] = a; }
+    });
+    // 魚と重なっていない葉は、となりの葉との前後がくずれないように（奥の葉より先に描かない・手前の葉よりあとに描かない）
+    if (nr.length) { const o = m.cmd.map(a => a[2]); let v = 0; for (const i of o) { if (!hard[i]) part[i] = Math.max(part[i], v); v = Math.max(v, part[i]); } v = 1e4; for (let n = o.length - 1; n >= 0; n--) { const i = o[n]; if (!hard[i]) part[i] = Math.min(part[i], v); v = Math.min(v, part[i]); } }
+    const boxOf = (n, gh) => {
+      let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9, zs = 0, zn = 0;
+      m.lf.forEach((q, i) => { if (gh ? !gh.ga[i] : part[i] !== n) return; zs += lz[i]; zn++; const fl = m.B[i * 4 + 2] + 0.3; for (const a of q.S) { const k = Math.pow(Math.max(0, a[3]), 1.7), P = G.proj(a[0] + q.dx * k, a[1], a[2] + q.dz * k), r = (q.hw + fl + 0.5) * G.ppc * P.s, dn = (q.dx * q.dx + q.dz * q.dz) * k * 0.6 / q.H * G.ppc; x0 = Math.min(x0, P.X - r); x1 = Math.max(x1, P.X + r); y0 = Math.min(y0, P.Y - r); y1 = Math.max(y1, P.Y + r + dn); } });
+      if (N && m.lf[0].fx === 0 && (gh ? gh.ga[0] : part[0] === n)) y1 += 2 * G.ppc;   // 根
+      if (gh) { const f = gh.f; x0 = Math.max(x0, f.x - f.hx * 1.25); x1 = Math.min(x1, f.x + f.hx * 1.25); y0 = Math.max(y0, f.y - f.hy * 1.3); y1 = Math.min(y1, f.y + f.hy * 1.3); }   // 魚の上にもう1回：その魚の四角だけ
+      x0 = Math.max(x0, vx0); y0 = Math.max(y0, vy0); x1 = Math.min(x1, vx1); y1 = Math.min(y1, vy1); if (x1 - x0 < 0.5 / s0 || y1 - y0 < 0.5 / s0) return;
+      const X = Math.max(0, Math.floor(x0 * s0 + M.e)), Y = Math.max(0, Math.floor(y0 * s0 + M.f)), w = Math.min(cw, Math.ceil(x1 * s0 + M.e)) - X, h = Math.min(ch, Math.ceil(y1 * s0 + M.f)) - Y; if (w < 1 || h < 1) return;
+      out.push({ z: wood ? Math.min(z0, zs / zn) : zs / zn, p, m, part, ga: gh ? gh.ga : null, gf: gh ? gh.f : null, n, X, Y, w, h, sk: sickOf(p) });
+    };
+    for (const n of new Set(part)) boxOf(n, null);
+    for (const [r, o] of gs) boxOf(r + 1, o);
+  }
+  if (!out.length) return { out, done };
+  // 1枚の絵につめて、まとめて描く（水草ごとに写すと、そのたびに GPU を待って重い）
+  const W = Math.max(1024, Math.ceil(cw / 256) * 256); let k = 1, H = 0;
+  for (; ;) { let x = 0, y = 0, r = 0; H = 0; for (const q of [...out].sort((a, b) => b.h - a.h)) { const w = Math.ceil(q.w * k), h = Math.ceil(q.h * k); if (x + w > W) { x = 0; y += r + 2; r = 0; } q.rx = x; q.ry = y; q.rw = w; q.rh = h; x += w + 2; r = Math.max(r, h); H = y + r; } if (H <= 4096 || k < 0.3) break; k *= 0.75; }
+  p3size(W, H);
+  for (const q of out) p3render(q.m, q.rx, q.ry, (q.X - M.e) / s0, (q.Y - M.f) / s0, q.rw, q.rh, s0 * k, gq, G.ppc, P3LOOK[q.p.k], q.sk[0], q.sk[1], q.part, q.n, q.ga);
+  let sh = P3.sh; if (!sh || sh.c.width < W || sh.c.height < H) { const c = makeCanvas(Math.max(W, sh ? sh.c.width : 0), Math.max(Math.ceil(H / 256) * 256, sh ? sh.c.height : 0)); sh = P3.sh = { c, g: c.getContext('2d') }; }
+  sh.g.globalCompositeOperation = 'copy'; sh.g.drawImage(P3.cv, 0, 0, W, H, 0, 0, W, H);
+  return { out, done };
+}
+function p3blit(g, q, M) { g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(P3.sh.c, q.rx, q.ry, q.rw, q.rh, q.X, q.Y, q.w, q.h); g.setTransform(M); }
+// 描いた形を、取りおく canvas に写す（前景草・モス）
+function p3still(gq, ppc, x0, y0, w, h, res, look, sick, alg) {
+  const m = p3end(); if (!m) return null;
+  const pw = Math.ceil(w * res), ph = Math.ceil(h * res), k = Math.min(1, 2048 / Math.max(pw, ph)), a = Math.ceil(pw * k), b = Math.ceil(ph * k);
+  p3size(a, b); p3render(m, 0, 0, x0, y0, a, b, res * k, gq, ppc, look, sick, alg); p3free(m);
+  const c = makeCanvas(a, b); c.getContext('2d').drawImage(P3.cv, 0, 0, a, b, 0, 0, a, b); c.res = res * k; return c;
+}
+// 前景草：葉のならび L（carpetSprite が作る）を、写真の小さな葉で。cx は、かげと茎を描いた canvas（1単位 res 画素、左上 x0,y0）
+function p3carpet(cx, L, x0, y0, w, h, res, sick, alg, seed) {
+  if (!p3ok()) return false;
+  p3begin(); p3grp(0, 1, 1); const X = p3v, c0 = P3.cells.indexOf('carpet0');
+  L.forEach((o, i) => {
+    const a = o.ang + o.v * 6.283, tl = 0.25 + o.f * 0.75, N = X.nm([Math.cos(a * 1.7) * tl * 0.6, 1, Math.sin(a * 1.7) * tl * 0.4 + 0.45 * o.f + 0.2]), D = [Math.cos(a), 0.15 - 0.3 * o.v, Math.sin(a)], k = X.dt(D, N), q = X.nm([D[0] - N[0] * k, D[1] - N[1] * k, D[2] - N[2] * k]);
+    const hh = Math.pow(o.h, 1.5), b = 0.82 + o.f * 0.36; p3quad([o.x, o.y, -o.z], q, N, o.rc * 2.3, o.rc * 1.02, c0 + i % 3, [(0.21 + 0.17 * hh + (o.v - 0.5) * 0.06) * b, (0.36 + 0.21 * hh) * b, (0.10 + 0.06 * hh) * b], 0.16 + 0.78 * hh, 0.24 + 0.86 * hh, -o.z + o.y * 0.9);
+  });
+  const c = p3still([new Float32Array([G.TX0, G.TY0, G.ppc, G.f]), new Float32Array([G.w / 2, G.h, G.yEye, 1e6])], G.ppc, x0, y0, w, h, res, P3LOOK.montecarlo, sick, alg); if (!c) return false;
+  cx.drawImage(c, x0, y0, c.width / c.res, c.height / c.res); return true;
+}
+// モス：写真のかたまりと枝を、奥から手前へ重ねる。R：大きさ（画素）
+function p3moss(p, R, res, sick, alg) {
+  if (!p3ok()) return null;
+  const W = R * 2.6, H = R * 1.8, cx = W / 2, cy = H * 0.62, r = rng32(p.seed ^ 0x305); p3begin();
+  const put = (x, y, a, l, cell, k, z, hw) => { p3grp(0, 1, 1); P3B.lf[P3B.li].fz = -z; if (P3B.li > 31) P3B.li = 31; const s = [x, -y, 0], e = [x + Math.cos(a) * l, -y + Math.sin(a) * l, 0], c = [0.17 * k, 0.285 * k, 0.075 * k], bow = (r() - 0.5) * l * 0.25; p3leaf(p3arc(s, e, 4, [-Math.sin(a) * bow, Math.cos(a) * bow, 0], l * 0.05), l * hw, [0, 0.35, 1], cell, c.map(v => v * 0.75), c.map((v, q) => v * [1.25, 1.2, 1][q]), { nv: 2, flip: r() > 0.5, cup: -0.3, ao0: 0.8, ao1: 1.05, z, ns: 1 }); };
+  for (let i = 0; i < 9; i++) { const a = 1.57 + (r() - 0.5) * 2.2, d = i / 9; put(cx + (r() - 0.5) * R * 1.1, cy + R * (0.32 - r() * 0.1), a, R * (0.7 + r() * 0.35), 'clump', 0.55 + d * 0.45, d, 0.5); }
+  const Q = []; for (let i = 0; i < 70; i++) Q.push(0.4 + r() * 0.8); Q.sort((a, b) => a - b);
+  for (const z of Q) { const u = r() * 2 - 1, up = r(), x = cx + u * R * 0.8, y = cy + R * 0.25 - Math.sqrt(Math.max(0, 1 - u * u)) * up * R * 0.6, a = 1.57 - u * 1.25 + (r() - 0.5) * 1.1; put(x, y, a, R * (0.28 + r() * 0.26), 'moss' + Math.floor(r() * 3.99), 0.55 + up * 0.75 + (r() - 0.5) * 0.2, z, 0.3); }
+  return p3still([new Float32Array([0, 0, 1, 1e9]), new Float32Array([0, 0, 0, 1e6])], R / 3, 0, 0, W, H, res, P3LOOK.moss, sick, alg);
+}
+if (P3.on) { P3.need('leaf'); P3.need('wood'); }   // はじめに読んでおく（あわせて0.6MB・スマホは0.2MB）
+</script>
+
+<script>
 // ============================================================================
 // game.html：セーブ・時計・天気・画面・手入れ・お店・魚の一覧・図鑑・設定・コイン連携・起動
 // ============================================================================
-const GAME_VERSION = 'v0.8.0';
+const GAME_VERSION = 'v0.9.0';
 const GAME_TITLE = 'おてんきアクアリウム';
 const SAVE_KEY = 'aqua_save';
 const ID_KEY = 'aqua_id';
@@ -11823,10 +12624,10 @@ function openSettings() {
       <div class="note">ほかの端末で「続きから遊ぶ」に入れると、続きから遊べます。人に教えないでください。</div>
       <button class="mini" onclick="copyText('${myId()}')">コピー</button> <button class="mini" onclick="saveCloudNow().then(()=>toast('☁️ 保存しました'))">今すぐ保存</button>
     </div>
-    <div class="card in"><b>🐠 魚の絵</b>
-      <div class="note">${F3.bad ? 'この端末では「写真の魚」が使えないので、前の絵で出しています。' : '「写真の魚」は、本物の魚の写真をはった立体の魚です。動きが重いときは「前の絵」にしてください（この端末だけの設定）。'}</div>
-      ${F3.bad ? '' : `<button class="mini ${F3.on ? '' : 'gray'}" onclick="fish3dSet(true); openSettings()">写真の魚（新しい）</button> <button class="mini ${F3.on ? 'gray' : ''}" onclick="fish3dSet(false); openSettings()">前の絵</button>`}
-      <details class="photo-by"><summary class="note">📷 写真を撮った人（ウィキメディア・コモンズ）</summary><div class="note">次の写真を、切りぬき・色の調整・模様の変化などの加工をして使っています。<br>${F3P.credits.map(c => `・<a href="${esc(c[3])}" target="_blank" rel="noopener">${esc(c[0].replace(/\.\w+$/, ''))}</a>${c[1] ? ' / ' + esc(c[1]) : ''} / ${licLink(c[2])}`).join('<br>')}</div></details>
+    <div class="card in"><b>🐠 魚・水草・石の絵</b>
+      <div class="note">${F3.bad ? 'この端末では「写真の魚」が使えないので、魚は前の絵で出しています。' : '「写真の絵」は、本物の魚・水草・流木・石の写真をはった立体の絵です。動きが重いときは「前の絵」にしてください（この端末だけの設定）。'}</div>
+      ${F3.bad ? '' : `<button class="mini ${F3.on ? '' : 'gray'}" onclick="fish3dSet(true); openSettings()">写真の絵（新しい）</button> <button class="mini ${F3.on ? 'gray' : ''}" onclick="fish3dSet(false); openSettings()">前の絵</button>`}
+      <details class="photo-by"><summary class="note">📷 写真を撮った人（ウィキメディア・コモンズ）</summary><div class="note">次の写真を、切りぬき・色の調整・模様の変化などの加工をして使っています。<br>${F3P.credits.concat(P3.credits || []).map(c => `・<a href="${esc(c[3])}" target="_blank" rel="noopener">${esc(c[0].replace(/\.\w+$/, ''))}</a>${c[1] ? ' / ' + esc(c[1]) : ''} / ${licLink(c[2])}`).join('<br>')}</div></details>
     </div>
     ${appSection() ? `<div class="card in">${appSection()}</div>` : ''}
     <div class="card in">${coinLinkHtml()}</div>
