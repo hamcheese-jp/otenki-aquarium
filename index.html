@@ -7503,11 +7503,22 @@ function drawScene(g, t, opt) {
     }
     // 奥行きで分けた絵のある物は、重なって見えそうな魚がいるときだけ分けて置く（いないときは1枚の絵：描く数をふやさない）
     const near = box => box && F.some(f => Math.max(Math.abs(f.x - (box[0] + box[2]) / 2) / (f.hx + (box[2] - box[0]) / 2), Math.abs(f.y - (box[1] + box[3]) / 2) / (f.hy + (box[3] - box[1]) / 2)) < 1.4);
+    const SL = [];
     for (const [it, key, box, bins, want] of singles) {
       const nb = (bins || want) && PLANT_BINS && (PLANT_BINS > 1 || near(box));
-      if (nb && bins) for (const [bi, bk, bb] of bins) placeSingle(items, bi, bk, bb, F);
-      else { if (nb && want) want(); placeSingle(items, it, key, box, F); }
+      if (nb && bins) for (const [bi, bk, bb] of bins) SL.push([bi, bk, bb]);
+      else { if (nb && want) want(); SL.push([it, key, box]); }
     }
+    // 奥の物から順に置く。手前の物は、重なって見える奥の物（とそのうすい絵）より先には描かない（lo2）
+    const dk = it => it.zo == null ? it.z : it.zo, hit = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3], PL = [];
+    const t0 = DSTAT ? performance.now() : 0; SL.sort((a, b) => dk(b[0]) - dk(a[0]));
+    for (const [it, key, box] of SL) {
+      const d = dk(it); let ov = null;
+      if (box && DOBJ) for (const o of PL) if (o.slot > 0 && o.d > d + 0.05 && hit(o.r, box)) (ov = ov || []).push({ slot: o.slot, r: [Math.max(box[0], o.r[0]), Math.max(box[1], o.r[1]), Math.min(box[2], o.r[2]), Math.min(box[3], o.r[3])] });
+      const n0 = items.length; placeSingle(items, it, key, box, F, ov);
+      if (box) for (let i = n0; i < items.length; i++) { const q = items[i], f = q.gf; PL.push({ slot: q.slot, d, r: q.oclip || (f ? [Math.max(box[0], f.x - f.hx * 1.25), Math.max(box[1], f.y - f.hy * 1.3), Math.min(box[2], f.x + f.hx * 1.25), Math.min(box[3], f.y + f.hy * 1.3)] : box) }); }
+    }
+    if (DSTAT) DSTAT.t += performance.now() - t0;
     drawScene.F = F;
   }
   // エビのぬけがら（脱皮したから。1日ほどで消える）・石巻貝の卵（うしろのガラスの白いつぶ）
@@ -7560,6 +7571,9 @@ function drawScene(g, t, opt) {
   for (const it of items) {
     const zl = lastZ[ii]; if (ii >= sw) dofEnd(); ii++;
     while (bi < bands.length && zl < bands[bi]) { haze(); bi++; }
+    if (it.oclip) {   // 奥の物の上に、もう1回（重なるところだけ・手前の魚はよける）
+      const r = it.oclip; g.save(); g.beginPath(); g.rect(r[0], r[1], r[2] - r[0], r[3] - r[1]); for (const q of it.ex) g.rect(q[0], q[1], q[2] - q[0], q[3] - q[1]); g.clip('evenodd'); const nh = DECO_HIT.length; it.draw(); DECO_HIT.length = nh; g.restore(); g.setTransform(M); continue;
+    }
     if (it.gf) {   // 魚の上に、もう1回（その魚の四角だけ）
       const f = it.gf; g.save(); g.beginPath(); g.rect(f.x - f.hx * 1.25, f.y - f.hy * 1.3, f.hx * 2.5, f.hy * 2.6); g.clip(); g.globalAlpha = it.ghost; const nh = DECO_HIT.length; it.draw(); DECO_HIT.length = nh; g.restore(); g.setTransform(M); continue;
     }
@@ -7666,10 +7680,15 @@ function sideOf(mem, F, z, d) {
 }
 // C：重なっている魚の [何番目, a, 魚]。k0：ふつうの場所（この物より奥にいる魚の数）。返す [場所, 上からもう1回重ねる魚 [[何番目, こさ, 魚]…]]
 //   どの魚とも前後が合う場所があればそこへ。ない・入れかわりの途中のときは、うしろに描いておいて、その魚のところだけ（魚の四角で切りぬいて）あとからもう1回重ねる
-function sideSlot(C, k0) {
+//   lo2：重なって見える奥の物の場所（その物より先に描くと、奥の物がこの物の上にのる）。
+//   前は lo2 を見なかったので、魚の覚えで奥の流木・水草だけ魚より手前の番になると、手前の石・水草がそのうしろにかくれて消えて見えた。
+//   魚の覚えと食いちがわなければ lo2 より後ろへ。食いちがうとき（この物の手前にいる魚が、奥の物より先の番）は、魚の覚えのとおりに描いて、
+//   奥の物の上にもう1回重ねる（その魚の四角はよける。返す og：もう1回の番）
+function sideSlot(C, k0, lo2) {
   let lo = 0, hi = 1e9, g = null; for (const c of C) if (c[1] >= 1) lo = Math.max(lo, c[0] + 1); else hi = Math.min(hi, c[0]);
-  const k = lo > hi ? hi : clamp(k0, lo, hi); for (const c of C) if (c[1] > 0 && c[0] >= k) (g = g || []).push(c);
-  return [k, g];
+  lo2 = lo2 || 0; const k = lo > hi ? hi : clamp(k0, lo, hi), K = lo2 > hi ? k : Math.max(k, lo2);
+  for (const c of C) if (c[1] > 0 && c[0] >= K) (g = g || []).push(c);
+  return [K, g, lo2 > K ? lo2 : 0];
 }
 // 魚を奥から順に並べる。重なって見える2匹の順は、はなれるまで変えない。返す F：[{ it, id, z（描く奥行き）, x, y, hx, hy（画面の絵の単位）, th（体の厚み cm）}]
 function orderFish(fit) {
@@ -7693,11 +7712,22 @@ function orderFish(fit) {
 //   1つの魚に2つの水草が重なると、先の水草の前後がもう1つにも使われて、水草や魚が急に消えた）
 const PKEY = new WeakMap(); let PKEYN = 0;
 function pkey(p) { let k = PKEY.get(p); if (!k) PKEY.set(p, k = 'p' + (++PKEYN)); return k; }
-function placeSingle(items, it, key, box, F) {
-  const C = [], mem = sideMem(key); let k0 = 0;
+let DSTAT = null, DOBJ = 1;   // ためし用（DSTAT：数える・DOBJ：0 で前のやり方）
+//   ov：重なって見える奥の物 [{ slot, r（重なる四角）}]
+function placeSingle(items, it, key, box, F, ov) {
+  const C = [], mem = sideMem(key); let k0 = 0, lo2 = 0; if (ov) for (const o of ov) lo2 = Math.max(lo2, o.slot);
   F.forEach((f, r) => { if (f.z > it.z) k0++; if (!box) return; const d = Math.max(Math.abs(f.x - (box[0] + box[2]) / 2) / (f.hx + (box[2] - box[0]) / 2), Math.abs(f.y - (box[1] + box[3]) / 2) / (f.hy + (box[3] - box[1]) / 2)); const q = d < 1.3 ? sideOf(mem, f, it.z, d) : null; if (q) C.push([r, q.a, f]); });
-  const [k, gh] = sideSlot(C, k0); it.slot = k; it.key = key; it.box = box; items.push(it);
-  if (gh) for (const [r, a, f] of gh) items.push(Object.assign({}, it, { slot: r + 1, z: Math.min(it.z, f.z), ghost: a, gf: f }));
+  const [k, gh, og] = sideSlot(C, k0, lo2); it.slot = k; it.key = key; it.box = box; items.push(it);
+  if (gh) for (const [r, a, f] of gh) items.push(Object.assign({}, it, { slot: r + 1, z: Math.min(it.z, f.z), oz: it.z, ghost: a, gf: f }));
+  if (og) {   // 奥の物の上にもう1回：奥の物と重なるところだけ。この物の手前にいて、先に描いた魚の四角はよける
+    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    for (const o of ov) if (o.slot > k) { x0 = Math.min(x0, o.r[0]); y0 = Math.min(y0, o.r[1]); x1 = Math.max(x1, o.r[2]); y1 = Math.max(y1, o.r[3]); }
+    const ex = [];
+    for (const c of C) if (c[1] < 1 && c[0] < og) { const f = c[2], q = [Math.max(x0, f.x - f.hx * 1.25), Math.max(y0, f.y - f.hy * 1.3), Math.min(x1, f.x + f.hx * 1.25), Math.min(y1, f.y + f.hy * 1.3)]; if (q[0] < q[2] && q[1] < q[3]) ex.push(q); }
+    for (let i = 0; i < ex.length; i++) for (let j = i + 1; j < ex.length; j++) { const a = ex[i], b = ex[j]; if (a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3]) { a[0] = Math.min(a[0], b[0]); a[1] = Math.min(a[1], b[1]); a[2] = Math.max(a[2], b[2]); a[3] = Math.max(a[3], b[3]); ex.splice(j, 1); i = -1; break; } }   // 重なる四角はまとめる（よけるところが二重にならないように）
+    if (x0 < x1 && y0 < y1) items.push(Object.assign({}, it, { slot: og, oclip: [x0, y0, x1, y1], ex }));
+    if (DSTAT) DSTAT.og++;
+  }
 }
 function drawDeco(g, t, o, res) {
   const it = o.it;
@@ -11129,7 +11159,7 @@ if (P3.on) { P3.need('leaf'); P3.need('wood'); }   // はじめに読んでお�
 // ============================================================================
 // game.html：セーブ・時計・天気・画面・手入れ・お店・魚の一覧・図鑑・設定・コイン連携・起動
 // ============================================================================
-const GAME_VERSION = 'v0.9.3';
+const GAME_VERSION = 'v0.9.4';
 const GAME_TITLE = 'おてんきアクアリウム';
 const SAVE_KEY = 'aqua_save';
 const ID_KEY = 'aqua_id';
