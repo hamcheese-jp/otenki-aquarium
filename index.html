@@ -5670,9 +5670,9 @@ const SUB_LOOK = {
   oiso: { col: GRAVEL_COL, size: 0.42, fsize: 0.32, base: 'rgb(58,54,48)', fbase: 'rgb(28,26,24)' },
   tasuna: { col: [[150, 138, 118], [170, 158, 136], [128, 118, 100], [186, 174, 150], [110, 102, 88], [160, 150, 132], [140, 124, 100]], size: 0.26, fsize: 0.2, base: 'rgb(128,118,100)', fbase: 'rgb(74,68,58)', fine: true },
   soil: { col: [[46, 36, 28], [58, 44, 32], [36, 28, 22], [70, 54, 40], [30, 24, 20], [52, 40, 30], [64, 46, 30]], size: 0.36, fsize: 0.3, base: 'rgb(26,20,16)', fbase: 'rgb(16,12,10)', round: true },
-  white: { col: [[226, 224, 216], [240, 238, 232], [206, 204, 196], [214, 210, 200], [232, 228, 218], [196, 194, 188], [220, 216, 204]], size: 0.26, fsize: 0.2, base: 'rgb(200,198,190)', fbase: 'rgb(120,118,112)', fine: true },
+  white: { col: [[238, 238, 234], [248, 247, 243], [224, 224, 219], [232, 230, 224], [244, 242, 236], [216, 216, 211], [236, 234, 228]], size: 0.26, fsize: 0.2, base: 'rgb(224,223,217)', fbase: 'rgb(156,154,148)', fine: true, lift: 0.45 },
   // サンゴ砂：白〜うすいベージュ、ところどころうすいピンクのサンゴ・黄みの貝がら・灰色のかけら
-  coral: { col: [[236, 230, 216], [246, 242, 232], [222, 212, 194], [240, 224, 212], [212, 200, 180], [250, 248, 242], [198, 188, 170], [234, 212, 200], [186, 176, 160], [228, 220, 202], [244, 236, 214], [172, 168, 162]], size: 0.3, fsize: 0.24, base: 'rgb(214,208,194)', fbase: 'rgb(150,142,128)', fine: true }
+  coral: { col: [[236, 230, 216], [246, 242, 232], [222, 212, 194], [240, 224, 212], [212, 200, 180], [250, 248, 242], [198, 188, 170], [234, 212, 200], [186, 176, 160], [228, 220, 202], [244, 236, 214], [172, 168, 162]], size: 0.3, fsize: 0.24, base: 'rgb(214,208,194)', fbase: 'rgb(150,142,128)', fine: true, lift: 0.4 }
 };
 function sandDot(FS, px, py, rw, rh, cr, cg2, cb) {
   const D = FS.img.data, W = FS.W;
@@ -7500,7 +7500,8 @@ let SCENE_LAYOUT = null, HIT = [];
 //   色：コントラストとあざやかさを少し上げる・明るいところが光ににじむ・レンズのふちが少し暗い
 //   focusZ：ピントを合わせる奥行き（cm。配信で魚に寄るとき、その魚に合わせる。null は水槽の手前の半分）
 // ---------------------------------------------------------------------------
-const PHOTO = { on: true, dof: true, grade: true, bloom: true, dofK: 0.75, dofMax: 7, bloomA: 0.2, causK: 0.65, gradeF: 'contrast(1.16) saturate(1.3)', vig: 0.22, focusZ: null };
+// 奥のボケ（dof）は 2026-12-15 から使わない（「水槽は奥行きがあまりないのでぼかさなくていい」と言われて。軽くなる。前後が急にぼけたりくっきりしたりもしない）
+const PHOTO = { on: true, dof: false, grade: true, bloom: true, dofK: 0.75, dofMax: 7, bloomA: 0.2, causK: 0.65, gradeF: 'contrast(1.16) saturate(1.3)', vig: 0.22, focusZ: null };
 const PH = { F: null, S: null, B: null, filt: typeof CanvasRenderingContext2D !== 'undefined' && 'filter' in CanvasRenderingContext2D.prototype };
 function phCanvas(c, w, h) {
   if (!c) c = document.createElement('canvas');
@@ -7837,7 +7838,9 @@ function drawScene(g, t, opt) {
   {
     const vg = g.createLinearGradient(0, wf, 0, G.TY0 + G.TH);
     // 写真の見え方では、まん中を明るく（すんだ水。前はまん中も2割暗く、魚の色がくすんだ）
-    if (PHOTO.on) { vg.addColorStop(0, 'rgb(255,255,255)'); vg.addColorStop(0.55, 'rgb(236,240,240)'); vg.addColorStop(1, 'rgb(140,148,150)'); }
+    // 白い砂・サンゴ砂は光をはね返して、下のほうも明るい（2026-12-15。前は白い砂も灰色に見えた）
+    const lift = (SUB_LOOK[t.sub] || {}).lift || 0, lo = (v, k) => Math.round(v + (k - v) * lift);
+    if (PHOTO.on) { vg.addColorStop(0, 'rgb(255,255,255)'); vg.addColorStop(0.55, 'rgb(236,240,240)'); vg.addColorStop(1, `rgb(${lo(140, 236)},${lo(148, 240)},${lo(150, 240)})`); }
     else { vg.addColorStop(0, 'rgb(255,255,255)'); vg.addColorStop(0.55, 'rgb(205,212,212)'); vg.addColorStop(1, 'rgb(120,128,130)'); }
     g.globalCompositeOperation = 'multiply'; g.fillStyle = vg; g.fillRect(G.TX0, wf, G.TW, G.TY0 + G.TH - wf);
     g.globalCompositeOperation = 'source-over';
@@ -7924,7 +7927,7 @@ function decoLayer(t, o, res) {
 //   魚は葉と葉のあいだ・枝のうしろを、本物のように少しずつ通る。奥のかすみは魚ごとに（DZ.fog）。
 // ---------------------------------------------------------------------------
 const DZ = { on: true, c: null, g: null, W: 0, H: 0, ov: new Map(), pass: false, col: '', ready: false, frame: 0, sil: new WeakMap(), fog: new Map(), n: 0, ms: 0 };
-function dzMode() { return DZ.on && typeof F3 !== 'undefined' && F3.on && !F3.bad && !!F3.dzOk && !(typeof LIVE_BLK !== 'undefined' && LIVE_BLK); }   // ブラックライトは前のやり方（魚の光を手前の物で消すしくみ）
+function dzMode() { return DZ.on && typeof F3 !== 'undefined' && F3.on && !F3.bad && !!F3.dzOk; }   // ブラックライトでも1点ずつの前後（2026-12-15 から。魚の光をやめたので）
 function dzFish(f) { return !SPECIES[f.sp].crit && !(typeof F3P !== 'undefined' && F3P.wait(f)); }
 // 画面の大きさの座標で描く関数を、小さな絵（k 倍・左上 ox, oy）に描かせる「つつみ」。canvas の大きさは画面のまま見せる（画面の外は描かない、の計算が同じになる）
 function dzCtx(g, k, ox, oy, W, H) {
@@ -11114,7 +11117,7 @@ function p3grains(im) {
 function p3grain(FS, px, py, rw, rh, rot, c, sub, r, amb) {
   const S = P3.grain, oi = !sub || sub === 'oiso', s = oi ? S.all[Math.floor(r() * 96)] : S.soft[Math.floor(r() * S.soft.length)], fx = r() < 0.5 ? -1 : 1, fy = r() < 0.5 ? -1 : 1, D = FS.img.data, W = FS.W;
   rh = Math.max(rh, rw * s.k * 0.8) * (oi ? 1 : 1.05); let l = 0; while (l < s.L.length - 1 && s.L[l].w > rw * 4) l++; const m = s.L[l], a = m.a, n = m.w, cs = Math.cos(rot), sn = Math.sin(rot), ex = Math.hypot(rw * cs, rh * sn) * 1.12 + 1, ey = Math.hypot(rw * sn, rh * cs) * 1.12 + 1, sh = rh * 0.34;
-  const own = oi ? 0.55 : sub === 'soil' ? 0 : sub === 'coral' ? 0 : 0.12, dt = oi ? 1 : sub === 'soil' ? 0.7 : sub === 'white' ? 0.55 : sub === 'coral' ? 0.4 : 0.85, cl = (c[0] + c[1] + c[2]) / 3, g0 = oi ? 1.16 : sub === 'soil' ? 1.4 : sub === 'coral' ? 1.32 : 1.06, C0 = [0, 1, 2].map(i => ((s.M[i] * (i ? i === 2 ? 0.84 : 0.97 : 1.08)) * own + c[i] * (1 - own)) * g0);
+  const own = oi ? 0.55 : sub === 'soil' ? 0 : sub === 'coral' || sub === 'white' ? 0 : 0.12, dt = oi ? 1 : sub === 'soil' ? 0.7 : sub === 'white' ? 0.38 : sub === 'coral' ? 0.4 : 0.85, cl = (c[0] + c[1] + c[2]) / 3, g0 = oi ? 1.16 : sub === 'soil' ? 1.4 : sub === 'coral' ? 1.32 : sub === 'white' ? 1.34 : 1.06, C0 = [0, 1, 2].map(i => ((s.M[i] * (i ? i === 2 ? 0.84 : 0.97 : 1.08)) * own + c[i] * (1 - own)) * g0);
   const x0 = Math.max(0, Math.floor(px - ex)), x1 = Math.min(W - 1, Math.ceil(px + ex)), y0 = Math.max(0, Math.floor(py - ey)), y1 = Math.min(FS.Hh - 1, Math.ceil(py + ey + sh)), kx = n / 2 / 1.06 / rw * fx, ky = n / 2 / 1.06 / (rh / Math.max(0.3, s.k)) * fy;
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
     const dx = x + 0.5 - px, dy = y + 0.5 - py, u = dx * cs + dy * sn, v = -dx * sn + dy * cs, i = (y * W + x) * 4; let q = u * kx + n / 2 - 0.5, w = v * ky + n / 2 - 0.5, al = 0, R = 0, G1 = 0, B = 0;
@@ -11594,7 +11597,7 @@ if (P3.on) { P3.need('leaf'); P3.need('wood'); }   // はじめに読んでお�
 // ============================================================================
 // game.html：セーブ・時計・天気・画面・手入れ・お店・魚の一覧・図鑑・設定・コイン連携・起動
 // ============================================================================
-const GAME_VERSION = 'v0.9.6';
+const GAME_VERSION = 'v0.9.7';
 const GAME_TITLE = 'おてんきアクアリウム';
 const SAVE_KEY = 'aqua_save';
 const ID_KEY = 'aqua_id';
