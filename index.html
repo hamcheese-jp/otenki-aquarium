@@ -4602,8 +4602,46 @@ function decoObs(L) {
 }
 // 魚が流木・石の中に入っていたら、いちばん近い外へ出す。前は魚が流木・石の中を通りぬけ、
 //   飾りは1つの奥行きで描くので、中を通るあいだ魚が飾りのうしろにかくれて「消えた」
+// 魚の体の点（x, y, z, 太さ）：頭・まん中・尾と、背の高い魚は上下も（2026-12-15、「魚が木を突き破って動いている」と言われて）。
+//   前は体のまん中の1点だけを見ていたので、体のうしろ半分・尾・背の高い体が流木の枝に重なっていた
+const BODY_H = { discus: 0.85, angel: 0.55, altum: 0.6, pearl: 0.32, ram: 0.4, betta: 0.3, platy: 0.3, guppy: 0.25 };
+function fishBodyPts(A, f) {
+  const fr = clamp(f.L * 0.07, 0.3, 1.6);
+  if (A.yaw == null) return [[A.x, A.y, A.z, fr]];
+  const cx = Math.cos(A.yaw), cz = Math.sin(A.yaw), P = [];
+  for (const [u, k] of [[-0.42, 0.6], [-0.2, 0.9], [0, 1], [0.2, 0.9], [0.4, 0.65]]) P.push([A.x + cx * u * f.L, A.y, A.z + cz * u * f.L, fr * k]);
+  const hv = (BODY_H[f.sp] || 0) * f.L * 0.38; if (hv > fr) { P.push([A.x, A.y + hv, A.z, fr * 0.8]); P.push([A.x, A.y - hv, A.z, fr * 0.8]); }
+  return P;
+}
+// 体の点が流木・石に入っていたら、いちばん深く入った点が外に出るぶん、魚ごと動かす（体の向きは変えない）
 function decoAvoid(A, f, L) {
-  const O = decoObs(L), fr = clamp(f.L * 0.07, 0.3, 1.6);   // 体の太さくらい（前は全長の2割：アロワナで半径10cm になり、流木のまわりがふさがった）
+  if (A.yaw == null) return decoAvoid1(A, f, L);
+  let hit = false;
+  for (let it = 0; it < 2; it++) {
+    let bx = 0, by = 0, bz = 0, bd = 0;
+    for (const q of fishBodyPts(A, f)) { const Q = { x: q[0], y: q[1], z: q[2] }; if (decoAvoid1(Q, f, L, q[3])) { const dx = Q.x - q[0], dy = Q.y - q[1], dz = Q.z - q[2], d = dx * dx + dy * dy + dz * dz; if (d > bd) { bd = d; bx = dx; by = dy; bz = dz; } } }
+    if (!bd) break; A.x += bx; A.y += by; A.z += bz; hit = true;
+  }
+  return hit;
+}
+// 魚が流木・石にふれているか（動かさない）。返す：[飾りの番号, その飾りより手前なら 1・奥なら -1] のならび（1点ずつの前後の draw.html が使う）
+function decoTouch(A, f, L) {
+  const O = decoObs(L), P = fishBodyPts(A, f), out = []; let ext = 0; for (const q of P) ext = Math.max(ext, Math.abs(q[0] - A.x) + q[3], Math.abs(q[2] - A.z) + q[3], Math.abs(q[1] - A.y) + q[3]);
+  for (const w of O.woods) {
+    if (A.x < w.x0 - ext || A.x > w.x1 + ext || A.z < w.z0 - ext || A.z > w.z1 + ext || A.y > w.y1 + ext) continue;
+    let best = 1e9, bz = 0;
+    for (const q of P) for (const b of w.pts) { const r = (b[3] || 0.5) + q[3] * 0.8, dx = q[0] - b[0], dy = q[1] - b[1], dz = q[2] - b[2], d2 = dx * dx + dy * dy + dz * dz; if (d2 < r * r && d2 < best) { best = d2; bz = b[2]; } }
+    if (best < 1e9) out.push([dzId(w.W), A.z < bz ? 1 : -1]);
+  }
+  for (let i = 0; i < O.rocks.length; i++) {
+    const o = O.rocks[i]; let hit = false;
+    for (const q of P) { const ex = (q[0] - o.x) / (o.rx + q[3] * 0.8), ez = (q[2] - o.z) / (o.rz + q[3] * 0.8), ey = (q[1] - o.y0) / (o.h + q[3] * 0.8); if (ey <= 1 && ex * ex + ez * ez < 1 - Math.max(0, ey) ** 2) { hit = true; break; } }
+    if (hit) out.push([dzId(L.rocks[i]), A.z < o.z ? 1 : -1]);
+  }
+  return out;
+}
+function decoAvoid1(A, f, L, fr0) {
+  const O = decoObs(L), fr = fr0 || clamp(f.L * 0.07, 0.3, 1.6);   // 体の太さくらい（前は全長の2割：アロワナで半径10cm になり、流木のまわりがふさがった）
   let hit = false;
   for (const w of O.woods) {
     if (A.x < w.x0 - fr || A.x > w.x1 + fr || A.z < w.z0 - fr || A.z > w.z1 + fr || A.y > w.y1 + fr) continue;
@@ -5411,10 +5449,10 @@ function drawLayer(g, L) {
     const R = L.res, x0 = Math.max(b.x, Math.floor(-T.e / T.a * R) - 2), y0 = Math.max(b.y, Math.floor(-T.f / T.d * R) - 2);
     const x1 = Math.min(b.x + b.w, Math.ceil((g.canvas.width - T.e) / T.a * R) + 2), y1 = Math.min(b.y + b.h, Math.ceil((g.canvas.height - T.f) / T.d * R) + 2);
     if (x1 <= x0 || y1 <= y0) return;
-    g.drawImage(L.c, x0 - b.x, y0 - b.y, x1 - x0, y1 - y0, x0 * k, y0 * k, (x1 - x0) * k, (y1 - y0) * k);
+    DI(g, L.c, x0 - b.x, y0 - b.y, x1 - x0, y1 - y0, x0 * k, y0 * k, (x1 - x0) * k, (y1 - y0) * k);
     return;
   }
-  g.drawImage(L.c, 0, 0, b.w, b.h, b.x * k, b.y * k, b.w * k, b.h * k);
+  DI(g, L.c, 0, 0, b.w, b.h, b.x * k, b.y * k, b.w * k, b.h * k);
 }
 // 取りおきの画像を全部すてる（次のコマから、いるものを作り直す）。
 //   パソコン・スマホの絵を描く部品（GPU）が落ちて立ち上がり直すと、canvas の中身が全部消える。気づかずに空の絵を貼りつづけると、
@@ -5425,6 +5463,7 @@ function dropPictures() {
   LAYERS.clear(); CARPET.clear(); MOSS.clear(); PSTAT.m.clear(); PSTAT.one = null;
   for (const o of [SNAPS, LEAFTEX, BUB_SPR]) for (const k in o) delete o[k];
   PSCR.c = PSCR.g = null; ALG.c = null; PH.F = PH.S = PH.B = null;
+  DZ.c = DZ.g = DZ.s = DZ.sg = null; DZ.sil = new WeakMap(); DZ.ready = false;   // 1点ずつの前後の奥行きの絵
   Object.assign(CAUS, { frames: [], gray: [], k: 0, ready: false, acc: null, row: 0, tab: null });
   TEX_CACHE.clear(); TEX_QUEUE.length = 0; TEX_JOB = null; EYE_CACHE.clear(); CRIT_CACHE.clear(); MASK.c = MASK.g = null;
   if (typeof p3reset === 'function') p3reset();   // 写真の水草
@@ -5863,7 +5902,12 @@ function paintWood(g, G, branches, tex, look, keep) {
       //   根もとは砂利の中へのばす（うまっている）。先だけ丸める
       const tax = a.py, tay = -a.px, tbx = b.py, tby = -b.px;   // 点ごとの長さの向き
       const first = j === 0, last = j === P.length - 2;
-      const u0 = first ? (B.cs ? -a.R * 1.3 / vl : -Math.max(a.R * 2 / vl, 0.6)) : 0;
+      // 根もとを砂利の中へのばすのは、根もとが砂利にうまっている枝だけ。ほかの枝（アーチ・根っこの流木の、幹のとちゅうから出る枝）は丸くはじめて幹にとけこませる
+      //   （前はどの枝ものばしたので、のばしたところが幹の反対がわへつき出て、平らな板がまっすぐな線で切れて見えた。2026-12-15、「赤丸のところもおかしい」）
+      //   のばすのは、根もとが砂利の近く（太さより下）で、そこから上へのびる枝だけ（のばした先が砂利の中へもぐる）。アーチの足の横へのびる根の張りは、のばすと足の横へ板のようにつき出た
+      const q0 = P[0], q1 = P[1] || P[0], dl = Math.hypot(q1.x - q0.x, q1.y - q0.y, q1.z - q0.z) || 1;
+      const bur = first && !B.cs && q0.y - G.subAt(clamp(q0.x, 0, G.w), clamp(q0.z, 0, G.d)) < q0.rc && (q1.y - q0.y) / dl > 0.35;
+      const u0 = first ? (B.cs ? -a.R * 1.3 / vl : bur ? -Math.max(a.R * 2 / vl, 0.6) : -a.R * 1.05 / vl) : 0;
       const Rm = Math.max(a.R, b.R) * 1.1 + 2 + (first ? a.R * 2 : 0);
       const x0 = Math.max(0, Math.floor(Math.min(a.X, b.X) - Rm - bx0)), x1 = Math.min(W - 1, Math.ceil(Math.max(a.X, b.X) + Rm - bx0));
       const y0 = Math.max(0, Math.floor(Math.min(a.Y, b.Y) - Rm - by0)), y1 = Math.min(H - 1, Math.ceil(Math.max(a.Y, b.Y) + Rm - by0));
@@ -5874,13 +5918,16 @@ function paintWood(g, G, branches, tex, look, keep) {
           const da = (px - a.X) * tax + (py - a.Y) * tay, db = (px - b.X) * tbx + (py - b.Y) * tby;
           let uf, cx, cy, nx, ny, cap = false;
           if (da >= 0 && db < 0) uf = da / (da - db);
-          else if (first && da < 0) { uf = da / vl; if (B.cs) cap = 2; }
+          else if (first && da < 0) { uf = da / vl; if (B.cs) cap = 2; else if (!bur) cap = 4; }
           else if (last && db >= 0) { uf = 1 + db / vl; cap = true; }
+          // 曲がりの内側：管の太さより急に曲がるところでは、となりの輪切りの線が管の中で交わり、その先（内側）がどの輪切りにも入らずに
+          //   まっすぐな線で切れた穴になった（アーチの内がわのかど。2026-12-15、配信で「赤丸のところもおかしい」と言われて）。ここは線分からのきょりで丸い管に
+          else if (da < 0 && db >= 0) { uf = clamp(((px - a.X) * vx + (py - a.Y) * vy) / (vl * vl), 0, 1); cap = 3; }
           else continue;
-          if (uf < u0) continue;
+          if (uf < u0) { if (!bur) continue; uf = u0; cap = 5; }   // のばした先は、平らに切らずに丸く
           const uR = uf < 0 ? 0 : uf > 1 ? 1 : uf;
-          if (cap === 2) { cx = a.X; cy = a.Y; }
-          else if (cap) { cx = b.X; cy = b.Y; }
+          if (cap === 2 || cap === 4) { cx = a.X; cy = a.Y; }
+          else if (cap === true) { cx = b.X; cy = b.Y; }
           else { cx = a.X + vx * uf; cy = a.Y + vy * uf; }
           nx = a.px + (b.px - a.px) * uR; ny = a.py + (b.py - a.py) * uR;
           const nl = Math.hypot(nx, ny) || 1; nx /= nl; ny /= nl;
@@ -5891,7 +5938,7 @@ function paintWood(g, G, branches, tex, look, keep) {
           const R0 = a.R + (b.R - a.R) * uR;
           let Rn = R0 * (1 + 0.035 * pn((a.s + (b.s - a.s) * uf) * 1.4 + so, side * 4.1 + B.bi * 1.7));   // ふちのでこぼこ
           // 先は折れたように、ぎざぎざ
-          if (cap) Rn *= 0.62 + 0.38 * (0.5 + 0.5 * pn(Math.atan2(sd, cap === 2 ? -da : db) * 2.2 + so + B.bi, B.bi * 2.9 + (cap === 2 ? 5 : 0)));
+          if (cap === true || cap === 2) Rn *= 0.62 + 0.38 * (0.5 + 0.5 * pn(Math.atan2(sd, cap === 2 ? -da : db) * 2.2 + so + B.bi, B.bi * 2.9 + (cap === 2 ? 5 : 0)));
           const cov = Rn - dist + 0.5;
           if (cov <= 0) continue;
           const tt = Math.min(1, dist / Rn);
@@ -5906,7 +5953,7 @@ function paintWood(g, G, branches, tex, look, keep) {
   // 4) 光と木の皮（木はだの写真が読めていれば、それをはる：plant3d.html の p3woodAt）
   const photo = typeof P3 !== 'undefined' && P3.on && !!P3.wood;
   if (typeof P3 !== 'undefined' && P3.on && !photo) P3.need('wood');
-  const img = new ImageData(W, H), D = img.data, ZC = keep ? new Float32Array(N) : null;
+  const img = new ImageData(W, H), D = img.data, ZC = keep ? new Float32Array(N) : null, ZS = keep ? new Float32Array(N) : null;   // ZC：枝のまん中の奥行き・ZS：見えている表面の奥行き
   const lx = -0.3, ly = -0.8, lz = 0.52, ll = Math.hypot(lx, ly, lz);
   const LX = lx / ll, LY = ly / ll, LZ = lz / ll;
   const hx = LX, hy = LY, hz = LZ + 1, hl = Math.hypot(hx, hy, hz);
@@ -5972,7 +6019,7 @@ function paintWood(g, G, branches, tex, look, keep) {
     const x3 = a.x + (b.x - a.x) * u + pvx * ts * rc, y3 = a.y + (b.y - a.y) * u - pvy * ts * rc, z3 = a.z + (b.z - a.z) * u - ct * rc;
     let alpha = COV[i];
     let ao = 1;
-    if (ZC) ZC[i] = a.z + (b.z - a.z) * u;
+    if (ZC) { ZC[i] = a.z + (b.z - a.z) * u; ZS[i] = z3; }
     if (y3 < subMax) {
       const sy = G.subAt(clamp(x3, 0, G.w), clamp(z3, 0, G.d));
       ao = 0.5 + 0.5 * sst(sy, sy + 1.8, y3);
@@ -5990,10 +6037,43 @@ function paintWood(g, G, branches, tex, look, keep) {
   const c = makeCanvas(W, H);
   c.getContext('2d').putImageData(img, 0, 0);
   g.drawImage(c, bx0 / res, by0 / res, W / res, H / res);
-  if (keep) keep({ D, ZC, W, H, bx0, by0, res });
+  if (keep) keep({ D, ZC, ZS, W, H, bx0, by0, res });
 }
 // 流木を奥行きで何枚かに分ける：ぜんぶの絵（いちばん奥の枝の奥行きで描く）＋「この奥行きより手前の枝だけ」の絵を何枚か。
 //   奥から順に魚・水草と交互に重ねると、魚が枝と枝のあいだを通って見える（前は1枚だったので、奥の枝より手前を泳ぐ魚が、流木ぜんぶの前や後ろへ急に入れかわった）
+// 流木の表面の奥行きの絵（1点ずつの前後・draw.html の DZ）。半分の細かさで、2×2 のうちいちばん手前の奥行き
+//   （分けた絵 woodSlices は 1.8cm ごとの奥行きしかないので、流木の上にいるプレコが「うしろ」になって消えた）
+function woodDepth(k, id) {
+  const { D, ZS, W, H, bx0, by0, res } = k; if (!ZS) return null;
+  const w = Math.ceil(W / 2), h = Math.ceil(H / 2), m = new ImageData(w, h), E = m.data;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    let a = 0, z = 1e9;
+    for (let dy = 0; dy < 2; dy++) for (let dx = 0; dx < 2; dx++) {
+      const X = x * 2 + dx, Y = y * 2 + dy; if (X >= W || Y >= H) continue;
+      const i = Y * W + X, al = D[i * 4 + 3]; if (al > a) a = al; if (al > 8 && ZS[i] < z) z = ZS[i];
+    }
+    if (a <= 8) continue;
+    const v = clamp(z, 0, 63.99) * 4, r = Math.floor(v), o = (y * w + x) * 4; E[o] = r; E[o + 1] = Math.round((v - r) * 255); E[o + 2] = id || 0; E[o + 3] = a;
+  }
+  const c = makeCanvas(w, h); c.getContext('2d').putImageData(m, 0, 0);
+  return { c, x: bx0 / res, y: by0 / res, w: W / res, h: H / res };
+}
+// 石の表面の奥行きの絵（1点ずつの前後）：石を、底から上へまるい山（横 w/2・奥行き w×0.38・高さ h のだ円の半分）とみて、
+//   見えている点の手前の面の奥行き。石の中心の1つの奥行きだと、石のすぐ横の魚が石の手前に出たり、うしろに消えたりした
+function rockDepth(Ly, o) {
+  const b = Ly.bb, R = Ly.res; if (!b || !b.w || !b.h) return null;
+  const w = Math.ceil(b.w / 2), h = Math.ceil(b.h / 2), c = makeCanvas(w, h), q = c.getContext('2d', { willReadFrequently: true });
+  q.drawImage(Ly.c, 0, 0, b.w, b.h, 0, 0, w, h); const m = q.getImageData(0, 0, w, h), E = m.data;
+  const id = dzId(o), s = G.f / (G.f + o.z / 1.33), rx = Math.max(0.5, o.w * 0.5), rz = Math.max(0.3, o.w * 0.38), hh = Math.max(0.5, o.h || o.w * 0.5), y0 = G.subAt(clamp(o.x, 0, G.w), clamp(o.z, 0, G.d));
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    const k = (j * w + i) * 4; if (!E[k + 3]) continue;
+    const X = (b.x + i * 2 + 1) / R, Y = (b.y + j * 2 + 1) / R;
+    const x = G.w / 2 + ((X - G.TX0) / G.ppc - G.w / 2) / s, y = G.yEye + (G.h - (Y - G.TY0) / G.ppc - G.yEye) / s;
+    const u = (x - o.x) / rx, v = Math.max(0, y - y0) / hh, z = o.z - rz * Math.sqrt(Math.max(0, 1 - u * u - v * v));
+    const vv = clamp(z, 0, 63.99) * 4, r = Math.floor(vv); E[k] = r; E[k + 1] = Math.round((vv - r) * 255); E[k + 2] = id;
+  }
+  q.putImageData(m, 0, 0); return { c, x: b.x / R, y: b.y / R, w: b.w / R, h: b.h / R };
+}
 function woodSlices(o) {
   const { D, ZC, W, H, bx0, by0, res } = o; let z0 = 1e9, z1 = -1e9;
   for (let i = 0; i < ZC.length; i++) if (D[i * 4 + 3] > 8) { const z = ZC[i]; if (z < z0) z0 = z; if (z > z1) z1 = z; }
@@ -6389,6 +6469,7 @@ function drawPlantStatic(g, t, p, L, now, flow, M, b0, bi) {
       Object.assign(sp, { w, h, x0, y0, R, yb: q.Y, amp: (PSWAY[p.k] || 0) * 0.6 * G.ppc * q.s, bins: null });
     }
     }
+    if (sp.c) sp.c.dzv = (sp.c.dzv || 0) + 1;   // 奥行きの絵の形も作り直す
     if (PSTAT.m.size > t.plants.length + 8) for (const k of [...PSTAT.m.keys()]) if (!t.plants.includes(k)) PSTAT.m.delete(k);
   } else if (sp && sp.key === key && sp.bkey !== key && sp.w && now - (sp.want || -1e9) < 5000 && PSTAT.n < 1) {   // 奥行きで分けた絵は、魚が近くに来た水草だけ（sp.want）・つぎのコマで（1コマに作るのは1つまで）
     PSTAT.n++; sp.bkey = key; sp.bins = ph ? p3spriteBins(t, p, L, sp, 1 - p.hp / 100, alg) : null;
@@ -6406,7 +6487,7 @@ function drawPlantStatic(g, t, p, L, now, flow, M, b0, bi) {
   }
   const off = plantPushOff(p) * G.ppc * q.s;
   if (Math.abs(off) > 0.03) plantStrips(g, img.c, 0, 0, img.w, img.h, img.x0, img.y0, img.w / img.R, img.h / img.R, sp.yb, off, sp.y0);
-  else g.drawImage(img.c, 0, 0, img.w, img.h, img.x0, img.y0, img.w / img.R, img.h / img.R);
+  else DI(g, img.c, 0, 0, img.w, img.h, img.x0, img.y0, img.w / img.R, img.h / img.R);
   g.restore();
 }
 // 魚に押された水草（swim.html の PLANT_PUSH）：根もと yb は動かさず、上ほど大きく横にずらす（先がしなる。高さの1.6乗）
@@ -6418,14 +6499,14 @@ function plantStrips(g, img, sx, sy, sw, sh, dx, dy, dw, dh, yb, off, ytop) {   
   const ofs = y => off * Math.pow(clamp((yb - y) / H, 0, 1), 1.6);
   const T = g.getTransform(), ky = sh / dh;   // ky：画面の1 → 画像の画素
   // 根もとより下（すき間のふち）はずらさずに描く
-  if (bot < dy + dh) g.drawImage(img, sx, sy + (bot - dy) * ky, sw, (dy + dh - bot) * ky, dx, bot, dw, dy + dh - bot);
+  if (bot < dy + dh) DI(g, img, sx, sy + (bot - dy) * ky, sw, (dy + dh - bot) * ky, dx, bot, dw, dy + dh - bot);
   const N = clamp(Math.ceil(Math.abs(off) / 0.7), 8, 40), ov = 1 / Math.max(1e-6, ky);   // 下へ1画素ぶん重ねる（さかいの線が出ないように）
   for (let i = 0; i < N; i++) {
     const ya = top + (bot - top) * i / N, ye = top + (bot - top) * (i + 1) / N, h = ye - ya + (i < N - 1 || bot < dy + dh ? ov : 0);
     if (h <= 0) continue;
     const oa = ofs(ya), k = (ofs(ye) - oa) / Math.max(1e-6, ye - ya);
     g.setTransform(T); g.transform(1, 0, k, 1, oa - k * ya, 0);
-    g.drawImage(img, sx, sy + (ya - dy) * ky, sw, h * ky, dx, ya, dw, h);
+    DI(g, img, sx, sy + (ya - dy) * ky, sw, h * ky, dx, ya, dw, h);
   }
   g.setTransform(T);
 }
@@ -6433,8 +6514,10 @@ function drawPlantSprite(g, t, p, L, now, flow, M, redo, b0, bi) {
   if (PLANT_STATIC && b0) return drawPlantStatic(g, t, p, L, now, flow, M, b0, bi);
   const map = G.pspr || (G.pspr = new Map());
   let sp = map.get(p);
+  if (DZ.pass && (!sp || !sp.w || !sp.c)) return;   // 奥行きの絵：取りおいた絵を写すだけ（描き直さない）
   const bk = b0 ? b0[0].toFixed(3) + ',' + b0[1].toFixed(3) + ',' + b0[2].toFixed(3) + ',' + p.g.toFixed(3) : '';
   if (sp && sp.bk !== bk) redo = true;
+  if (DZ.pass) redo = false;
   if (redo || !sp) {
     const cvs = g.canvas;
     if (!PSCR.c || PSCR.c.width !== cvs.width || PSCR.c.height !== cvs.height) { PSCR.c = makeCanvas(cvs.width, cvs.height); PSCR.g = PSCR.c.getContext('2d'); }
@@ -6454,7 +6537,7 @@ function drawPlantSprite(g, t, p, L, now, flow, M, redo, b0, bi) {
     if (w <= 0 || h <= 0) { sp.w = 0; pg.clearRect(0, 0, cvs.width, cvs.height); return; }
     if (!sp.c || sp.c.width < w || sp.c.height < h) { sp.c = makeCanvas(Math.max(w, sp.c ? sp.c.width : 0), Math.max(h, sp.c ? sp.c.height : 0)); sp.g = sp.c.getContext('2d'); }
     sp.g.clearRect(0, 0, w, h);
-    sp.g.drawImage(PSCR.c, dx, dy, w, h, 0, 0, w, h);
+    sp.g.drawImage(PSCR.c, dx, dy, w, h, 0, 0, w, h); sp.c.dzv = (sp.c.dzv || 0) + 1;
     sp.x = dx; sp.y = dy; sp.w = w; sp.h = h;
     // 下書きの canvas を消すのは、この画像を描いたあと（先に消すと、写しが作られて重くなる）
     sp.clear = true;
@@ -6464,7 +6547,7 @@ function drawPlantSprite(g, t, p, L, now, flow, M, redo, b0, bi) {
   g.setTransform(1, 0, 0, 1, 0, 0);
   const pq = b0 ? G.proj(b0[0], b0[1], b0[2]) : null, off = pq ? plantPushOff(p) * G.ppc * pq.s * M.a : 0;
   if (Math.abs(off) > 0.3) plantStrips(g, sp.c, 0, 0, sp.w, sp.h, sp.x, sp.y, sp.w, sp.h, pq.Y * M.d + M.f, off);
-  else g.drawImage(sp.c, 0, 0, sp.w, sp.h, sp.x, sp.y, sp.w, sp.h);
+  else DI(g, sp.c, 0, 0, sp.w, sp.h, sp.x, sp.y, sp.w, sp.h);
   g.restore();
   if (sp.clear) { PSCR.g.clearRect(sp.x, sp.y, sp.w, sp.h); sp.clear = false; }
 }
@@ -7441,15 +7524,15 @@ function drawScene(g, t, opt) {
   const caustA = light * (0.55 + 0.1 * Math.sin(now / 2000)) * (1 - t.cloud * 0.6) * (1 - t.alg.green * 0.6);
   if (cp && caustA > 0.03) drawCausticsFloor(g, cp, caustA, M);
   // ---- 奥から手前へ：流木・石・水草・魚・器具 ----
-  const items = [];
+  const items = [], DZM = dzMode(); DZ.ready = false;
   DECO_HIT = [];
   // 1枚の絵の物は、魚の順が決まってから場所を決める（placeSingle）
   const singles = [];
   for (const o of L.woods.concat(L.rocks)) {
     const drag = DECO_DRAG && DECO_DRAG.it === o.it, Ly = drag ? null : decoLayer(t, o, res), b = Ly && Ly.bb, sl = drag ? (o.sl = null) : Ly.sl;
     // bz：ピント（奥のぼかし）を決める奥行きは、流木1本で1つ（分けた絵ごとに変えると、枝の一部だけ急にぼけたりくっきりしたりした）
-    singles.push([{ z: zSide(sl ? sl.zf : o.z, o.z), bz: o.z, deco: o, draw: () => drawDeco(g, t, o, res) }, 'd' + o.it.id, b ? [b.x / Ly.res, b.y / Ly.res, (b.x + b.w) / Ly.res, (b.y + b.h) / Ly.res] : null]);
-    if (sl) sl.list.forEach((q, i) => singles.push([{ z: zSide(q.z, o.z), bz: o.z, deco: o, slice: q, draw: () => g.drawImage(q.c, q.x, q.y, q.w, q.h) }, 'd' + o.it.id + '/' + i, [q.x, q.y, q.x + q.w, q.y + q.h]]));
+    singles.push([{ z: zSide(sl ? sl.zf : o.z, o.z), bz: o.z, dz: sl ? sl.zf : o.z, deco: o, draw: () => drawDeco(g, t, o, res) }, 'd' + o.it.id, b ? [b.x / Ly.res, b.y / Ly.res, (b.x + b.w) / Ly.res, (b.y + b.h) / Ly.res] : null]);
+    if (sl) sl.list.forEach((q, i) => singles.push([{ z: zSide(q.z, o.z), bz: o.z, dz: q.z, deco: o, slice: q, draw: () => DI(g, q.c, 0, 0, q.c.width, q.c.height, q.x, q.y, q.w, q.h) }, 'd' + o.it.id + '/' + i, [q.x, q.y, q.x + q.w, q.y + q.h]]));
   }
   const flow = FILTERS[t.filter].flow * (1 - t.dirt / 220);
   const plist = t.plants.filter(p => p.hp > 0 || p.g > 0.06);
@@ -7468,10 +7551,10 @@ function drawScene(g, t, opt) {
     const b = plantBase(t, p, L), B = plantHitBox(t, p, L), sc = (2 + Math.min(1.6, p.g) * 5.5) * (0.7 + G.w / 150), hw = B ? B.hw : sc, H = B ? B.H : 0.7 + p.g * 1.7, q0 = G.proj(b[0] - hw, b[1] + H, b[2]), q1 = G.proj(b[0] + hw, b[1] - (p.k === 'moss' ? H * 0.5 : 0), b[2]);
     const wd = PLANTS[p.k].where === 'wood' ? -0.6 : 0, sp = PLANT_STATIC ? PSTAT.m.get(p) : null;
     // 配信：葉を奥行きで分けた絵があれば、魚が近くにいるときだけそれを使う（draw.html の下・p3spriteBins）
-    const bins = sp && sp.w && sp.bins ? sp.bins.map((q, i, A) => [{ z: zSide(q.z + wd, b[2] + wd), bz: b[2] + wd, zo: zSide(b[2] + wd, b[2] + wd) + (A.length - i) * 1e-4, draw: () => drawPlantSprite(g, t, p, L, now, flow, M, false, b, i) }, pkey(p) + '/' + i, [q.x0, q.y0, q.x0 + q.w / q.R, q.y0 + q.h / q.R]]) : null;
+    const bins = sp && sp.w && sp.bins ? sp.bins.map((q, i, A) => [{ z: zSide(q.z + wd, b[2] + wd), bz: b[2] + wd, dz: q.z + wd, zo: zSide(b[2] + wd, b[2] + wd) + (A.length - i) * 1e-4, draw: () => drawPlantSprite(g, t, p, L, now, flow, M, false, b, i) }, pkey(p) + '/' + i, [q.x0, q.y0, q.x0 + q.w / q.R, q.y0 + q.h / q.R]]) : null;
     const wz = wd ? woodZ(p) : b[2];
     const want = sp && sp.w && !wd && typeof P3GROW !== "undefined" && P3GROW[p.k] ? () => { sp.want = now; } : null;   // 魚が近い：分けた絵を作ってもらう
-    singles.push([{ z: zSide(b[2] + wd, wz), bz: wz, draw: () => drawPlantSprite(g, t, p, L, now, flow, M, redo.has(p), b) }, pkey(p), [q0.X, q0.Y, q1.X, q1.Y], bins, want]);
+    singles.push([{ z: zSide(b[2] + wd, wz), bz: wz, dz: b[2] + wd, draw: () => drawPlantSprite(g, t, p, L, now, flow, M, redo.has(p), b) }, pkey(p), [q0.X, q0.Y, q1.X, q1.Y], bins, want]);
   };
   rest.forEach(oldPlant);
   items.push({ z: G.heatZ, draw: () => drawHeater(g, t, now) });
@@ -7497,14 +7580,22 @@ function drawScene(g, t, opt) {
   {
     sideBegin(now); const F = orderFish(items.filter(i => i.fish));
     if (p3) {
-      const alg = clamp((t.alg.film + t.alg.diatom * 0.6) / 140, 0, 0.6), R = p3scene(t, plist, L, M, g.canvas.width, g.canvas.height, F, p => [1 - p.hp / 100, alg]);
-      for (const q of R.out) { const bz = PLANTS[q.p.k].where === 'wood' ? woodZ(q.p) : q.p.z * G.d; items.push({ z: zSide(q.z, bz), bz, slot: q.n, plant: q.p, q, draw: () => p3blit(g, q, M) }); }
+      // 1点ずつの前後（DZM）：葉の前後を魚で分けない（水草1本を1枚の絵に）。魚と重なる水草だけ、葉ごとの奥行きの絵も描いてもらう
+      const dzF = DZM ? F.filter(f => dzFish(f.it.fish)).map(f => [f.x - f.hx * 1.3 - 2, f.y - f.hy * 1.4 - 2, f.x + f.hx * 1.3 + 2, f.y + f.hy * 1.4 + 2]) : null;
+      const alg = clamp((t.alg.film + t.alg.diatom * 0.6) / 140, 0, 0.6), R = p3scene(t, plist, L, M, g.canvas.width, g.canvas.height, DZM ? [] : F, p => [1 - p.hp / 100, alg], dzF);
+      for (const q of R.out) { const bz = PLANTS[q.p.k].where === 'wood' ? woodZ(q.p) : q.p.z * G.d; items.push({ z: zSide(q.z, bz), bz, slot: DZM ? 0 : q.n, plant: q.p, q, dzq: DZM ? q : null, box: q.lb, draw: () => p3blit(g, q, M) }); }
       for (const p of plist) if (P3GROW[p.k] && !R.done.has(p)) oldPlant(p);
     }
     // 奥行きで分けた絵のある物は、重なって見えそうな魚がいるときだけ分けて置く（いないときは1枚の絵：描く数をふやさない）
     const near = box => box && F.some(f => Math.max(Math.abs(f.x - (box[0] + box[2]) / 2) / (f.hx + (box[2] - box[0]) / 2), Math.abs(f.y - (box[1] + box[3]) / 2) / (f.hy + (box[3] - box[1]) / 2)) < 1.4);
+    // 1点ずつの前後：物はいつも奥行きの順で、魚によって変えない。色はいつも1枚の絵（魚がいないときと同じ見た目）。
+    //   魚が近い水草は、奥行きの絵だけ、葉を奥行きで分けた絵で作る（魚が葉と葉のあいだを通る）
+    if (DZM) for (const [it, key, box, bins, want] of singles) {
+      const nb = near(box); if (nb && want) want();
+      it.key = key; it.box = box; it.slot = 0; it.dzBins = nb && bins ? bins.map(q => q[0]) : null; items.push(it);
+    }
     const SL = [];
-    for (const [it, key, box, bins, want] of singles) {
+    if (!DZM) for (const [it, key, box, bins, want] of singles) {
       const nb = (bins || want) && PLANT_BINS && (PLANT_BINS > 1 || near(box));
       if (nb && bins) for (const [bi, bk, bb] of bins) SL.push([bi, bk, bb]);
       else { if (nb && want) want(); SL.push([it, key, box]); }
@@ -7529,16 +7620,23 @@ function drawScene(g, t, opt) {
   }
   if (t.nEggs && t.nEggs.length) items.push({ z: G.d - 0.05, draw: () => { drawNeriteEggs(g, t, V); g.setTransform(M); } });
   // えさ・泡・ちり
-  for (const p of FOOD) items.push({ z: p.z, draw: () => drawFoodBit(g, p, now) });
+  for (const p of FOOD) items.push({ z: p.z, pt: p, draw: () => drawFoodBit(g, p, now) });
   { // 泡は1cm ごとにまとめて、奥から手前の順に
     const bz = new Map();
     for (const b of BUBBLES) { const k = Math.round(b.z); let a = bz.get(k); if (!a) bz.set(k, a = []); a.push(b); }
-    for (const [k, list] of bz) items.push({ z: k - 0.02, draw: () => drawBubbles(g, list, now, light) });
+    for (const [k, list] of bz) items.push({ z: k - 0.02, bub: list, draw: () => drawBubbles(g, list, now, light) });
   }
   // 奥から順に：slot＝その物より奥にいる魚の数（魚は自分の番号）。同じ場所では奥行きの順
+  let DF = null;   // 1点ずつの前後のときの魚（物のあとに描く）
+  if (DZM) {
+    const S = new Set(); DF = []; for (const f of drawScene.F) if (dzFish(f.it.fish)) { S.add(f.it); DF.push(f); }
+    for (let i = items.length - 1; i >= 0; i--) if (S.has(items[i])) items.splice(i, 1);
+    for (const it of items) it.slot = 0;
+  }
   { const F = drawScene.F; for (const it of items) if (it.slot == null) { let k = 0; while (k < F.length && F[k].z > it.z) k++; it.slot = k; } }
   //   zo：同じ場所（あいだに魚がいない）のときにならべる奥行き。分けた水草の絵は、分けない絵と同じ所に（ほかの水草・石との前後が変わらない）
-  items.sort((a, b) => a.slot - b.slot || (a.fish ? 1 : 0) - (b.fish ? 1 : 0) || (b.zo == null ? b.z : b.zo) - (a.zo == null ? a.z : a.zo));
+  if (DZM) items.sort((a, b) => b.z - a.z);   // 1点ずつの前後：物（とエビ・貝）は奥行きの順だけ
+  else items.sort((a, b) => a.slot - b.slot || (a.fish ? 1 : 0) - (b.fish ? 1 : 0) || (b.zo == null ? b.z : b.zo) - (a.zo == null ? a.z : a.zo));
   drawScene.items = items;
   // かすみは5段（前は2段で、魚がさかいをこえると色がかくんと変わった）
   const bands = [0.8, 0.64, 0.48, 0.32, 0.16].map(k => G.d * k);
@@ -7555,7 +7653,7 @@ function drawScene(g, t, opt) {
   const dofEnd = () => { if (dof && !dof.done) { phDofEnd(g0, dof, M, dofY0, dofY1); g = g0; } };
   // ピント・かすみを切りかえる場所：いちばん最後の「奥の物」のあと
   //   （前は、はじめの「手前の物」で切りかえた。重なっている魚の前後を守るために、手前の葉が少し早い番になると、奥の水草ぜんぶが急にくっきりした）
-  const lastZ = new Float32Array(items.length + 1); lastZ[items.length] = -1; for (let i = items.length - 1; i >= 0; i--) { const it = items[i]; lastZ[i] = Math.max(lastZ[i + 1], it.bz == null ? it.z : it.bz); }   // bz：水草は、魚の前後に分けても1つの奥行き（とちゅうでピントが変わらない）
+  let lastZ = new Float32Array(items.length + 1); lastZ[items.length] = -1; for (let i = items.length - 1; i >= 0; i--) { const it = items[i]; lastZ[i] = Math.max(lastZ[i + 1], it.bz == null ? it.z : it.bz); }   // bz：水草は、魚の前後に分けても1つの奥行き（とちゅうでピントが変わらない）
   // 奥のぼかしの絵に入れるのは、ならべた順の前から sw 個まで。
   //   前は「これより後ろに奥の物が1つもない所」で切りかえたので、魚の前後を守るために奥の水草（の葉）が1つ後ろの番になるだけで、
   //   手前の流木まで急にぼけた（くっきり⇔ぼけが、魚が近づくたびに入れかわった）。今は、ぼける手前の物（魚は 1・ほかは 3）と、
@@ -7566,7 +7664,9 @@ function drawScene(g, t, opt) {
     let best = c; sw = 0;
     items.forEach((it, i) => { c += (it.bz == null ? it.z : it.bz) >= zSplit ? -1 : it.fish ? 0.5 : 3; if (c < best) { best = c; sw = i + 1; } });
   }
+  if (DF) sw = dzPlace(g0, M, items, DF, sw, zSplit, dof, bands, hazeA, hz ? hz.map(v => v * (0.45 + light * 0.5)) : [tone[0] * (0.25 + light * 0.25), tone[1] * (0.28 + light * 0.25), tone[2] * (0.28 + light * 0.25)], L => { lastZ = L; }, gg => { const s = g; g = gg; return s; });
   drawScene.cut = [sw, zSplit];
+  if (DZ.log) DZ.log(items);   // ためし用
   let ii = 0;
   for (const it of items) {
     const zl = lastZ[ii]; if (ii >= sw) dofEnd(); ii++;
@@ -7656,13 +7756,138 @@ function decoBase(it) { const x = it.x * G.w, z = it.z * G.d; return G.proj(x, G
 // 飾り1つの絵（取りおき）。流木は、奥行きで分けた絵（sl）も
 function decoLayer(t, o, res) {
   let k = null; const Ly = layer(decoKey(t, o.it), G.LW, G.LH, res, gg => o.br ? paintWood(gg, G, o.br, o.it.tex || o.it.seed, DECOS[o.it.k], q => { k = q; }) : paintRock(gg, G, o, t));
-  if (k) Ly.sl = woodSlices(k); o.sl = Ly.sl || null; return Ly;
+  if (k) { Ly.sl = woodSlices(k); Ly.dzs = woodDepth(k, dzId(o)); }
+  else if (!o.br && Ly.dzs === undefined && Ly.bb && DZ.on) Ly.dzs = rockDepth(Ly, o) || false;   // 石：まるい山の表面の奥行き（1点ずつの前後）
+  o.sl = Ly.sl || null; o.dzs = Ly.dzs || null; return Ly;
 }
 // ---- 魚と、水草・流木・石・ほかの魚との前後 ----
 //   前は、物ごとに1つの奥行きで並べかえるだけだったので、重なって見えている魚がその奥行きをこえたとたんに、前後が入れかわった
 //   （魚が急に消えて水草のうしろにいた）。今は：
 //   ・重なりはじめたときの前後を覚えて、重なっているあいだは変えない（DSIDE）
 //   ・どうしても変わるとき（体の厚みより大きくこえて、しばらくそのまま）は、0.3秒かけて少しずつ重ねる（急に消えない）
+// ---------------------------------------------------------------------------
+// 1点ずつの前後（配信・2026-12-15、「流木の上に水草がいきなり出てくる。根本的な解決を」と言われて）
+//   前は、物（水草・流木・石）と魚を「1つの奥行き」でならべ、重なっている魚との前後を覚えて番を入れかえていた。
+//   そのため魚が動くと物どうしの番まで入れかわり、水草が急に出たり消えたりした。
+//   今は：物はいつも奥行きの順（魚では変わらない）。魚（立体の魚）は物のあとに描き、物の「奥行きの絵」（DZ.c：
+//   その点でいちばん手前の物の奥行きを色にしたもの）と1点ずつくらべて、うしろにある点だけ描かない（fish3d.html の F3FS）。
+//   魚は葉と葉のあいだ・枝のうしろを、本物のように少しずつ通る。奥のかすみは魚ごとに（DZ.fog）。
+// ---------------------------------------------------------------------------
+const DZ = { on: true, c: null, g: null, W: 0, H: 0, ov: new Map(), pass: false, col: '', ready: false, frame: 0, sil: new WeakMap(), fog: new Map(), n: 0, ms: 0 };
+function dzMode() { return DZ.on && typeof F3 !== 'undefined' && F3.on && !F3.bad && !!F3.dzOk && !(typeof LIVE_BLK !== 'undefined' && LIVE_BLK); }   // ブラックライトは前のやり方（魚の光を手前の物で消すしくみ）
+function dzFish(f) { return !SPECIES[f.sp].crit && !(typeof F3P !== 'undefined' && F3P.wait(f)); }
+// 画面の大きさの座標で描く関数を、小さな絵（k 倍・左上 ox, oy）に描かせる「つつみ」。canvas の大きさは画面のまま見せる（画面の外は描かない、の計算が同じになる）
+function dzCtx(g, k, ox, oy, W, H) {
+  const cv = { width: W, height: H };
+  const own = {
+    setTransform(a, b, c, d, e, f) { if (a && typeof a === 'object') ({ a, b, c, d, e, f } = a); g.setTransform(a * k, b * k, c * k, d * k, (e - ox) * k, (f - oy) * k); },
+    resetTransform() { g.setTransform(k, 0, 0, k, -ox * k, -oy * k); },
+    getTransform() { const T = g.getTransform(); return new DOMMatrix([T.a / k, T.b / k, T.c / k, T.d / k, T.e / k + ox, T.f / k + oy]); }
+  };
+  return new Proxy(g, { get(t, p) { if (p === 'canvas') return cv; if (p in own) return own[p]; const v = t[p]; return typeof v === 'function' ? v.bind(t) : v; }, set(t, p, v) { t[p] = v; return true; } });
+}
+// 流木・石の番号（奥行きの絵の青。1〜254。魚がふれている流木・石だけ、魚ごとに前か後ろかを決めるため）
+function dzId(o) { const v = o && o.it ? o.it.id : 0; return (typeof v === 'number' ? Math.abs(Math.round(v)) : [...String(v)].reduce((a, c) => a * 31 + c.charCodeAt(0) | 0, 7) >>> 0) % 254 + 1; }
+// 奥行き（cm）→ 色：赤＝0.25cm ごと・緑＝そのあいだ（ふちで混ざっても、ならした奥行きになる）
+function dzCol(z) { const v = clamp(z, 0, 63.99) * 4, r = Math.floor(v); return 'rgb(' + r + ',' + Math.round((v - r) * 255) + ',0)'; }
+// 物の絵の形を、奥行きの色1色でぬった絵（半分の細かさ。取りおき：絵を描き直したら c.dzv が変わる・4秒で作り直す）
+function dzSil(img) {
+  const w = img.width, h = img.height; if (!w || !h) return null;
+  let e = DZ.sil.get(img); const now = performance.now(), v = img.dzv || 0;
+  if (e && e.col === DZ.col && e.v === v && e.w === w && e.h === h && now - e.t < 4000) return e;
+  const cw = Math.max(1, Math.ceil(w / 2)), ch = Math.max(1, Math.ceil(h / 2));
+  if (!e || e.c.width !== cw || e.c.height !== ch) { e = { c: makeCanvas(cw, ch) }; e.g = e.c.getContext('2d'); DZ.sil.set(img, e); }
+  const q = e.g; q.setTransform(1, 0, 0, 1, 0, 0); q.globalCompositeOperation = 'source-over'; q.clearRect(0, 0, cw, ch);
+  q.drawImage(img, 0, 0, w, h, 0, 0, cw, ch); q.globalCompositeOperation = 'source-in'; q.fillStyle = DZ.col; q.fillRect(0, 0, cw, ch); q.globalCompositeOperation = 'source-over';
+  Object.assign(e, { col: DZ.col, v, w, h, t: now, kx: cw / w, ky: ch / h }); return e;
+}
+// 物の絵を写す。奥行きの絵を作っているとき（DZ.pass）は、形だけを奥行きの色で
+function DI(g, img, sx, sy, sw, sh, dx, dy, dw, dh) {
+  if (!DZ.pass) { g.drawImage(img, sx, sy, sw, sh, dx, dy, dw, dh); return; }
+  const e = dzSil(img); if (e) g.drawImage(e.c, sx * e.kx, sy * e.ky, sw * e.kx, sh * e.ky, dx, dy, dw, dh);
+}
+// 魚を物のあとに入れる（ぼかす奥の魚は、ぼかしの切りかえ sw の前）・魚より手前の泡とえさは魚のあと・魚ごとのかすみ・奥行きの絵。返す：新しい sw
+function dzPlace(g0, M, items, DF, sw, zSplit, dof, bands, hazeA, hzc, setLast, swapG) {
+  const T0 = performance.now(), az = f => { const A = ANIM.get(f.it.fish.id); return A ? A.z : f.z; };
+  const fz = DF.map(f => ({ x: f.x, y: f.y, hx: f.hx * 1.1, hy: f.hy * 1.1, z: az(f) }));
+  const front = (x, y, z) => { const q = G.proj(x, y, z); return fz.some(f => f.z > z && Math.abs(q.X - f.x) < f.hx && Math.abs(q.Y - f.y) < f.hy); };
+  const late = [];
+  for (let i = items.length - 1; i >= 0; i--) {
+    const it = items[i];
+    if (it.pt) { if (front(it.pt.x, it.pt.y, it.pt.z)) { items.splice(i, 1); if (i < sw) sw--; late.push(it); } }
+    else if (it.bub) {
+      const fr = it.bub.filter(b => front(b.x, b.y, b.z)); if (!fr.length) continue;
+      const keep = it.bub.filter(b => !fr.includes(b)); it.bub.length = 0; it.bub.push(...keep);
+      late.push({ z: it.z, draw: () => { const k = it.bub.slice(); it.bub.length = 0; it.bub.push(...fr); try { it.draw(); } finally { it.bub.length = 0; it.bub.push(...k); } } });
+    }
+  }
+  const far = [], near = [];
+  for (const f of DF) (dof && az(f) >= zSplit ? far : near).push(f.it);
+  items.splice(sw, 0, ...far); sw += far.length; items.push(...near, ...late);
+  const isF = new Set([...far, ...near, ...late]), L = new Float32Array(items.length + 1); L[items.length] = -1;
+  for (let i = items.length - 1; i >= 0; i--) { const it = items[i]; L[i] = Math.max(L[i + 1], isF.has(it) ? -1 : it.bz == null ? it.z : it.bz); }
+  setLast(L);
+  // かすみ：前は奥から順に描くあいだに、さかいの奥行きをこえるたびに全体へうすく重ねた。魚はあとに描くので、その魚より奥のさかいの数のうち、
+  //   魚のあとに重なる数を引いたぶんを、魚の色にまぜる（さかいの前後 2cm でなめらかに）
+  DZ.fog.clear(); let bi = 0;
+  const want = z => bands.reduce((s, b) => s + clamp((z - b) / 2 + 0.5, 0, 1), 0);
+  for (let i = 0; i < items.length; i++) {
+    while (bi < bands.length && L[i] < bands[bi]) bi++;
+    const it = items[i]; if (!it.fish || !isF.has(it)) continue;
+    const A = ANIM.get(it.fish.id), n = Math.max(0, want(A ? A.z : it.z) - (bands.length - bi));
+    DZ.fog.set(it.fish.id, [hzc[0] / 255, hzc[1] / 255, hzc[2] / 255, 1 - Math.pow(1 - hazeA, n)]);
+  }
+  // 魚が流木・石にふれている（体が中に入っている）ときは、その流木・石とは「魚ぜんぶが手前」か「ぜんぶ奥」にする
+  //   （1点ずつくらべると、枝が魚をつき破って見えた）。どちらかは、ふれはじめたときの体のまん中と枝の奥行きで決め、はなれるまで変えない
+  DZ.ov.clear();
+  const LO = typeof SCENE_LAYOUT !== 'undefined' ? SCENE_LAYOUT : null;
+  if (LO && typeof decoTouch === 'function') for (const fi of DF) {
+    const f = fi.it.fish, A = ANIM.get(f.id); if (!A) continue;
+    const T = decoTouch(A, f, LO), mem = A.dzSide || (A.dzSide = new Map()), now = new Map();
+    for (const [id, sd] of T) now.set(id, mem.has(id) ? mem.get(id) : sd);
+    A.dzSide = now; if (now.size) { const v = [0, 0, 0, 0]; let i = 0; for (const [id, sd] of now) if (i < 4) v[i++] = id * sd; DZ.ov.set(f.id, v); }
+  }
+  // 奥行きの絵：魚と重なって見える物だけを、奥から順に、形だけ奥行きの色でぬる。はじめから半分の大きさ（スマホでも軽く・WebGL へ送る量も4分の1）
+  //   物を描く関数は画面の大きさの座標で描くので、半分にする「つつみ」（dzCtx）を通す
+  const W = g0.canvas.width, H = g0.canvas.height, w2 = Math.ceil(W / 2), h2 = Math.ceil(H / 2);
+  if (!DZ.c) { DZ.c = makeCanvas(w2, h2); DZ.g = DZ.c.getContext('2d'); } else if (DZ.c.width !== w2 || DZ.c.height !== h2) { DZ.c.width = w2; DZ.c.height = h2; }
+  DZ.W = W; DZ.H = H;
+  const d0 = DZ.g; d0.setTransform(1, 0, 0, 1, 0, 0); d0.globalAlpha = 1; d0.globalCompositeOperation = 'source-over'; d0.clearRect(0, 0, w2, h2);
+  const dg = dzCtx(d0, 0.5, 0, 0, W, H);
+  const FB = DF.map(f => [f.x - f.hx * 1.3 - 2, f.y - f.hy * 1.4 - 2, f.x + f.hx * 1.3 + 2, f.y + f.hy * 1.4 + 2]);
+  const ov = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
+  const V = { proj: G.proj, ox: M.e, oy: M.f, sx: M.a, sy: M.d, ppc: G.ppc };
+  // エビ・貝（と写真を読んでいる魚）：その生きものを小さな絵に描いて、形を奥行きの色でぬって写す
+  const crit = it => {
+    const f = it.fish, A = ANIM.get(f.id); if (!A) return;
+    const q = G.proj(A.x, A.y, A.z), X = q.X * M.a + M.e, Y = q.Y * M.d + M.f, r = f.L * G.ppc * q.s * Math.abs(M.a) * 0.9 + 4;
+    const x0 = Math.max(0, Math.floor(X - r)), y0 = Math.max(0, Math.floor(Y - r)), x1 = Math.min(W, Math.ceil(X + r)), y1 = Math.min(H, Math.ceil(Y + r));
+    if (x1 <= x0 || y1 <= y0) return;
+    const lb = [(x0 - M.e) / M.a, (y0 - M.f) / M.d, (x1 - M.e) / M.a, (y1 - M.f) / M.d]; if (!FB.some(b => ov(b, lb))) return;
+    const sw2 = Math.ceil((x1 - x0) / 2), sh2 = Math.ceil((y1 - y0) / 2);
+    if (!DZ.s || DZ.s.width < sw2 || DZ.s.height < sh2) { DZ.s = makeCanvas(Math.max(64, sw2, DZ.s ? DZ.s.width : 0), Math.max(64, sh2, DZ.s ? DZ.s.height : 0)); DZ.sg = DZ.s.getContext('2d'); }
+    const sq = DZ.sg; sq.setTransform(1, 0, 0, 1, 0, 0); sq.globalAlpha = 1; sq.globalCompositeOperation = 'source-over'; sq.clearRect(0, 0, sw2, sh2);
+    const sp = dzCtx(sq, 0.5, x0, y0, W, H); sp.save(); sp.setTransform(M); drawFish(sp, f, A, V); sp.restore();
+    sq.setTransform(1, 0, 0, 1, 0, 0); sq.globalAlpha = 1; sq.globalCompositeOperation = 'source-in'; sq.fillStyle = dzCol(A.z); sq.fillRect(0, 0, sw2, sh2); sq.globalCompositeOperation = 'source-over';
+    d0.setTransform(1, 0, 0, 1, 0, 0); d0.globalAlpha = 1; d0.drawImage(DZ.s, 0, 0, sw2, sh2, x0 / 2, y0 / 2, sw2, sh2); n++;
+  };
+  let n = 0; const nh = DECO_HIT.length, gs = swapG(dg); DZ.pass = true;
+  try {
+    for (const it of items) {
+      if (isF.has(it)) continue;
+      if (it.fish) { crit(it); continue; }
+      if (it.dzq) { if (it.dzq.dd) { p3blitDz(dg, it.dzq, M); n++; } continue; }   // ふつうのゲームの写真の水草：葉ごとの奥行きの絵（plant3d.html の p3scene が描く）
+      if (it.dz == null || (it.box && !FB.some(b => ov(b, it.box)))) continue;
+      const ds = it.deco && !(DECO_DRAG && DECO_DRAG.it === it.deco.it) && it.deco.dzs;
+      if (ds) { if (!it.slice) { dg.setTransform(M); dg.globalAlpha = 1; dg.drawImage(ds.c, ds.x, ds.y, ds.w, ds.h); n++; } continue; }   // 流木・石：表面の奥行きの絵（分けた絵はいらない）
+      for (const q of it.dzBins || [it]) { DZ.col = dzCol(q.dz); dg.setTransform(M); dg.globalAlpha = 1; q.draw(); n++; }
+    }
+  }
+  catch (e) { if (!DZ.err) { DZ.err = String(e && e.stack || e); console.error('奥行きの絵', e); } }
+  finally { DZ.pass = false; swapG(gs); DECO_HIT.length = nh; d0.setTransform(1, 0, 0, 1, 0, 0); }
+  DZ.ready = true; DZ.frame++; DZ.n = n; DZ.ms = performance.now() - T0;
+  return sw;
+}
 const DSIDE = new Map(), FHH = { angel: 0.52, altum: 0.62, discus: 0.42, pearl: 0.27, ram: 0.28, betta: 0.3, arowana: 0.15 };
 let DFR = 0, DDT = 0, DLAST = 0, FISH_ORD = new Map();
 function sideBegin(now) { DDT = clamp((now - DLAST) / 1000, 0, 0.1); DLAST = now; DFR++; if (DFR % 120 === 0) for (const [k, m] of DSIDE) { for (const [id, q] of m) if (q.fr < DFR - 3) m.delete(id); if (!m.size) DSIDE.delete(k); } }
@@ -9573,6 +9798,7 @@ uniform vec2 uWh; uniform vec3 uE; uniform vec4 uBr; uniform int uPart;
 uniform vec4 uSk;      // かげの明るさ・つや・ふちの暗さ・年（金属の光のへり）
 uniform vec4 uMd;      // 暗さ・光る色の強さ・時刻・死んだ目のにごり
 uniform vec3 uF, uU, uS; uniform float uPh; uniform vec4 uCo; uniform float uKd, uFl; uniform vec3 uPos; uniform float uPx; uniform vec4 uEl;
+uniform sampler2D uDz; uniform vec4 uDc, uFog, uOv;   // 物の奥行きの絵（draw.html の DZ）・その絵の場所・魚ごとのかすみ
 out vec4 oC;
 float ss(float a, float b, float x) { float t = clamp((x - a) / (b - a), 0.0, 1.0); return t * t * (3.0 - 2.0 * t); }
 float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -9585,7 +9811,7 @@ vec4 tx(float l) { return txa(vR, l); }
 float lit(vec3 n) { float u = n.y * 0.5 + 0.5; return 0.50 * mix(0.62, 1.16, ss(0.05, 0.95, u)) + 0.50 * max(0.0, (dot(n, normalize(L)) + 0.30) / 1.30) * 1.16; }
 vec3 refN(vec3 n) { return normalize(vec3(dot(n, uF), dot(n, uU), -abs(dot(n, uS)) - 0.02)); }
 float relit(vec3 n, float k) { return mix(1.0, clamp(lit(n) / max(lit(refN(n)), 0.12), 0.45, 1.7), k); }
-void main() {
+void main0() {
   vec3 E = normalize(uE), N = normalize(vN); float fc = dot(N, E);
   if (uPart == 0) {                                        // 体
     if (fc < -0.02) discard;
@@ -9655,6 +9881,21 @@ void main() {
     col = mix(col, vec3(0.88, 0.89, 0.86), uMd.w * (d < 1.0 ? 1.0 : 0.0)); col *= (1.0 - uMd.x * 0.6); oC = vec4(clamp(col, 0.0, 1.0) * c.a, c.a) * ss(0.02, 0.18, fc); return;
   }
   float k = max(0.0, dot(N, normalize(L))); vec3 col = mix(uCo.rgb * 0.8, uCo.rgb * 1.1, vS.x) * (0.55 + 0.6 * k) * (1.0 - uMd.x); oC = vec4(clamp(col, 0.0, 1.0), 1.0) * uCo.a;
+}
+// 1点ずつの前後：この点が、物（水草・流木・石）のその点の奥行きより奥なら描かない（さかいの前後 0.5cm で少しずつ）
+void main() {
+  float vis = 1.0;
+  if (uDc.z > 0.0) {
+    vec4 d = texture(uDz, vec2((gl_FragCoord.x + uDc.x) * uDc.z, (uDc.y - gl_FragCoord.y) * uDc.w));
+    if (d.a > 0.01) {
+      float oz = (d.r * 255.0 + d.g) * 0.25, hd = ss(oz - 0.15, oz + 0.35, uPos.z + vW.z), id = floor(d.b * 255.0 + 0.5);
+      // この魚がふれている流木・石（uOv：番号×前は＋・奥は－）：魚ぜんぶが手前か奥（枝が魚をつき破って見えないように）
+      if (id > 0.5) for (int i = 0; i < 4; i++) { float o = uOv[i]; if (abs(abs(o) - id) < 0.5) hd = o > 0.0 ? 0.0 : 1.0; }
+      vis = 1.0 - min(1.0, d.a * 1.25) * hd; if (vis < 0.004) discard;
+    }
+  }
+  main0();
+  oC.rgb = mix(oC.rgb, uFog.rgb * oC.a, uFog.a); oC *= vis;
 }`;
 function f3init() {
   if (F3.bad) return false;
@@ -9677,7 +9918,7 @@ function f3init() {
     gl.useProgram(pr);
     const U = {}, nu = gl.getProgramParameter(pr, gl.ACTIVE_UNIFORMS);
     for (let i = 0; i < nu; i++) { const n = gl.getActiveUniform(pr, i).name.replace('[0]', ''); U[n] = gl.getUniformLocation(pr, n); }
-    gl.uniform1i(U.uTex, 0); gl.uniform1i(U.uPf, 1); gl.uniform1i(U.uEt, 2);
+    gl.uniform1i(U.uTex, 0); gl.uniform1i(U.uPf, 1); gl.uniform1i(U.uEt, 2); if (U.uDz) gl.uniform1i(U.uDz, 3); F3.dzOk = !!(U.uDz && U.uDc);
     gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.clearColor(0, 0, 0, 0);
     cv.addEventListener('webglcontextlost', e => { e.preventDefault(); if (F3.cv === cv) F3.lost = true; });
     F3.lost = false; F3.fail = 0; F3.tex.clear(); F3.eyes.clear(); F3.queue = []; F3.job = null;
@@ -9798,6 +10039,13 @@ function f3render(list) {
   if (F3.cv.width < W) F3.cv.width = Math.min(cap, Math.ceil(W / 256) * 256);
   if (F3.cv.height < H) F3.cv.height = Math.min(cap, Math.ceil(H / 256) * 256);
   const CH = F3.cv.height; gl.viewport(0, 0, F3.cv.width, CH); gl.depthMask(true); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  // 物の奥行きの絵（draw.html の DZ。配信の1点ずつの前後）を、このコマに1回だけ送る
+  const dz = F3.dzUse && F3.dzOk && typeof DZ !== 'undefined' && DZ.ready && DZ.c;
+  if (dz) {
+    if (!F3.dzt || F3.dztGl !== gl) { F3.dzt = gl.createTexture(); F3.dztGl = gl; gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, F3.dzt); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); F3.dzF = -1; }
+    gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, F3.dzt);
+    if (F3.dzF !== DZ.frame) { gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, DZ.c); F3.dzF = DZ.frame; }
+  }
   const dr = (part, n) => { gl.uniform1i(U.uPart, part); gl.drawElements(gl.TRIANGLES, R[n][1], gl.UNSIGNED_INT, R[n][0] * 4); };
   for (const c of list) {
     if (!c.ok) continue;
@@ -9819,7 +10067,9 @@ function f3render(list) {
     gl.uniform4f(U.uBr, gape, flare, ph ? ph.oper : OPER_U[f.sp] || 0.22, my);
     gl.uniform4f(U.uSk, (sk.amb == null ? 0.38 : sk.amb) + 0.14, sk.gloss == null ? 1 : sk.gloss, sk.rim == null ? 0.22 : sk.rim, T.st.old ? 0.3 : 0);
     gl.uniform4f(U.uMd, clamp(A.dark || 0, 0, 0.85), dead ? 0 : clamp((A.iri == null ? 0.45 : A.iri) * 1.25, 0.12, 1), P.t % 1000, dead ? 0.55 + (f.dead.decay || 0) * 0.4 : 0);
-    gl.uniform3f(U.uPos, A.x, A.y, A.z); gl.uniform1f(U.uPx, c.px); gl.uniform1f(U.uFl, f.sp === 'discus' ? 1.9 : clamp(sk.flat || 1.4, 1, 2.6));
+    gl.uniform3f(U.uPos, A.x, A.y, A.z); gl.uniform1f(U.uPx, c.px);
+    // 奥行きの絵（半分の大きさ）の場所：画面の大きさ（DZ.W・DZ.H）で割った 0〜1
+    if (U.uDc) { const fg = dz && DZ.fog.get(f.id); gl.uniform4f(U.uDc, c.x0 - c.ax, c.y0 + CH - c.ay, dz ? 1 / DZ.W : 0, dz ? 1 / DZ.H : 0); const ov = dz && DZ.ov.get(f.id); gl.uniform4f(U.uOv, ov ? ov[0] : 0, ov ? ov[1] : 0, ov ? ov[2] : 0, ov ? ov[3] : 0); gl.uniform4f(U.uFog, fg ? fg[0] : 0, fg ? fg[1] : 0, fg ? fg[2] : 0, fg ? fg[3] : 0); } gl.uniform1f(U.uFl, f.sp === 'discus' ? 1.9 : clamp(sk.flat || 1.4, 1, 2.6));
     const nearS = P.Sd[2] - P.Sd[0] * ex - P.Sd[1] * ez < 0 ? 1 : -1;       // こちらがわの横はら
     const tailNear = -(P.F[2] - P.F[0] * ex - P.F[1] * ez) < -0.25;         // 尾がこちらを向いている
     const fold = dead ? 0.2 : clamp(A.fold || 0, 0, 1), er = A.erect == null ? 0.25 : 1 - A.erect;
@@ -9884,7 +10134,7 @@ function f3scene(V, g) {
     { const w = G && !f.dead ? V.proj(A.x, G.yW + 0.12, A.z) : null; c.wl = w ? w.Y * V.sy + V.oy : null; } list.push(c); F3.cells.set(f.id, c);
   }
   for (const k of F3.st.keys()) if (typeof k === 'number' && !live.has(k)) F3.st.delete(k);
-  if (list.length && !f3render(list)) F3.cells.clear();
+  F3.dzUse = true; try { if (list.length && !f3render(list)) F3.cells.clear(); } finally { F3.dzUse = false; }
 }
 function f3draw(g, f, A, V, opt) {
   let c; if (!f3init()) return null;
@@ -10503,7 +10753,7 @@ function p3fresh(k) {
 }
 function p3set(on) { P3.on = on; p3fresh('grain'); p3fresh('leaf'); }
 // 絵を描く部品（GPU）が落ちたとき（draw.html の dropPictures から）
-function p3reset() { P3.gl = P3.cv = P3.sh = null; P3.mesh.clear(); P3.retry = 0; }
+function p3reset() { P3.gl = P3.cv = P3.sh = P3.sd = null; P3.mesh.clear(); P3.retry = 0; }
 
 // ---- 流木の木はだ・石のはだ ----
 // 写真の四角 (x0, y0, w, h) を、細かさごと（1/2・1/4…）に、色の比（平均を1として）と、明るさのかたむきにして持つ（4096 で1）
@@ -10725,7 +10975,7 @@ function p3grain(FS, px, py, rw, rh, rot, c, sub, r, amb) {
 const P3VS = `#version 300 es
 layout(location=0) in vec3 aP; layout(location=1) in vec2 aU; layout(location=2) in vec3 aN; layout(location=3) in vec3 aT; layout(location=4) in vec3 aC; layout(location=5) in vec4 aM;
 uniform vec4 uV; uniform vec4 uW; uniform vec4 uG; uniform vec4 uQ; uniform vec3 uS; uniform vec4 uB[32];
-out vec2 vU; out vec3 vN; out vec3 vT; out vec3 vC; out vec2 vA; flat out int vI; out vec2 vP;
+out vec2 vU; out vec3 vN; out vec3 vT; out vec3 vC; out vec2 vA; flat out int vI; out vec2 vP; out float vZ;
 void main(){
   int li = int(aM.y / 64.0 + 0.001); vI = int(aM.y - 64.0 * float(li) + 0.5) - 1;
   vec4 b = uB[li]; float y = aM.w, c = pow(max(y, 0.0001), 1.7), q = uW.x * 2.1 - y * 5.0 + aM.z; vec3 p = aP, N = aN;
@@ -10734,13 +10984,13 @@ void main(){
   float th = clamp((b.x * 1.7 * pow(max(y, 0.0001), 0.7) - cos(q) * b.z * 5.0 * y) / max(b.w, 1.0), -0.9, 0.9); N = vec3(N.x + N.y * th, N.y - N.x * th, N.z);
   float s = uG.w / (uG.w - p.z / 1.33);
   vec2 P = vec2(uG.x + (uQ.x + (p.x - uQ.x) * s) * uG.z, uG.y + (uQ.y - uQ.z - (p.y - uQ.z) * s) * uG.z) + uS.xy;
-  vU = aU; vN = N; vT = aT; vC = aC; vA = aM.xz; vP = aP.xy;
+  vU = aU; vN = N; vT = aT; vC = aC; vA = aM.xz; vP = aP.xy; vZ = p.z;
   gl_Position = vec4((P.x - uV.x) * uV.z - 1.0, 1.0 - (P.y - uV.y) * uV.w, 0.0, 1.0);
 }`;
 const P3FS = `#version 300 es
 precision highp float;
-in vec2 vU; in vec3 vN; in vec3 vT; in vec3 vC; in vec2 vA; flat in int vI; in vec2 vP;
-uniform sampler2D uT; uniform vec3 uM[32]; uniform vec2 uD; uniform vec3 uS; uniform vec4 uK; uniform vec4 uH; uniform float uF;
+in vec2 vU; in vec3 vN; in vec3 vT; in vec3 vC; in vec2 vA; flat in int vI; in vec2 vP; in float vZ;
+uniform sampler2D uT; uniform vec3 uM[32]; uniform vec2 uD; uniform vec3 uS; uniform vec4 uK; uniform vec4 uH; uniform float uF; uniform float uZm;
 out vec4 o;
 float h2(vec2 p){ p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
 float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }
@@ -10768,6 +11018,8 @@ void main(){
   vec3 q = c * (0.30 + 0.17 * N.y + 0.10 * N.z + 0.82 * df) + (c * vec3(1.12, 1.22, 0.55) + vec3(0.02, 0.03, 0.0)) * (bk * 0.72 + 0.06) * uH.z;
   q += vec3(0.95, 1.0, 0.92) * pow(max(dot(N, H), 0.0), 34.0) * uH.w * (0.4 + 0.6 * lum);
   q *= vA.x; a *= uF;
+  // 奥行きの絵（draw.html の DZ：魚と1点ずつ前後をくらべる）：その点の奥行きを色に（赤＝0.25cm ごと・緑＝そのあいだ）。葉の形の z は奥行きの反対の向き（-z）
+  if (uZm > 0.5) { float v = clamp(-vZ, 0.0, 63.99) * 4.0, r = floor(v); o = vec4(r / 255.0, v - r, 0.0, 1.0) * a; return; }
   o = vec4(clamp(q, 0.0, 1.0) * a, a);
 }`;
 function p3init() {
@@ -10781,7 +11033,7 @@ function p3init() {
     const sh = (ty, src) => { const s = gl.createShader(ty); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
     const pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, P3VS)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, P3FS)); gl.linkProgram(pr);
     if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(pr));
-    gl.useProgram(pr); const U = {}; for (const n of ['uV', 'uW', 'uG', 'uQ', 'uB', 'uS', 'uT', 'uM', 'uD', 'uK', 'uH', 'uF']) U[n] = gl.getUniformLocation(pr, n);
+    gl.useProgram(pr); const U = {}; for (const n of ['uV', 'uW', 'uG', 'uQ', 'uB', 'uS', 'uT', 'uM', 'uD', 'uK', 'uH', 'uF', 'uZm']) U[n] = gl.getUniformLocation(pr, n);
     const im = P3.im.leaf, tx = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tx); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, im); gl.generateMipmap(gl.TEXTURE_2D);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LEVEL, P3.small ? 3 : 4); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
@@ -10870,13 +11122,20 @@ function p3free(m) { const gl = P3.gl; if (gl && m) { gl.deleteVertexArray(m.vao
 function p3size(w, h) { const cv = P3.cv; if (cv.width < w || cv.height < h) { cv.width = Math.max(cv.width, Math.ceil(w / 256) * 256); cv.height = Math.max(cv.height, Math.ceil(h / 256) * 256); } }
 // 形 m を、P3.cv の (rx, ry) に w×h 画素で描く。(x0, y0)：左上の場所（水槽の絵の単位）・s：1単位の画素
 //   part：まとまりごとの「何番目の絵か」。そのまとまりだけ描き、もっと手前の絵のまとまりは「かげ」だけ落とす（分けて描いても、分けないときと同じ絵になる）
-function p3render(m, rx, ry, x0, y0, w, h, s, gq, ppc, L, sick, alg, part, pn, ga) {
+function p3render(m, rx, ry, x0, y0, w, h, s, gq, ppc, L, sick, alg, part, pn, ga, dz) {
   const gl = P3.gl, U = P3.U, Y = P3.cv.height - ry - h;
-  gl.viewport(rx, Y, w, h); gl.scissor(rx, Y, w, h); gl.clear(gl.COLOR_BUFFER_BIT);
+  if (dz) { const Yd = P3.cv.height - dz[1] - dz[3]; gl.viewport(dz[0], Yd, dz[2], dz[3]); gl.scissor(dz[0], Yd, dz[2], dz[3]); }   // 奥行きの絵：同じところを、小さく（dz：場所と大きさ）
+  else { gl.viewport(rx, Y, w, h); gl.scissor(rx, Y, w, h); }
+  gl.clear(gl.COLOR_BUFFER_BIT);
   gl.uniform4f(U.uV, x0, y0, 2 * s / w, 2 * s / h); gl.uniform4f(U.uW, P3.T, 0, 0, 0); gl.uniform4fv(U.uG, gq[0]); gl.uniform4fv(U.uQ, gq[1]); gl.uniform4fv(U.uB, m.B);
   gl.uniform4f(U.uK, L.mono, L.con, L.bump, L.blur || 0); gl.uniform4f(U.uH, sick, alg, L.trans, L.gloss);
   gl.bindVertexArray(m.vao);
   const leaf = () => { gl.uniform3f(U.uS, 0, 0, 0); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); };
+  if (dz) {   // 奥行きの絵：葉のかげはなし。奥の葉から順に（手前の葉の奥行きが上に）
+    leaf(); gl.uniform1f(U.uZm, 1);
+    for (const [a, n, li] of m.cmd) if ((part ? part[li] : 0) === (pn || 0)) gl.drawElements(gl.TRIANGLES, n, gl.UNSIGNED_INT, a * 4);
+    gl.uniform1f(U.uZm, 0); return;
+  }
   if (!L.sh) { leaf(); gl.drawElements(gl.TRIANGLES, m.ni, gl.UNSIGNED_INT, 0); return; }
   if (ga) {   // 前後が入れかわる途中の葉：うすく重ねる
     leaf(); for (const [a, n, li] of m.cmd) if (ga[li]) { gl.uniform1f(U.uF, ga[li]); gl.drawElements(gl.TRIANGLES, n, gl.UNSIGNED_INT, a * 4); } gl.uniform1f(U.uF, 1); return;
@@ -11030,7 +11289,7 @@ P3.fr = 0;
 // 写真の葉で描ける水草（plist の中から）を、1回でまとめて描いておき、奥から順にならべる品 [{ z, draw… }] を返す
 //   魚が水草の中にいるときは、その魚より奥の葉・手前の葉に分ける（葉ごとに決める）。前か後ろかは、重なりはじめたときに決めて、はなれるまで変えない
 //   M：水槽の絵 → 画面。F：奥から順の魚（orderFish）。葉と魚の前後は draw.html の sideOf・sideSlot（重なっているあいだは変えない・変わるときは少しずつ）
-function p3scene(t, plist, L, M, cw, ch, F, sickOf) {
+function p3scene(t, plist, L, M, cw, ch, F, sickOf, dzF) {
   const out = [], done = new Set(); if (!p3ok()) return { out, done }; P3.fr++;
   const gq = [new Float32Array([G.TX0, G.TY0, G.ppc, G.f]), new Float32Array([G.w / 2, G.h, G.yEye, G.yW - 0.12])], s0 = Math.abs(M.a) || 1, vx0 = -M.e / s0, vy0 = -M.f / s0, vx1 = (cw - M.e) / s0, vy1 = (ch - M.f) / s0;
   for (const p of plist) {
@@ -11062,7 +11321,7 @@ function p3scene(t, plist, L, M, cw, ch, F, sickOf) {
       if (gh) { const f = gh.f; x0 = Math.max(x0, f.x - f.hx * 1.25); x1 = Math.min(x1, f.x + f.hx * 1.25); y0 = Math.max(y0, f.y - f.hy * 1.3); y1 = Math.min(y1, f.y + f.hy * 1.3); }   // 魚の上にもう1回：その魚の四角だけ
       x0 = Math.max(x0, vx0); y0 = Math.max(y0, vy0); x1 = Math.min(x1, vx1); y1 = Math.min(y1, vy1); if (x1 - x0 < 0.5 / s0 || y1 - y0 < 0.5 / s0) return;
       const X = Math.max(0, Math.floor(x0 * s0 + M.e)), Y = Math.max(0, Math.floor(y0 * s0 + M.f)), w = Math.min(cw, Math.ceil(x1 * s0 + M.e)) - X, h = Math.min(ch, Math.ceil(y1 * s0 + M.f)) - Y; if (w < 1 || h < 1) return;
-      out.push({ z: wood ? Math.min(z0, zs / zn) : zs / zn, p, m, part, ga: gh ? gh.ga : null, gf: gh ? gh.f : null, n, X, Y, w, h, sk: sickOf(p) });
+      out.push({ z: wood ? Math.min(z0, zs / zn) : zs / zn, p, m, part, ga: gh ? gh.ga : null, gf: gh ? gh.f : null, n, X, Y, w, h, sk: sickOf(p), lb: [x0, y0, x1, y1] });
     };
     for (const n of new Set(part)) boxOf(n, null);
     for (const [r, o] of gs) boxOf(r + 1, o);
@@ -11075,8 +11334,24 @@ function p3scene(t, plist, L, M, cw, ch, F, sickOf) {
   for (const q of out) p3render(q.m, q.rx, q.ry, (q.X - M.e) / s0, (q.Y - M.f) / s0, q.rw, q.rh, s0 * k, gq, G.ppc, P3LOOK[q.p.k], q.sk[0], q.sk[1], q.part, q.n, q.ga);
   let sh = P3.sh; if (!sh || sh.c.width < W || sh.c.height < H) { const c = makeCanvas(Math.max(W, sh ? sh.c.width : 0), Math.max(Math.ceil(H / 256) * 256, sh ? sh.c.height : 0)); sh = P3.sh = { c, g: c.getContext('2d') }; }
   sh.g.globalCompositeOperation = 'copy'; sh.g.drawImage(P3.cv, 0, 0, W, H, 0, 0, W, H);
+  // 奥行きの絵（draw.html の DZ）：魚と重なって見える水草だけ、半分の大きさで、同じ絵の上の左に描いて取りおく
+  if (dzF && dzF.length) {
+    let any = false;
+    for (const q of out) {
+      q.dd = null; if (q.ga || !dzF.some(b => b[0] < q.lb[2] && q.lb[0] < b[2] && b[1] < q.lb[3] && q.lb[1] < b[3])) continue;
+      q.dd = [Math.floor(q.rx / 2), Math.floor(q.ry / 2), Math.max(1, Math.ceil(q.rw / 2)), Math.max(1, Math.ceil(q.rh / 2))];
+      p3render(q.m, q.rx, q.ry, (q.X - M.e) / s0, (q.Y - M.f) / s0, q.rw, q.rh, s0 * k, gq, G.ppc, P3LOOK[q.p.k], q.sk[0], q.sk[1], q.part, q.n, null, q.dd); any = true;
+    }
+    if (any) {
+      const w2 = Math.ceil(W / 2), h2 = Math.ceil(H / 2); let sd = P3.sd;
+      if (!sd || sd.c.width < w2 || sd.c.height < h2) { const c = makeCanvas(Math.max(w2, sd ? sd.c.width : 0), Math.max(h2, sd ? sd.c.height : 0)); sd = P3.sd = { c, g: c.getContext('2d') }; }
+      sd.g.globalCompositeOperation = 'copy'; sd.g.drawImage(P3.cv, 0, 0, w2, h2, 0, 0, w2, h2);
+    }
+  }
   return { out, done };
 }
+// 奥行きの絵を写す（draw.html の DZ。p3scene で dd がある水草だけ）
+function p3blitDz(g, q, M) { if (!q.dd || !P3.sd) return; const d = q.dd; g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(P3.sd.c, d[0], d[1], d[2], d[3], q.X, q.Y, q.w, q.h); g.setTransform(M); }
 function p3blit(g, q, M) { g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(P3.sh.c, q.rx, q.ry, q.rw, q.rh, q.X, q.Y, q.w, q.h); g.setTransform(M); }
 // 描いた形を、取りおく canvas に写す（前景草・モス）
 function p3still(gq, ppc, x0, y0, w, h, res, look, sick, alg) {
@@ -11159,7 +11434,7 @@ if (P3.on) { P3.need('leaf'); P3.need('wood'); }   // はじめに読んでお�
 // ============================================================================
 // game.html：セーブ・時計・天気・画面・手入れ・お店・魚の一覧・図鑑・設定・コイン連携・起動
 // ============================================================================
-const GAME_VERSION = 'v0.9.4';
+const GAME_VERSION = 'v0.9.5';
 const GAME_TITLE = 'おてんきアクアリウム';
 const SAVE_KEY = 'aqua_save';
 const ID_KEY = 'aqua_id';
