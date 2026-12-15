@@ -9894,12 +9894,12 @@ const F3M = {
   cory: { g: 'cory', env: [0.12, -0.70, 1.58], f: 6.5, amp: 0.12, tau: 0.28, ki: [0.15, 0.50], tm: 1.5, bk: 0.11, lag: 0.05, flex: 1.6, pf: 5, pl: 1 },
   oto: { g: 'stick', env: [0.16, -0.80, 1.64], f: 8, amp: 0.13, tau: 0.22, ki: [0.1, 0.3], tm: 1.6, bk: 0.11, lag: 0.05, flex: 1.6, pf: 5, wall: 0.6 },
   pleco: { g: 'stick', env: [0.14, -0.80, 1.66], f: 5, amp: 0.14, tau: 0.28, ki: [0.1, 0.3], tm: 1.3, bk: 0.16, lag: 0.07, flex: 1.5, pf: 2, wall: 0.12 },
-  betta: { g: 'row', env: [0.14, -0.60, 1.46], f: 2.8, amp: 0.10, tau: 0.9, yr: 1.7, bk: 0.26, lag: 0.30, flex: 4.2, und: 0.085, sag: 1, stream: 0.16, foldK: 0.45, pf: 5.2, pst: 'flut', alt: 0.5, rv: 2.2, vy: 1.4, hover: 0.10, act: { go: 3, hang: 3.6, peck: 0.5, rest: 0.8 } },
-  angel: { g: 'row', env: [0.06, -0.38, 1.32], f: 2.2, amp: 0.075, tau: 1.6, yr: 0.85, bk: 0.30, lag: 0.20, flex: 1.5, und: 0.02, stream: 0.10, foldK: 0.25, pf: 1.7, pst: 'row', alt: 1, rv: 3.2, vy: 0.9, hover: 0.04, act: { go: 4, hang: 4, peck: 0.3 } },
-  altum: { g: 'row', env: [0.06, -0.38, 1.32], f: 2.0, amp: 0.07, tau: 1.8, yr: 0.7, bk: 0.32, lag: 0.24, flex: 1.5, und: 0.02, stream: 0.10, foldK: 0.22, pf: 1.5, pst: 'row', alt: 1, rv: 3.0, vy: 0.8, hover: 0.03, act: { go: 4, hang: 4.6, peck: 0.2 } },
-  discus: { g: 'row', env: [0.05, -0.34, 1.29], f: 2.2, amp: 0.06, tau: 1.5, yr: 0.75, bk: 0.28, lag: 0.10, flex: 0.9, und: 0.015, foldK: 0.25, pf: 1.6, pst: 'row', alt: 1, rv: 2.8, vy: 0.8, hover: 0.04, act: { go: 4, hang: 4.4, peck: 0.6 } },
+  betta: { g: 'row', cv: 1.3, env: [0.14, -0.60, 1.46], f: 2.8, amp: 0.10, tau: 0.9, yr: 1.7, bk: 0.26, lag: 0.30, flex: 4.2, und: 0.085, sag: 1, stream: 0.16, foldK: 0.45, pf: 5.2, pst: 'flut', alt: 0.5, rv: 2.2, vy: 1.4, hover: 0.10, act: { go: 3, hang: 3.6, peck: 0.5, rest: 0.8 } },
+  angel: { g: 'row', cv: 1.8, env: [0.06, -0.38, 1.32], f: 2.2, amp: 0.075, tau: 1.6, yr: 0.85, bk: 0.30, lag: 0.20, flex: 1.5, und: 0.02, stream: 0.10, foldK: 0.25, pf: 1.7, pst: 'row', alt: 1, rv: 3.2, vy: 0.9, hover: 0.04, act: { go: 4, hang: 4, peck: 0.3 } },
+  altum: { g: 'row', cv: 2.0, env: [0.06, -0.38, 1.32], f: 2.0, amp: 0.07, tau: 1.8, yr: 0.7, bk: 0.32, lag: 0.24, flex: 1.5, und: 0.02, stream: 0.10, foldK: 0.22, pf: 1.5, pst: 'row', alt: 1, rv: 3.0, vy: 0.8, hover: 0.03, act: { go: 4, hang: 4.6, peck: 0.2 } },
+  discus: { g: 'row', cv: 1.8, env: [0.05, -0.34, 1.29], f: 2.2, amp: 0.06, tau: 1.5, yr: 0.75, bk: 0.28, lag: 0.10, flex: 0.9, und: 0.015, foldK: 0.25, pf: 1.6, pst: 'row', alt: 1, rv: 2.8, vy: 0.8, hover: 0.04, act: { go: 4, hang: 4.4, peck: 0.6 } },
   ram: { g: 'row', env: [0.12, -0.55, 1.43], f: 4.5, amp: 0.085, tau: 0.7, yr: 2.2, bk: 0.16, lag: 0.08, flex: 1.5, und: 0.03, foldK: 0.9, pf: 3.2, pst: 'row', alt: 1, rv: 2.2, vy: 1.4, hover: 0.10, dart: 0.5, act: { go: 4, hang: 3.4, peck: 2.2 } },
-  pearl: { g: 'row', env: [0.12, -0.55, 1.43], f: 2.8, amp: 0.08, tau: 1.2, yr: 1.1, bk: 0.26, lag: 0.16, flex: 2.0, und: 0.03, stream: 0.05, foldK: 0.5, pf: 2.2, pst: 'row', alt: 0.5, rv: 2.6, vy: 1.0, hover: 0.06, act: { go: 4, hang: 3.4, peck: 1.2 } },
+  pearl: { g: 'row', cv: 1.6, env: [0.12, -0.55, 1.43], f: 2.8, amp: 0.08, tau: 1.2, yr: 1.1, bk: 0.26, lag: 0.16, flex: 2.0, und: 0.03, stream: 0.05, foldK: 0.5, pf: 2.2, pst: 'row', alt: 0.5, rv: 2.6, vy: 1.0, hover: 0.06, act: { go: 4, hang: 3.4, peck: 1.2 } },
   arowana: { g: 'und', env: [0.16, -0.22, 1.06], f: 0.75, amp: 0.085, tau: 2.6, yr: 0.62, bk: 0.95, lag: 0.16, flex: 1.2, und: 0.02, foldK: 0.4, pf: 0.5, pst: 'hold', pl: 1.1, vy: 1.6 }
 };
 const F3TOP = { angel: 0.30, altum: 0.32, discus: 0.36, pearl: 0.20, ram: 0.20, betta: 0.12, arowana: 0.12 };   // 体のまん中から背中まで（全長に対して）
@@ -10014,7 +10014,7 @@ function f3next(C, f, A, M) {   // 次になにをするか（魚ごとにばら
 function f3fish(C, f, A, dt) {
   const { t, G, now, night, lowO2, live } = C, sp = f.sp, d = SPECIES[sp], sw = SWIM[sp], M = F3M[sp] || F3M.neon, P = A.per || (A.per = s3per(f)), T = now / 1000, N = P.n;
   const sizeK = clamp(f.L / ((d.L[0] + d.L[1]) / 2), 0.25, 1.3), fry = isFry(f), weak = f.hp < 35 || f.stress > 70;
-  const cruise = sw.cruise * (0.6 + 0.4 * sizeK) * (night ? 0.45 : 1) * (f.hp < 40 ? 0.5 : 1) * P.pace, maxV = sw.max * (0.5 + 0.5 * sizeK);
+  const cruise = sw.cruise * (M.cv || 1) * (0.6 + 0.4 * sizeK) * (night ? 0.45 : 1) * (f.hp < 40 ? 0.5 : 1) * P.pace, maxV = sw.max * (0.5 + 0.5 * sizeK);
   const yB = G.subAt(A.x, A.z), yT = G.yW, span = Math.max(1, yT - yB), margin = Math.max(0.8, f.L * 0.35), y0 = A.yaw;
   if (!A.f3) { A.f3 = 1; A.kR = 0; A.kT = Math.random(); A.vy = 0; A.yr = 0; A.aT = 0; A.act = null; A.mode = 'swim'; A.dashT = s3rnd(20, 300); A.v = A.v || 0; A.wallK = 0; A.pitch = A.pitch || 0; }
   A.aT -= dt; A.brake = false; A.disp3 = 0; A.gape = 0; A.pel = null; A.pelB = 0;
@@ -10088,6 +10088,20 @@ function f3fish(C, f, A, dt) {
   // 大きな魚が来たら：さっとにげる（体をCの字に曲げて向きを変える）
   let scare = null;
   if (fry || f.L < 4.5) for (const m of live) { if (m === f || m.L < f.L * 2.2) continue; const B = ANIM.get(m.id); if (!B) continue; const ex = A.x - B.x, ey = A.y - B.y, ez = A.z - B.z, dd = Math.hypot(ex, ey, ez) || 1; if (dd < 3 + m.L * 0.3) { fx += ex / dd * 2.5; fy += ey / dd * 1.2; fz += ez / dd * 2.5; hold = false; wv = Math.max(wv, cruise * 1.2); if (B.v > 5 && dd < 2 + m.L * 0.22) scare = Math.atan2(ez, ex); } }
+  // 体がふれそうな魚をよける（どの種類どうしも。前は群れの魚とほかの種類の魚がおたがいによけず、体がすりぬけて見えた）。相手の体を線とみて、自分の体のまん中と頭からの近さ
+  let sx = 0, sy = 0, sz = 0, cx0 = 0, cy0 = 0, cz0 = 0;
+  if (!fry) { const hx = A.x + Math.cos(A.yaw) * f.L * 0.4, hz0 = A.z + Math.sin(A.yaw) * f.L * 0.4;
+    for (const m of live) {
+      if (m === f || SPECIES[m.sp].crit || isFry(m)) continue; const B = ANIM.get(m.id); if (!B) continue; const R0 = (f.L + m.L) * 0.6 + 1;
+      if (Math.abs(A.x - B.x) > R0 || Math.abs(A.z - B.z) > R0 || Math.abs(A.y - B.y) > R0 * 0.6) continue;
+      const cp = Math.cos(B.pitch || 0), ux = Math.cos(B.yaw) * cp, uy = Math.sin(B.pitch || 0), uz = Math.sin(B.yaw) * cp, hl = m.L * 0.42, rc = (f.L + m.L) * 0.1 + 0.3;
+      for (let j = 0; j < 2; j++) {
+        const qx = (j ? hx : A.x) - B.x, qy = A.y - B.y, qz = (j ? hz0 : A.z) - B.z, s = clamp(qx * ux + qy * uy + qz * uz, -hl, hl), cx = qx - ux * s, cy = qy - uy * s, cz = qz - uz * s, d = Math.hypot(cx, cy, cz) || 0.01;
+        if (d < rc * 2) { const k = (1 - d / (rc * 2)) * (j ? 2.4 : 3); cx0 += cx / d * k; cy0 += cy / d * k * 0.7; cz0 += cz / d * k; if (d < rc && hold && act !== 'rest' && act !== 'peck') { hold = false; faceYaw = null; wv = Math.max(wv, cruise * 0.6); } if (d < rc * 0.8 && act === 'peck') A.aT = Math.min(A.aT, 0.3); if (!j && d < rc) { const q = (rc - d) / d; sx += cx * q; sy += cy * q * 0.5; sz += cz * q; } }
+      }
+    }
+  }
+  { const C3 = A.cav || (A.cav = [0, 0, 0]), q = 1 - Math.exp(-dt * (cx0 || cz0 ? 6 : 3)); C3[0] = lerp(C3[0], cx0, q); C3[1] = lerp(C3[1], cy0, q); C3[2] = lerp(C3[2], cz0, q); const k3 = hold ? 0.12 : 1; fx += C3[0] * k3; fy += C3[1] * k3; fz += C3[2] * k3; }
   if (faceYaw != null && hold) { const q = Math.min(1, dist / f.L) * 0.6; dx = Math.cos(faceYaw) * 0.8 + dx * q; dz = Math.sin(faceYaw) * 0.8 + dz * q; }
   dx += fx * 0.35; dy += fy * 0.35; dz += fz * 0.35;
   // ガラス・飾りをよける（頭の先まで見る）
@@ -10118,7 +10132,7 @@ function f3fish(C, f, A, dt) {
     f3set(A, 'fold', A.kR > 0 ? 0.45 : 0.28 - 0.25 * slow, dt, 9); f3set(A, 'erect', A.kR > 0 ? 0.35 : 0.45 + 0.55 * slow * (s3n1(N + 10, T * 0.35) > -0.2 ? 1 : 0.2), dt, 6);
   } else if (g === 'row') {
     // 胸びれでこぐ。その場で向きも変えられる（左右のひれを逆に動かす）。急ぐときだけ尾を振る
-    const sprint = wv > M.rv * (0.7 + 0.3 * sizeK) * 1.15 || fast, yl = M.yr * (sprint ? 2.2 : 1) * (night ? 0.6 : 1); if (Math.abs(ye) > 2.5 && A.ts) ye = Math.abs(ye) * A.ts; else A.ts = ye >= 0 ? 1 : -1;
+    const sprint = wv > M.rv * (M.cv || 1) * (0.7 + 0.3 * sizeK) * 1.15 || fast, yl = M.yr * (sprint ? 2.2 : 1) * (night ? 0.6 : 1); if (Math.abs(ye) > 2.5 && A.ts) ye = Math.abs(ye) * A.ts; else A.ts = ye >= 0 ? 1 : -1;
     A.yr = lerp(A.yr || 0, clamp(ye * 1.5, -yl, yl) * (hold ? 0.6 : 1), 1 - Math.exp(-dt * (f.L > 6 ? 2.2 : 4.5)));
     A.kT -= dt; const vt = hold ? Math.max(0, (dx * Math.cos(A.yaw) + dz * Math.sin(A.yaw)) * wv) : wv * clamp(Math.cos(ye) * 1.15, 0.08, 1);
     if (sprint && A.kR <= 0 && A.kT <= 0) { f3kick(A, M, f, clamp(ye, -1.2, 1.2) * 0.7, wv * s3rnd(0.95, 1.25), clamp(0.55 + wv / maxV, 0.5, 1.3), Math.random() < 0.5 ? 3 : 4); A.kT = A.kD + s3rnd(0.02, 0.5); }
@@ -10152,6 +10166,7 @@ function f3fish(C, f, A, dt) {
   f3pect(A, M, dt, pst, prate, asym);
   if (A.backT > 0) { A.backT -= dt; A.v = lerp(A.v, -f.L * 0.35, 1 - Math.exp(-dt * 6)); }   // つついたあと、胸びれで少しさがる
   A.pitch = lerp(A.pitch, pitchT, 1 - Math.exp(-dt * (g === 'kick' ? 5 : g === 'und' ? 1.6 : 3))); f3bend(A, M, dt, y0);
+  if (g === 'row' && (sx || sy || sz)) { const e = Math.hypot(sx, sy, sz), mx = Math.min(e, dt * (0.6 + f.L * 0.06)); A.x += sx / e * mx; A.y += sy / e * mx; A.z += sz / e * mx; }
   // --- 進む ---
   const cp = Math.cos(A.pitch);
   A.x += Math.cos(A.yaw) * cp * A.v * dt; A.z += Math.sin(A.yaw) * cp * A.v * dt; A.y += (A.vy + (g === 'kick' && act !== 'peck' ? Math.sin(A.pitch) * A.v : 0)) * dt;
@@ -10162,7 +10177,9 @@ function f3fish(C, f, A, dt) {
 function f3after(C, f, A, M, dt, o) {
   const { t, G, now, night, lowO2, live } = C, sp = f.sp, d = SPECIES[sp], T = now / 1000, P = A.per, N = P.n, yT = G.yW, margin = o.margin || Math.max(0.8, f.L * 0.35);
   A.decoRT = (A.decoRT || 0) - dt; A.decoGhost = (A.decoGhost || 0) - dt; const DL = C.L && !(A.decoGhost > 0) && !o.stick ? C.L : null;
-  if (DL && decoAvoid(A, f, DL)) { A.decoStk = (A.decoStk || 0) + dt; if (A.decoStk > 0.8 && A.decoRT <= 0) { A.tx = clamp(A.x - Math.cos(A.yaw) * 20, 2, G.w - 2); A.tz = clamp(A.z - Math.sin(A.yaw) * 12, 1.5, G.d - 1.5); A.act = 'go'; A.spd3 = 1; A.ty = A.ty == null ? A.y : A.ty; A.aT = 2.5; A.decoRT = 2.5; A.pk = null; } if (A.decoStk > 3) { A.decoGhost = 3; A.decoStk = 0; } } else A.decoStk = Math.max(0, (A.decoStk || 0) - dt);
+  const px = A.x, py = A.y, pz = A.z, hit = DL && decoAvoid(A, f, DL);
+  if (hit) { const mx = Math.max(0.03, (o.maxV || 5) * 0.35 * dt), ex = A.x - px, ey = A.y - py, ez = A.z - pz, e = Math.hypot(ex, ey, ez); if (e > mx) { A.x = px + ex * mx / e; A.y = py + ey * mx / e; A.z = pz + ez * mx / e; } }
+  if (hit) { A.decoStk = (A.decoStk || 0) + dt; if (A.decoStk > 0.8 && A.decoRT <= 0) { A.tx = clamp(A.x - Math.cos(A.yaw) * 20, 2, G.w - 2); A.tz = clamp(A.z - Math.sin(A.yaw) * 12, 1.5, G.d - 1.5); A.act = 'go'; A.spd3 = 1; A.ty = A.ty == null ? A.y : A.ty; A.aT = 2.5; A.decoRT = 2.5; A.pk = null; } if (A.decoStk > 3) { A.decoGhost = 3; A.decoStk = 0; } } else A.decoStk = Math.max(0, (A.decoStk || 0) - dt);
   A.x = clamp(A.x, margin * 0.6, G.w - margin * 0.6); A.z = clamp(A.z, 0.5, G.d - (o.stick ? 0.12 : 0.5)); A.y = clamp(A.y, G.subAt(A.x, A.z) + 0.2, yT - 0.15); { const c = yT - (F3TOP[sp] || 0.05) * f.L * (A.mode === 'air' || lowO2 ? 0.55 : 0.95); if (A.y > c && !o.stick && A.mode !== 'dash' && A.mode !== 'down') A.y = lerp(A.y, Math.max(c, G.subAt(A.x, A.z) + 0.2), 1 - Math.exp(-dt * 6)); }
   A.gulpT = Math.max(0, (A.gulpT || 0) - dt);
   if (d.labyrinth) { if (A.airT == null) A.airT = 20 + Math.random() * 100; if (A.mode === 'swim' && !A.food && f.hp >= 35) A.airT -= dt * (lowO2 ? 5 : 1) * (t.T > 28 ? 1.5 : 1); if (A.airT <= 0 && A.mode === 'swim') { A.mode = 'air'; A.airGo = 0; A.airT = 60 + Math.random() * 120; } }
@@ -10181,6 +10198,10 @@ function f3after(C, f, A, M, dt, o) {
   f3set(A, 'tilt', clamp(-(A.yawRate || 0) * (f.L > 6 ? 0.10 : 0.05), -0.22, 0.22) + 0.03 * s3n1(N + 33, T * 0.22), dt, 4);   // 曲がるとき、少し体をかたむける
 }
 // --- コリドラス：底をつつきながら少しずつ進む。止まって休む。仲間のそばへ行く。ときどき水面へ空気を吸いに行く ---
+function f3axis(A, B, L) {   // 自分の体のまん中から、相手の体の線（頭〜尾）へのいちばん近い点。x,y,z は相手から自分へ
+  const cp = Math.cos(B.pitch || 0), ux = Math.cos(B.yaw) * cp, uy = Math.sin(B.pitch || 0), uz = Math.sin(B.yaw) * cp, qx = A.x - B.x, qy = A.y - B.y, qz = A.z - B.z, s = clamp(qx * ux + qy * uy + qz * uz, -L * 0.42, L * 0.42), x = qx - ux * s, y = qy - uy * s, z = qz - uz * s;
+  return { x, y, z, d: Math.hypot(x, y, z) || 0.01 };
+}
 function f3cory(C, f, A, M, dt, cruise, maxV, y0) {
   const { G, now, night } = C, P = A.per, T = now / 1000, N = P.n, yB = G.subAt(A.x, A.z), yT = G.yW, SL = f.L / 1.32, base = SL * 0.165; A.dashT -= dt; A.kT -= dt; let pitchT = 0, pst = { flut: 0.25, hold: 0.5 };
   if (A.mode === 'dash' || A.mode === 'down') {
@@ -10193,14 +10214,18 @@ function f3cory(C, f, A, M, dt, cruise, maxV, y0) {
     if (A.aT <= 0 || !A.act) {
       const r = Math.random(), mates = (C.bySp[f.sp] || []).filter(m => m !== f), ac = P.act * (night ? 1.2 : 1);
       if (r < 0.26 / ac) { A.act = 'rest'; A.aT = s3exp(7, 1.5, 28); } else if (r < 0.80) { A.act = 'root'; A.aT = s3exp(6, 2, 18); A.hy = A.yaw + s3rnd(-1.4, 1.4); }
-      else { A.act = 'go'; A.aT = s3rnd(2, 6); let x = A.x + s3rnd(-14, 14), z = A.z + s3rnd(-8, 8); if (mates.length && Math.random() < 0.6) { const B = ANIM.get(mates[Math.floor(Math.random() * mates.length)].id); if (B) { x = B.x + s3rnd(-f.L, f.L); z = B.z + s3rnd(-f.L, f.L); } } A.tx = clamp(x, 2, G.w - 2); A.tz = clamp(z, 1.5, G.d - 1.5); }
+      else { A.act = 'go'; A.aT = s3rnd(2, 6); let x = A.x + s3rnd(-14, 14), z = A.z + s3rnd(-8, 8); if (mates.length && Math.random() < 0.6) { const B = ANIM.get(mates[Math.floor(Math.random() * mates.length)].id); if (B) { const a = Math.random() * 6.283, r = f.L * s3rnd(0.8, 1.3); x = B.x + Math.cos(a) * r; z = B.z + Math.sin(a) * r; } } A.tx = clamp(x, 2, G.w - 2); A.tz = clamp(z, 1.5, G.d - 1.5); }
     }
     let wy = A.yaw, v = 0, iv = 1;
     if (A.act === 'root') { if (Math.random() < dt * 0.5) A.hy += s3rnd(-1, 1); wy = (A.hy == null ? A.yaw : A.hy) + 0.5 * s3n1(N + 1, T * 0.5); v = cruise * s3rnd(0.3, 0.75); iv = s3exp(0.45, 0.12, 2); pitchT = -0.20 - 0.10 * s3n1(N + 2, T * 1.1); A.gape = 0.35 * Math.max(0, Math.sin(T * 11 + N)); }
     else if (A.act === 'go') { wy = Math.atan2(A.tz - A.z, A.tx - A.x) + 0.3 * s3n1(N + 3, T * 0.7); v = cruise * s3rnd(1.2, 2.2); iv = s3rnd(0.02, 0.25); if (Math.hypot(A.tx - A.x, A.tz - A.z) < 1.2) A.aT = 0; pst = { tuck: 1 }; pitchT = 0.02; }
     else { pitchT = 0.06; pst = { hold: 1 }; if (Math.random() < dt * 0.25) A.gulpT = 0.2; }
     const nx = A.x + Math.cos(A.yaw) * 2, nz = A.z + Math.sin(A.yaw) * 2; if (nx < 1.5 || nx > G.w - 1.5 || nz < 1 || nz > G.d - 1) { wy = Math.atan2(G.d / 2 - A.z, G.w / 2 - A.x); A.hy = wy + s3rnd(-0.6, 0.6); if (A.act === 'rest') wy = A.yaw; }
-    for (const m of C.live) { if (m === f || m.L < f.L * 0.5 || SPECIES[m.sp].crit) continue; const B = ANIM.get(m.id); if (B && Math.hypot(B.x - A.x, B.y - A.y, B.z - A.z) < f.L * 0.45) { wy = Math.atan2(A.z - B.z, A.x - B.x); if (v < 0.5 && Math.random() < dt * 2) v = cruise; } }
+    for (const m of C.live) {   // ほかの魚の体（線）に近いとはなれる。重なっていたら少しずつおしのける（前は休んでいる仲間に重なって、体がすりぬけた）
+      if (m === f || m.L < f.L * 0.5 || SPECIES[m.sp].crit) continue; const B = ANIM.get(m.id); if (!B || Math.abs(B.x - A.x) > m.L || Math.abs(B.z - A.z) > m.L || Math.abs(B.y - A.y) > m.L * 0.5 + 1) continue;
+      const d0 = f3axis(A, B, m.L), rc = (f.L + m.L) * 0.14 + 0.2, d = d0.d;
+      if (d < rc * 1.5) { wy = Math.atan2(d0.z, d0.x); if (v < 0.5 && Math.random() < dt * 2) v = cruise * 0.8; if (d < rc) { const k = Math.min((rc - d) * Math.min(1, dt * 3), dt * f.L * 0.08) / d; A.x += d0.x * k; A.z += d0.z * k; } }
+    }
     if (A.kR <= 0 && A.kT <= 0 && v > 0) { f3kick(A, M, f, clamp(angDiff(wy, A.yaw), -1.3, 1.3) * s3rnd(0.6, 1), v, clamp(0.35 + v / maxV * 1.6, 0.35, 1.2), 2); A.kT = A.kD + iv / P.tempo; }
     f3drive(A, M, dt, A.act === 'root' ? 0.02 : 0.004, 3); A.pitch = lerp(A.pitch, pitchT, 1 - Math.exp(-dt * 5)); A.y = lerp(A.y, yB + base + (A.act === 'go' ? 0.35 : 0) + Math.max(0, -A.pitch) * SL * 0.2, 1 - Math.exp(-dt * 5)); A.vy = 0;
   }
@@ -10214,14 +10239,21 @@ function f3stick(C, f, A, M, dt, cruise, maxV, y0) {
   if (!A.st) { A.st = 'sit'; A.wall = 0; }
   if (A.st === 'fly') {      // 泳いで移る
     const tz = A.wallT ? zW : A.tz, ty = A.wallT ? A.ty : G.subAt(A.tx, A.tz) + base, dx = A.tx - A.x, dy = ty - A.y, dz = tz - A.z, dd = Math.hypot(dx, dy, dz); A.kT -= dt; pst = { tuck: 1 };
-    if (A.kR <= 0 && A.kT <= 0) { f3kick(A, M, f, clamp(angDiff(Math.atan2(dz, dx), A.yaw), -1.6, 1.6), maxV * s3rnd(0.5, 0.85) * clamp(dd / (f.L * 1.2), 0.35, 1), 1, 3); A.kT = A.kD + s3rnd(0, 0.12); }
-    f3drive(A, M, dt, 0.03); A.pitch = lerp(A.pitch, clamp(Math.atan2(dy, Math.hypot(dx, dz) + 0.1), -0.9, 0.9), 1 - Math.exp(-dt * 8)); const c = Math.cos(A.pitch), m = Math.min(dt * 1.5, 1);
-    A.x += Math.cos(A.yaw) * c * A.v * dt + dx * m * 0.3; A.z += Math.sin(A.yaw) * c * A.v * dt + dz * m * 0.5; A.y += Math.sin(A.pitch) * A.v * dt + dy * m * 0.5; f3set(A, 'wallK', 0, dt, 6); A.flT = (A.flT || 0) + dt;
-    if (dd < f.L * 0.4 || A.flT > 6) { A.st = 'sit'; A.wall = A.wallT; A.sT = s3exp(16, 5, 70) * (night ? 0.7 : 1); A.flT = 0; A.hy = A.wall ? s3rnd(-0.5, 1.5) : A.yaw; A.sgn = Math.cos(A.yaw) >= 0 ? 1 : -1; }
+    // 前は行き先へ引きよせる力を足していたので、体の向きと関係なく横・うしろへすべった（泳ぐ速さの3〜4倍）。今は向いた方へ泳ぐだけ。着く前だけそっと寄せる
+    const h = Math.hypot(dx, dz), wy = Math.atan2(dz, dx), ye = angDiff(wy, A.yaw);
+    if (A.kR <= 0 && A.kT <= 0) { f3kick(A, M, f, clamp(ye, -1.6, 1.6), maxV * s3rnd(0.5, 0.85) * clamp(dd / (f.L * 1.2), 0.3, 1) * (Math.abs(ye) > 1.2 ? 0.55 : 1), 1, 3); A.kT = A.kD + s3rnd(0, 0.12); }
+    else if (A.kR <= 0) A.yaw = turnTo(A.yaw, wy, dt * 1.2);
+    f3drive(A, M, dt, 0.03); const pl = h < f.L ? 1.3 : 0.9; A.pitch = lerp(A.pitch, clamp(Math.atan2(dy, h + 0.1), -pl, pl), 1 - Math.exp(-dt * 8)); const c = Math.cos(A.pitch);
+    A.x += Math.cos(A.yaw) * c * A.v * dt; A.z += Math.sin(A.yaw) * c * A.v * dt; A.y += Math.sin(A.pitch) * A.v * dt; f3set(A, 'wallK', 0, dt, 6); A.flT = (A.flT || 0) + dt;
+    if (dd < f.L * 0.6) { const m = Math.min(1, dt * 1.5) * (1 - dd / (f.L * 0.6)); A.x += dx * m; A.y += dy * m; A.z += dz * m; }
+    if (A.flT > 9 && dd > f.L * 1.2 && !A.flRe) { A.flRe = 1; A.flT = 3; A.wallT = 0; A.tx = clamp(A.x + Math.cos(A.yaw) * f.L, 2, G.w - 2); A.tz = clamp(A.z + Math.sin(A.yaw) * f.L, 1.5, G.d - 1.5); }   // 着けないときは、すぐ下の底へ
+    else if (dd < f.L * 0.4 || A.flT > 9) { A.flRe = 0; A.st = 'sit'; A.wall = A.wallT; A.sT = s3exp(16, 5, 70) * (night ? 0.7 : 1); A.flT = 0; A.hy = A.wall ? s3rnd(-0.5, 1.5) : A.yaw; A.sgn = Math.cos(A.yaw) >= 0 ? 1 : -1; }
   } else {
     A.sT = (A.sT == null ? s3rnd(2, 20) : A.sT) - dt;
     const big = C.live.some(m => { const B = m !== f && m.L > f.L * 1.5 && ANIM.get(m.id); return B && B.v > 4 && Math.hypot(B.x - A.x, B.y - A.y, B.z - A.z) < m.L * 0.3 + 1; });
-    if (A.sT <= 0 || big) { A.st = 'fly'; A.flT = 0; A.kT = 0; A.wallT = Math.random() < M.wall * (0.5 + P.act * 0.5) ? 1 : 0; for (let i = 0; i < 6; i++) { A.tx = clamp(A.x + s3rnd(-18, 18), 2, G.w - 2); A.tz = s3rnd(1.5, G.d - 1.5); A.ty = lerp(G.subAt(A.tx, G.d - 1) + 2, G.yW - 2, Math.random()); if (A.wallT || !decoBlocked(t, A.tx, G.subAt(A.tx, A.tz) + base, A.tz, f)) break; } }
+    const crowd = C.live.some(m => { const B = m !== f && !SPECIES[m.sp].crit && m.L >= f.L * 0.5 && ANIM.get(m.id); return B && Math.abs(B.x - A.x) < m.L && Math.abs(B.z - A.z) < m.L && Math.abs(B.y - A.y) < m.L * 0.5 + 1 && f3axis(A, B, m.L).d < (f.L + m.L) * 0.14 + 0.2; });
+    A.crT = crowd ? (A.crT || 0) + dt : 0;   // ほかの魚と重なったまま休まない（前はプレコ2匹が同じところで重なっていた）
+    if (A.sT <= 0 || big || A.crT > 1.2) { A.st = 'fly'; A.flT = 0; A.kT = 0; A.wallT = Math.random() < M.wall * (0.5 + P.act * 0.5) ? 1 : 0; for (let i = 0; i < 6; i++) { A.tx = clamp(A.x + s3rnd(-18, 18), 2, G.w - 2); A.tz = s3rnd(1.5, G.d - 1.5); A.ty = lerp(G.subAt(A.tx, G.d - 1) + 2, G.yW - 2, Math.random()); const ty = A.wallT ? A.ty : G.subAt(A.tx, A.tz) + base, tz = A.wallT ? zW : A.tz; if ((A.wallT || !decoBlocked(t, A.tx, ty, A.tz, f)) && !C.live.some(m => { const B = m !== f && !SPECIES[m.sp].crit && ANIM.get(m.id); return B && Math.hypot(B.x - A.tx, B.y - ty, B.z - tz) < (f.L + m.L) * 0.5; })) break; } }
     // なめながらずれる：進む・休むをくり返す。体は左右に小さくゆれる
     const go = s3n1(N + 1, T * 0.16) > (night ? -0.3 : 0.05) / P.act, v = go ? cruise * (0.22 + 0.16 * s3n1(N + 2, T * 0.5)) : 0; const v0 = lerp(A.v, v, 1 - Math.exp(-dt * 3));
     A.kR = 0; f3drive(A, M, dt, go ? 0.045 : 0.002, go ? 1.6 : 0.5); A.v = v0; A.gape = go ? 0.4 + 0.4 * Math.sin(T * 6 + N) : 0.1;
@@ -11097,7 +11129,7 @@ if (P3.on) { P3.need('leaf'); P3.need('wood'); }   // はじめに読んでお�
 // ============================================================================
 // game.html：セーブ・時計・天気・画面・手入れ・お店・魚の一覧・図鑑・設定・コイン連携・起動
 // ============================================================================
-const GAME_VERSION = 'v0.9.2';
+const GAME_VERSION = 'v0.9.3';
 const GAME_TITLE = 'おてんきアクアリウム';
 const SAVE_KEY = 'aqua_save';
 const ID_KEY = 'aqua_id';
