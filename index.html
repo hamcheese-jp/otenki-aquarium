@@ -302,7 +302,7 @@ const SPECIES = {
   guppy: {
     name: 'グッピー', sci: 'Poecilia reticulata', from: '南米の北のほう（ベネズエラ・トリニダード島）',
     L: [2.8, 3.6], Lf: [4.2, 5.5], tOk: [19, 29], tBest: [23, 26], ph: [6.5, 8.0], sens: 0.8, school: 1, zone: 'top', space: 0.42,
-    life: 365 * 2.2, gk: 0.03, mk: 8, price: 350, priceF: 220, sell: 160, sexed: true, unlock: 0,
+    life: 365 * 2.2, gk: 0.03, mk: 8, price: 350, priceF: 220, sell: 160, sexed: true, unlock: 0, salT: [0, 18],
     shopL: [2.4, 3.2],
     live: { gest: 28, brood: [4, 28], rest: 4 },
     facts: ['おなかの中で卵をかえして、赤ちゃんを産む「卵胎生（らんたいせい）」。', 'メスは一度オスと出会うと、そのあと何回も赤ちゃんを産める。', 'オスの尾びれの模様は、ほとんど父親から受けつがれる。', '赤ちゃんは親や他の魚に食べられやすい。水草のしげみがかくれ家になる。'],
@@ -311,7 +311,7 @@ const SPECIES = {
   platy: {
     name: 'プラティ', sci: 'Xiphophorus maculatus', from: '中米（メキシコ・グアテマラ・ホンジュラス）',
     L: [3.5, 4.5], Lf: [4.5, 6.0], tOk: [18, 28], tBest: [21, 25], ph: [7.0, 8.2], sens: 0.75, school: 1, zone: 'mid', space: 0.5,
-    life: 365 * 2.5, gk: 0.028, mk: 13, price: 150, sell: 70, sexed: true, unlock: 0,
+    life: 365 * 2.5, gk: 0.028, mk: 13, price: 150, sell: 70, sexed: true, unlock: 0, salT: [0, 15],
     shopL: [2.6, 3.4],
     live: { gest: 28, brood: [8, 40], rest: 4 },
     facts: ['じょうぶで飼いやすい卵胎生メダカのなかま。', 'ガラスや水草についたやわらかいコケを少しつついて食べる。', '色の種類がとても多い（赤・サンセット・ミッキーマウスなど）。'],
@@ -437,12 +437,56 @@ const SPECIES = {
     name: '石巻貝', sci: 'Clithon retropictum', from: '日本（川の河口の近く）', crit: 'snail', shell: true,
     L: [2.0, 2.6], tOk: [10, 30], tBest: [18, 27], ph: [6.5, 8.5], sens: 1.0, school: 1, zone: 'glass', space: 0.1,
     life: 365 * 3, gk: 0.015, mk: 24, price: 100, sell: 30, sexed: false, unlock: 0, stock: [3, 6],
-    shopL: [1.7, 2.2], scav: 0.15, algae: 0.3, medSens: 9,
+    shopL: [1.7, 2.2], scav: 0.15, algae: 0.3, medSens: 9, salT: [0, 20],
     facts: ['ガラスや石についたコケを、やすりのような舌（歯舌）でけずりとって食べる。コケとりの名人。', '水槽の中では、ガラスや流木に白いつぶつぶの卵を産む。でも海の水がまじらないとかえらないので、増えない。', 'ひっくり返ると、自分で起き上がれないことがある。', '殻がかたいので、ほかの魚に食べられない。', '酸性の水（pH が低い）では、殻が少しずつとけてしまう。'],
     varieties: [['normal', '石巻貝', 1]]
+  },
+  // ---- 🌊 海の魚（2026-12-16、「水族館にいる熱帯魚などを実装してほしい」と言われて）。sea：海水の水槽でしか生きられない ----
+  //   海の魚の塩分は 24〜38‰（比重 1.018〜1.029。sim.html の salRange）。水は弱アルカリ性（pH 8.0〜8.4）
+  clown: {
+    name: 'カクレクマノミ', sci: 'Amphiprion ocellaris', from: 'インド洋の東〜西太平洋のサンゴ礁（東南アジア・オーストラリアの北・沖縄）', sea: true,
+    L: [7, 10], tOk: [22, 30], tBest: [24, 27], ph: [7.8, 8.6], sens: 0.75, school: 1, zone: 'mid', space: 0.8,
+    life: 365 * 15, gk: 0.02, mk: 22, price: 1500, sell: 600, sexed: false, unlock: 0, stock: [2, 3],
+    shopL: [3.2, 4.5],
+    facts: ['イソギンチャクの毒のある触手の中でくらす。体の表面のぬるぬる（粘液）のおかげで刺されない。', '生まれたときはみんなオス。いっしょにくらす中でいちばん大きな魚がメスになる。', '卵は岩に産みつけて、オスがヒレで水を送ったり、ごみをとったりして世話をする。', '人が育てた（養殖の）カクレクマノミが多く、海の魚の中では飼いやすい。'],
+    varieties: [['normal', 'カクレクマノミ', 0.74], ['black', 'ブラックオセラリス', 0.1], ['snow', 'スノーフレーク', 0.08], ['misbar', 'ミスバー', 0.06], ['platinum', 'プラチナ', 0.02]]
+  },
+  chromis: {
+    name: 'デバスズメダイ', sci: 'Chromis viridis', from: 'インド洋〜太平洋のサンゴ礁（日本では沖縄など）', sea: true,
+    L: [7, 9], tOk: [22, 30], tBest: [24, 27], ph: [7.8, 8.6], sens: 0.8, school: 5, zone: 'mid', space: 0.45,
+    life: 365 * 8, gk: 0.022, mk: 21, price: 400, sell: 160, sexed: false, unlock: 0, stock: [3, 6],
+    shopL: [3.0, 4.2],
+    facts: ['サンゴの上を群れで泳ぎ、あぶないとサンゴの枝のすき間へいっせいにかくれる。', '光のあたり方で、青にも緑にも見える。', 'じょうぶで、海水の水槽をはじめるときの最初の魚によく選ばれる。', '群れの中で、ときどき小さなけんかをして順番を決める。'],
+    varieties: [['normal', 'デバスズメダイ', 1]]
+  },
+  butterfly: {
+    name: 'チョウチョウウオ', sci: 'Chaetodon auripes', from: '日本（本州〜沖縄）・台湾・中国の海の岩場やサンゴ礁', sea: true,
+    L: [16, 20], tOk: [18, 28], tBest: [22, 26], ph: [8.0, 8.5], sens: 1.2, school: 1, zone: 'mid', space: 1.0,
+    life: 365 * 10, gk: 0.014, mk: 30, price: 2500, sell: 1000, sexed: false, unlock: 1, stock: [0, 2],
+    shopL: [5.5, 7.5], minW: 60, picky: true,
+    facts: ['目を通る黒い帯で、目のある場所をかくしている。ねらってくる魚に、頭がどちらかわかりにくくするためといわれる。', '夜は体の色が暗くなり、まだら模様になってねる。', 'サンゴやイソギンチャクをつついて食べるので、サンゴの水槽には入れられない。', '口が小さく、えさになれるまで時間がかかる。はじめはブラインシュリンプや冷凍アカムシをよく食べる。'],
+    varieties: [['normal', 'チョウチョウウオ', 1]]
+  },
+  hepatus: {
+    name: 'ナンヨウハギ', sci: 'Paracanthurus hepatus', from: 'インド洋〜太平洋のサンゴ礁（東アフリカ〜サモア・日本の南の海）', sea: true,
+    L: [22, 28], tOk: [23, 29], tBest: [24, 27], ph: [7.9, 8.5], sens: 1.05, school: 1, zone: 'mid', space: 1.2,
+    life: 365 * 15, gk: 0.011, mk: 26, price: 3500, sell: 1500, sexed: false, unlock: 2, stock: [0, 2],
+    shopL: [4.5, 6.5], minW: 90, algae: 0.05, ichK: 1.8,
+    facts: ['あざやかな青い体に、黒い模様と黄色い尾。尾のつけ根には、メスのようにするどいトゲがある（ニザダイのなかま）。', 'こわいと、岩のすき間にもぐりこんで横にたおれ、じっとうごかなくなる。', '白点病にとてもかかりやすい。新しく入れるときは気をつける。', '大きくなると30cm近くになる。広く泳げる大きな水槽が必要。'],
+    varieties: [['normal', 'ナンヨウハギ', 0.85], ['yellow', 'イエローベリー', 0.15]]
+  },
+  ytang: {
+    name: 'キイロハギ', sci: 'Zebrasoma flavescens', from: 'ハワイ・太平洋のまん中のサンゴ礁', sea: true,
+    L: [15, 20], tOk: [23, 28], tBest: [24, 26], ph: [8.0, 8.5], sens: 1.0, school: 1, zone: 'mid', space: 1.1,
+    life: 365 * 15, gk: 0.012, mk: 30, price: 8000, sell: 3500, sexed: false, unlock: 3, stock: [0, 1], stockP: 0.6,
+    shopL: [5.0, 7.0], minW: 90, algae: 0.22, oneMale: true, ichK: 1.3,
+    facts: ['岩についたコケを、前につき出た口でついばんで食べる。コケとりの名人。', '夜になると体の色がくすみ、体のまん中に白い帯があらわれる（ねるときの色）。', '尾のつけ根に白いトゲがある。同じ種類どうしは、けんかすることがある。', 'ハワイでは観賞魚としてとることがほとんど止められていて、人が育てた（養殖の）キイロハギがふえている。'],
+    varieties: [['normal', 'キイロハギ', 1]]
   }
 };
-const SPECIES_ORDER = ['neon', 'cardinal', 'rummy', 'guppy', 'platy', 'cory', 'oto', 'yamato', 'cherry', 'nerite', 'pleco', 'ram', 'pearl', 'betta', 'angel', 'altum', 'discus', 'arowana'];
+// 海水の水槽と海の魚（作っている途中。2026-12-16）：できるまでは、お店・図鑑・用品・飾りに出さない
+const SEA_ON = false;
+const SPECIES_ORDER = ['neon', 'cardinal', 'rummy', 'guppy', 'platy', 'cory', 'oto', 'yamato', 'cherry', 'nerite', 'pleco', 'ram', 'pearl', 'betta', 'angel', 'altum', 'discus', 'arowana', 'chromis', 'clown', 'butterfly', 'hepatus', 'ytang'].filter(k => SEA_ON || !SPECIES[k].sea);
 
 // ---------------------------------------------------------------------------
 // 🌿 水草
@@ -503,7 +547,7 @@ const GEAR = {
   led2: { name: '明るいLEDライト', price: 3000, desc: '水草がよく育つ。そのぶんコケも生えやすい。' },
   feeder: { name: '自動えさやり器', price: 2500, desc: '朝と夕方に、少しだけえさをあげる。' },
   vacuum: { name: '底砂クリーナー（プロホース）', price: 1500, desc: '水かえのとき、底砂のよごれもいっしょにすい出す。' },
-  box: { name: '産卵箱（隔離ケース）', price: 800, desc: '水槽の中にかける透明な箱。生まれた稚魚を入れて、親やフィルターから守る。1.4cmまで育つと水槽に出す。' }
+  box: { name: '産卵箱（隔離ケース）', price: 800, desc: '水槽の右手前の水面に吸盤でつける透明な箱。買うと水槽につき、いる稚魚と、これから生まれる稚魚が自動で入る（親やフィルターから守る）。1.4cmまで育つと水槽に出る。' }
 };
 const GEAR_ORDER = ['box', 'air', 'fan', 'lid', 'led2', 'feeder', 'vacuum'];
 
@@ -520,9 +564,10 @@ const ITEMS = {
   blood: { name: '冷凍アカムシ', icon: '🪱', price: 450, n: 30, food: true, desc: '大好物。よく育つが、残ると水がよごれやすい。' },
   brine: { name: 'ブラインシュリンプ', icon: '🦐', price: 500, n: 40, food: true, desc: '生まれたての小さなエビ。稚魚がよく育つ。' },
   ichMed: { name: '白点病の薬', icon: '💊', price: 600, n: 3, med: 'ich', desc: '水が青くなる。白点病を治す。バクテリア・水草・コリドラスに少し負担。' },
-  rotMed: { name: '尾ぐされ病の薬', icon: '💊', price: 700, n: 3, med: 'rot', desc: '水が黄色くなる。尾ぐされ病・カラムナリスを治す。バクテリアに負担。' }
+  rotMed: { name: '尾ぐされ病の薬', icon: '💊', price: 700, n: 3, med: 'rot', desc: '水が黄色くなる。尾ぐされ病・カラムナリスを治す。バクテリアに負担。' },
+  salt: { name: '人工海水の素', icon: '🧂', price: 400, n: 100, unit: 'L分', sea: true, desc: '海の塩・ミネラルを水にとかして、海の水を作る。海水の水槽の水かえに使う（入れかえる水の量だけへる）。' }
 };
-const ITEM_ORDER = ['dechlor', 'bacteria', 'test', 'flake', 'tablet', 'blood', 'brine', 'ichMed', 'rotMed'];
+const ITEM_ORDER = ['dechlor', 'bacteria', 'test', 'flake', 'tablet', 'blood', 'brine', 'ichMed', 'rotMed', 'salt'].filter(k => SEA_ON || !ITEMS[k].sea);
 const FOOD_ORDER = ['flake', 'tablet', 'blood', 'brine'];
 // えさ1回（ひとつまみ）の重さ mg と、たんぱく質の多さ
 const FOOD_INFO = {
@@ -568,9 +613,12 @@ const DECOS = {
   lava: { name: '溶岩石', kind: 'rock', icon: '🌋', price: 400, size: [0.05, 0.09], bio: 0.05,
     desc: '火山の岩。小さな穴だらけで、穴にバクテリアがすみつく（ろ過が少し強くなる）。水質は変えない。' },
   river: { name: '川石（丸い石）', kind: 'rock', icon: '⚪', price: 200, size: [0.04, 0.08],
-    desc: '川の流れで丸くなった石。水質を変えない。コリドラスやプレコのかくれ家に。' }
+    desc: '川の流れで丸くなった石。水質を変えない。コリドラスやプレコのかくれ家に。' },
+  // ライブロック（2026-12-16、海水の水槽）：サンゴのかけらが固まった岩。穴にバクテリアや小さな生きものがすみ、表面はピンクやむらさきの石灰藻におおわれる
+  live: { name: 'ライブロック', sea: true, kind: 'rock', icon: '🪸', price: 900, size: [0.07, 0.12], bio: 0.09, kh: true, cover: 0.04,
+    desc: 'サンゴのかけらが固まった海の岩。穴だらけで、バクテリアや小さな生きものがすむ（ろ過が強くなる）。ピンクやむらさきの石灰藻がつく。海水の水槽のレイアウトの主役。' }
 };
-const DECO_ORDER = ['wood', 'branch', 'root', 'log', 'arch', 'spider', 'bigwood', 'seiryu', 'seiryuL', 'lava', 'river'];
+const DECO_ORDER = ['wood', 'branch', 'root', 'log', 'arch', 'spider', 'bigwood', 'seiryu', 'seiryuL', 'lava', 'river', 'live'].filter(k => SEA_ON || !DECOS[k].sea);
 // 底砂：price は 30cm 水槽の分（大きい水槽ほどたくさん要る → subPrice）
 const SUBS = {
   oiso: { name: '大磯砂', price: 300, desc: 'いちばんふつうの砂利。水質をほとんど変えない。' },
@@ -718,12 +766,41 @@ function nh3Frac(ph, T) {
   const pKa = 0.09018 + 2729.92 / (T + 273.15);
   return 1 / (1 + Math.pow(10, pKa - ph));
 }
-function o2Sat(T) { return 14.62 - 0.3898 * T + 0.006969 * T * T - 0.00005897 * T * T * T; }
+function o2Sat(T, sal) { return (14.62 - 0.3898 * T + 0.006969 * T * T - 0.00005897 * T * T * T) * (1 - (sal || 0) * 0.0055); }   // 海の水は酸素がとけにくい（35‰で約2割少ない）
+// ---------------------------------------------------------------------------
+// 🌊 海水（2026-12-16）
+//   t.salt：海水の水槽・t.sal：塩分（‰）。人工海水は 31‰（比重 1.023 くらい）。
+//   水が蒸発しても塩は残るので、足し水をしないと塩分が上がる。足し水は真水（塩を入れない）で、入れかえる水は人工海水で
+// ---------------------------------------------------------------------------
+const SEA_SAL = 31;
+const SEA_KH = 8;          // 人工海水の炭酸塩硬度
+function salOf(t) { return t && t.salt ? (t.sal == null ? SEA_SAL : t.sal) : 0; }
+function sgOf(sal) { return 1 + sal * 0.00075; }    // 比重（25℃ のめやす）
+function salRange(sp) { const d = SPECIES[sp]; return d.salT || (d.sea ? [24, 38] : [0, 3]); }
+function waterOk(t, sp) { return !!SPECIES[sp].sea === !!(t && t.salt); }
+// 水槽の水を海水にする・真水にもどす（生きものがいないときだけ）。水草は育たないのでぬく。淡水と海水のバクテリアはちがうので、また立ち上げから
+function setSea(t, sea, H) {
+  t.salt = !!sea; if (sea) t.sal = SEA_SAL; else delete t.sal;
+  t.kh = sea ? SEA_KH : TAP_KH; t.tan = 0; t.no2 = 0; t.no3 = 0.2; t.bacA = 0.004; t.bacN = 0.002; t.lvl = 1;
+  t.tannin = Math.min(t.tannin, 0.1); t.cloud = Math.max(t.cloud, 0.3); t.ichLoad = 0; t.med = { ich: 0, rot: 0, blue: 0, yellow: 0 };
+  if (sea) t.plants = [];
+  t.o2 = o2Sat(t.T, salOf(t)); t.ph = tankPh(t); t.seaH = H;
+}
+// 海水の水槽のはじめの飾り：ライブロック（大1・小2）
+function seaDeco(t) {
+  const tk = TANKS[t.size], r = rng32((t.seed ^ 0x5EA5) >>> 0), out = [];
+  for (let i = 0; i < 3; i++) {
+    const big = i === 0, sz = (big ? 0.2 : 0.09 + r() * 0.04) * tk.w;
+    out.push({ id: 1 + i, k: 'live', x: big ? 0.3 + r() * 0.1 : i === 1 ? 0.62 + r() * 0.1 : 0.82 + r() * 0.08, z: big ? 0.6 + r() * 0.1 : 0.35 + r() * 0.35, w: sz, h: sz * (big ? 0.75 : 0.55 + r() * 0.25), seed: (t.seed + 31 * i + 7) >>> 0 });
+  }
+  return out;
+}
 function tankPh(t) {
   const plants = plantMass(t);
   let ph = 6.1 + Math.log10(1 + 4 * Math.max(0, t.kh)) - t.tannin * 0.22 - (t.med.ich > 0 ? 0.05 : 0);
   if (t._light) ph += Math.min(0.12, plants * 0.03);
-  return clamp(ph, 5.0, 8.4);
+  if (t.salt) ph += 0.45 * clamp(salOf(t) / 30, 0, 1);   // 海の水は、ホウ酸などのはたらきで pH 8.2 くらいにたもたれる
+  return clamp(ph, 5.0, t.salt ? 8.6 : 8.4);
 }
 function plantMass(t) { return t.plants.reduce((s, p) => s + (p.hp > 0 ? p.g : 0), 0); }
 function plantCover(t) {
@@ -744,7 +821,7 @@ function filterBioCap(t) {
 // ---------------------------------------------------------------------------
 // 新しい水槽
 // ---------------------------------------------------------------------------
-function makeTank(size, H) {
+function makeTank(size, H, sea) {
   const t = {
     size, filter: 'hang', heater: 'auto', set: 26, fanOn: false, airOn: false, feederOn: false,
     lightOn: 10, lightOff: 20, lightMode: 'auto', back: 'mist',
@@ -763,6 +840,7 @@ function makeTank(size, H) {
   t.plants.push(makePlant('vallis', t, 0.8, 0.85, 0.55));
   t.plants.push(makePlant('javafern', t, 0.14, 0.8, 0.6));
   t.T = clamp(roomTemp(H, 'auto') + 3, 23, 26);   // 水を入れるときは、ぬるま湯で温度を合わせる
+  if (sea) { setSea(t, true, H); t.deco = seaDeco(t); t.sub = 'coral'; t.tannin = 0.02; t.back = 'blue'; }
   return t;
 }
 // ---------------------------------------------------------------------------
@@ -957,7 +1035,9 @@ function simStep(t, H, rep, gear, roomMode) {
   }
   t._tq = t._tq || []; t._tq.push(t.T); if (t._tq.length > 12) t._tq.shift();
   t._tdrop = Math.max(...t._tq) - t.T;
+  const lvl0 = t.lvl;
   t.lvl = Math.max(0.55, t.lvl - evap / tk.L);
+  if (t.salt) t.sal = salOf(t) * lvl0 / t.lvl;   // 水だけ蒸発して、塩は残る
 
   const q = Math.pow(2, (t.T - 25) / 10);   // 温かいほど、魚もバクテリアもよく動く
   const live = aliveFish(t);
@@ -1005,7 +1085,7 @@ function simStep(t, H, rep, gear, roomMode) {
     t.alg.glass = Math.max(0, t.alg.glass - eat * t.alg.glass * share);
     t.alg.film = Math.max(0, t.alg.film - eat * t.alg.film * share);
     t.alg.diatom = Math.max(0, t.alg.diatom - eat * t.alg.diatom * share);
-    if (sp.algae) f.full = Math.min(100, f.full + (avail > 3 ? 4.5 : avail * 0.8) * q);
+    if (sp.algae) f.full = Math.min(100, f.full + (avail > 3 ? 4.5 : avail * 0.8) * q * (sp.sea ? 0.35 : 1));   // ハギはコケのほかに、ふつうのえさも食べる
   }
   for (const f of live) if (SPECIES[f.sp].crit) f.full = Math.min(100, f.full + 1.6 * q);
   // エビの脱皮（ぬいだからは1日ほど底に残る）・石巻貝の卵（ガラスや流木に白いつぶ。かえらない）
@@ -1056,7 +1136,7 @@ function simStep(t, H, rep, gear, roomMode) {
   // サンゴ砂：とけて硬度を上げる（水かえで下がっても、4日ほどでもどる）。pH は 7.6〜7.8 くらい
   const coral = coralFresh(t, H);
   if (coral > 0) { const eq = 11 * coral; t.kh += decoKh(t); if (t.kh < eq) t.kh += (eq - t.kh) * 0.01; }
-  else t.kh = Math.min(4.5, t.kh + decoKh(t));
+  else t.kh = Math.min(t.salt ? 12 : 4.5, t.kh + decoKh(t));
   const soil = soilFresh(t, H);
   if (soil > 0) t.kh = Math.max(0.3, t.kh - 0.0045 * soil);
   moundSlump(t);
@@ -1079,6 +1159,7 @@ function simStep(t, H, rep, gear, roomMode) {
     let ph = 0;
     if (t.T > 31) ph += (t.T - 31) * 0.6;
     if (t.med.ich > 0 || t.med.rot > 0) ph += 0.12;
+    if (salOf(t) > 4) ph += 1.5;   // 海水では水草はとける
     if (lightOk < 0.5 && lightOn) ph += 0.03;
     if (t.alg.film > 60) ph += 0.03;
     p.hp = clamp(p.hp - ph + (ph < 0.05 ? 0.25 : 0), 0, 100);
@@ -1109,7 +1190,7 @@ function simStep(t, H, rep, gear, roomMode) {
   t.dirt = Math.min(100, t.dirt + 0.22 + t.mulm / (V * 400));
 
   // --- 酸素（10分ずつ）-------------------------------------------------------
-  const sat = o2Sat(t.T);
+  const sat = o2Sat(t.T, salOf(t));
   const surf = gear.lid ? 0.9 : 1;
   const kLa = (0.25 + fl.aer * flow * (t.lvl < 0.85 && t.filter === 'hang' ? 1.4 : 1) + (gear.air && t.airOn ? 1.4 : 0) + (gear.fan && t.fanOn ? 0.25 : 0)) * surf;
   const cons = (o2Use - plantO2) / V;
@@ -1125,7 +1206,9 @@ function simStep(t, H, rep, gear, roomMode) {
   const males = live.filter(f => SPECIES[f.sp].oneMale && !isFry(f));
   const night = !lightOn && ((H + 9) % 24 < 6 || (H + 9) % 24 >= 19);
   const shock = t.shock; t.shock *= 0.85;
-  t.ichLoad *= t.med.ich > 0 ? 0.6 : t.T >= 30 ? 0.9 : 0.965;
+  const heatCure = !t.salt && t.T >= 30;   // 海の白点病（クリプトカリオン）は、水温を上げても治らない
+  const sal = salOf(t);
+  t.ichLoad *= t.med.ich > 0 ? 0.6 : heatCure ? 0.9 : 0.965;
   const fishDays = LIFE_SPEED / 24;
 
   for (const f of live) {
@@ -1134,7 +1217,7 @@ function simStep(t, H, rep, gear, roomMode) {
     const sens = sp.sens * (st === 'fry' ? 1.3 : 1) * (st === 'old' ? 1.25 : 1);
     const d = {};
     d.amm = Math.max(0, nh3 - NH3_SAFE) * 48 * sens;
-    d.no2 = Math.max(0, t.no2 - NO2_SAFE) * 4.5 * sens;
+    d.no2 = Math.max(0, t.no2 - NO2_SAFE) * 4.5 * sens * (t.salt ? 0.3 : 1);   // 海の水では、亜硝酸の毒は弱くなる（塩化物イオンのおかげ）
     const no3lim = sp.nitrateSens ? 25 : 70;  // 試験紙の数字 mg/L
     d.no3 = Math.max(0, t.no3 * 4.4 - no3lim) * 0.005 * sens;
     const need = sp.labyrinth ? 0.8 : sp.airGulp ? 2.0 : 3.0;
@@ -1145,6 +1228,8 @@ function simStep(t, H, rep, gear, roomMode) {
     if (t.T > thi) d.temp = (t.T - thi) * 0.3 + Math.max(0, t.T - thi - 2) * 2.5;
     const [plo, phi] = sp.ph;
     d.ph = (t.ph < plo ? (plo - t.ph) : t.ph > phi ? (t.ph - phi) : 0) * 0.5;
+    const [s0, s1] = salRange(f.sp);
+    d.sal = (sal < s0 ? s0 - sal : sal > s1 ? sal - s1 : 0) * 0.16 * (sp.crit ? 1.4 : 1);   // 塩分が合わない（浸透圧で体の水がうばわれる・入ってくる）
     d.hunger = f.full <= 0.5 ? (st === 'fry' ? 1.3 : 0.32) : 0;
     d.crowd = stock > 1 ? (stock - 1) * 0.12 + Math.max(0, stock - 1.5) * 0.6 : 0;
     d.space = 0;
@@ -1166,10 +1251,10 @@ function simStep(t, H, rep, gear, roomMode) {
     const stressT = clamp(total * 28 + lonely + (stock > 1 ? 10 + (stock - 1) * 40 : 0) + d.fight * 40 + (night ? -5 : 0), 0, 100);
     f.stress = lerp(f.stress || 0, stressT, 0.25);
     // 病気
-    const ichChance = 0.00002 + Math.max(0, f.stress - 30) * 0.00004 + t.ichLoad * 0.04 + (shock > 1.5 ? 0.006 * shock : 0) + (t._tdrop > 2 ? 0.002 * t._tdrop : 0);
-    if (!sp.crit && f.ich <= 0 && t.med.ich <= 0 && t.T < 30 && Math.random() < ichChance * (st === 'fry' ? 1.5 : 1)) { f.ich = 1; }
+    const ichChance = (0.00002 + Math.max(0, f.stress - 30) * 0.00004 + t.ichLoad * 0.04 + (shock > 1.5 ? 0.006 * shock : 0) + (t._tdrop > 2 ? 0.002 * t._tdrop : 0)) * (sp.ichK || 1);
+    if (!sp.crit && f.ich <= 0 && t.med.ich <= 0 && !heatCure && Math.random() < ichChance * (st === 'fry' ? 1.5 : 1)) { f.ich = 1; }
     if (f.ich > 0) {
-      const g = t.med.ich > 0 ? -5 : t.T >= 30 ? -0.8 : 0.6 * q;
+      const g = t.med.ich > 0 ? -5 : heatCure ? -0.8 : 0.6 * q * (sp.ichK ? Math.sqrt(sp.ichK) : 1);
       f.ich = clamp(f.ich + g, 0, 100);
       t.ichLoad += f.ich * 0.0004;
     }
@@ -1275,7 +1360,7 @@ const CAUSE_NAME = {
   amm: 'アンモニア中毒', no2: '亜硝酸中毒', no3: '水のよごれ（硝酸塩）', o2: '酸欠', temp: '水温', ph: 'pH（水の酸性・アルカリ性）',
   hunger: '飢え', crowd: '魚の入れすぎ', space: '水槽がせまい', fight: 'けんか', ich: '白点病', rot: '尾ぐされ病', med: '薬の負担',
   old: '寿命', shock: '急な水の変化', jump: '水槽からの飛び出し', eaten: 'ほかの魚に食べられた', filter: 'フィルターにすいこまれた',
-  chlorine: '水道水のカルキ', unknown: 'わからない', dissolve: '水に溶けてしまった'
+  chlorine: '水道水のカルキ', unknown: 'わからない', dissolve: '水に溶けてしまった', sal: '塩分（比重）が合わない'
 };
 function killFish(t, f, H, cause, rep) {
   f.hp = 0;
@@ -1307,7 +1392,7 @@ function giveBirth(t, mom, H) {
     const sex = Math.random() < 0.5 ? 'm' : 'f';
     const gen = mixGenome(mom.sp, mom.gen, mom.sperm.gen, sex);
     const f = makeFish(mom.sp, { gen, sex, L: (sp.live.eggs ? 0.35 : 0.6) + Math.random() * 0.15, H, from: 'born', mom: mom.id, dad: mom.sperm.id, v: gen.v });
-    if (typeof S !== 'undefined' && S && S.gear && S.gear.box && t.boxOn !== false && t.fish.filter(x => x.boxed).length < 40) f.boxed = true;
+    if (!sp.crit && typeof S !== 'undefined' && S && S.gear && S.gear.box && t.boxOn !== false && t.fish.filter(x => x.boxed).length < 40) f.boxed = true;   // エビの赤ちゃんは入れない（水草のかげにかくれる）
     t.fish.push(f);
   }
   mom.preg = 0; mom.rest = sp.live.rest; mom.sperm.n--;
@@ -1390,8 +1475,8 @@ function doFeed(t, kind, amount, H, auto) {
   const eatenBy = {};
   for (const f of order) {
     const sp = SPECIES[f.sp];
-    if (sp.algae && kind !== 'tablet') continue;     // オトシンはふつうのえさはあまり食べない
-    const share = sp.bottom ? (kind === 'tablet' ? 1 : 0.35) : (kind === 'tablet' ? 0.35 : 1);
+    if (sp.algae && !sp.sea && kind !== 'tablet') continue;     // オトシンはふつうのえさはあまり食べない（ハギはなんでも食べる）
+    const share = (sp.bottom ? (kind === 'tablet' ? 1 : 0.35) : (kind === 'tablet' ? 0.35 : 1)) * (sp.picky && (kind === 'flake' || kind === 'tablet') ? 0.45 : 1);   // チョウチョウウオは口が小さく、えさをえり好みする
     if (isFry(f) && kind === 'tablet') continue;
     const want = (100 - f.full) / 100 * fishCap(f) * share * (f.hp < 30 ? 0.3 : 1) * (f.stress > 60 ? 0.6 : 1);
     const eat = Math.min(left, want);
@@ -1415,17 +1500,24 @@ function doWaterChange(t, frac, opt, H) {
   const top = 1 - t.lvl;
   const newShare = clamp(p + top * (1 - p), 0, 1);
   const keep = 1 - newShare;
+  // 海水：減った分は真水で足し（塩は蒸発しないので）、入れかえる p は人工海水。人工海水を使わないと塩分が下がる
+  const sal0 = salOf(t), mixKh = t.salt && opt.seaSalt ? SEA_KH : TAP_KH;
+  if (t.salt) {
+    t.sal = sal0 * t.lvl * (1 - p) + (opt.seaSalt ? SEA_SAL : 0) * p;
+    out.dSal = t.sal - sal0;
+    if (Math.abs(out.dSal) > 2.5) t.shock = Math.max(t.shock, Math.abs(out.dSal) * 0.6);
+  }
   t.tan *= keep; t.no2 *= keep; t.no3 = t.no3 * keep + 0.15 * newShare;
   t.cloud *= 1 - newShare * 0.7; t.tannin *= keep; t.alg.green *= keep; t.ichLoad *= keep;
   t.med.blue *= keep; t.med.yellow *= keep;
   if (newShare > 0.3) { t.med.ich = Math.min(t.med.ich, 12); t.med.rot = Math.min(t.med.rot, 12); }
-  t.kh = t.kh * keep + TAP_KH * newShare;
+  t.kh = t.kh * keep + TAP_KH * top * (1 - p) + mixKh * p;
   const tapT = opt.match ? t.T + (Math.random() - 0.5) * 1.2 : tapTemp(H);
   const before = t.T;
   t.T = t.T * keep + tapT * newShare;
   out.shock = Math.abs(t.T - before);
   t.shock = Math.max(t.shock, out.shock);
-  t.o2 = t.o2 * keep + o2Sat(tapT) * newShare;
+  t.o2 = t.o2 * keep + o2Sat(tapT, salOf(t)) * newShare;
   t.lvl = 1;
   t.left *= 1 - Math.min(1, p * 1.4);
   if (opt.vacuum) { t.mulm *= 1 - Math.min(0.85, p * 1.8); out.vacuum = true; }
@@ -1464,7 +1556,7 @@ function doMedicine(t, kind) {
 }
 // 試験紙の数字（本物の試験紙と同じ表し方：NH3/NH4・NO2・NO3 の mg/L）
 function testValues(t) {
-  return { nh: t.tan * 1.22, no2: t.no2 * 3.29, no3: t.no3 * 4.43, ph: t.ph, kh: t.kh, T: t.T, o2: t.o2 };
+  return { nh: t.tan * 1.22, no2: t.no2 * 3.29, no3: t.no3 * 4.43, ph: t.ph, kh: t.kh, T: t.T, o2: t.o2, sg: t.salt ? sgOf(salOf(t)) : null };
 }
 // 試験紙の色の段階
 const TEST_STEPS = {
@@ -4326,7 +4418,7 @@ function animFor(f, G) {
 let SCENE_EXTRA = null;
 function updateSwim(t, G, dt, now, light) {
   const fishes = SCENE_EXTRA && SCENE_EXTRA.length ? t.fish.concat(SCENE_EXTRA) : t.fish;
-  const live = fishes.filter(f => !f.dead);
+  const bx = boxOn(t), live = fishes.filter(f => !f.dead && !(bx && f.boxed));   // 産卵箱の中の稚魚は、群れ・よける相手に入れない
   const night = light < 0.15;
   const lowO2 = t.o2 < 3.6;
   const bySp = {};
@@ -4339,7 +4431,8 @@ function updateSwim(t, G, dt, now, light) {
     // 位置が数でなくなった（NaN）魚は、新しい場所から泳ぎなおす（1匹のまちがいで絵がとまらないように）
     if (!Number.isFinite(A.x + A.y + A.z + A.yaw)) { ANIM.delete(f.id); A = animFor(f, G); }
     if (SPECIES[f.sp].crit) { updateCrit(t, f, A, G, dt, now, live); continue; }
-    if (f.dead) { updateDead(f, A, G, dt, now); continue; }
+    if (f.dead) { A.inBox = false; updateDead(f, A, G, dt, now); continue; }
+    if (boxSwim(t, f, A, G, dt, now, light)) continue;   // 産卵箱の中の稚魚
     const sp = SWIM[f.sp], d = SPECIES[f.sp];
     const sizeK = clamp(f.L / ((d.L[0] + d.L[1]) / 2), 0.25, 1.3);
     const fry = isFry(f);
@@ -4600,6 +4693,7 @@ function updateSwim(t, G, dt, now, light) {
     A.x = clamp(A.x, margin * 0.6, G.w - margin * 0.6);
     A.z = clamp(A.z, 0.5, G.d - 0.5);
     A.y = clamp(A.y, G.subAt(A.x, A.z) + 0.25, yTop - 0.15);
+    boxKeepOut(t, f, A, G, dt);   // 産卵箱の中には入らない
     // 尾の振り・胸びれ
     const vk = clamp(A.v / maxV, 0, 1);
     const beatF = sp.beat * (0.35 + vk * 1.5) / Math.sqrt(sizeK) * (f.hp < 30 ? 0.6 : 1);
@@ -5138,6 +5232,64 @@ function updateMotes(t, G, dt, now) {
     if (m.y < 0.5) m.y = G.yW - 0.5; if (m.y > G.yW) m.y = 0.6;
     m.z = clamp(m.z, 0.2, G.d - 0.2);
   }
+}
+// ===========================================================================
+// 産卵箱（2026-12-16、「子供が生まれて、産卵箱の設置方法がわからない」と言われて）
+//   前は買っても水槽の中に何も見えず、買ったあとに生まれた稚魚だけを、見えないところで守っていた。
+//   今は水槽の右手前の水面に、吸盤でつけた透明な箱（水に浮かぶように、水面に合わせて上下する）。
+//   f.boxed の稚魚はこの箱の中だけを泳ぎ、ほかの魚は箱の中に入らない（体が箱をつきぬけない）。
+// ===========================================================================
+function boxOn(t) { return !!(t && t.boxOn !== false && typeof S !== 'undefined' && S && S.gear && S.gear.box); }
+function boxGeom(G) {
+  const bw = clamp(G.w * 0.28, 9, 16), bd = clamp(G.d * 0.4, 6, 9.5), bh = clamp(G.h * 0.3, 6.5, 10);
+  const x1 = G.w - clamp(G.w * 0.05, 1.5, 4), x0 = x1 - bw, z0 = 0.3, z1 = z0 + bd, y1 = G.yW + 1.4;
+  const y0 = Math.max(y1 - bh, G.subAt((x0 + x1) / 2, (z0 + z1) / 2) + 1.5);
+  return { x0, x1, y0, y1, z0, z1, wall: 0.25 };
+}
+// 箱の中の稚魚：箱の中の行き先へ、ちょろちょろ泳いで、ときどき止まる。返す：箱の中で動かしたか
+function boxSwim(t, f, A, G, dt, now, light) {
+  if (!f.boxed || !boxOn(t)) {
+    if (A.inBox) { A.inBox = false; A.boxOut = 2.5; A.tT = 0; }   // 大きくなって水槽に出た：箱の下からそっと出る
+    return false;
+  }
+  const B = boxGeom(G), m = Math.max(0.35, f.L * 0.45), x0 = B.x0 + B.wall + m, x1 = B.x1 - B.wall - m, z0 = B.z0 + B.wall + m * 0.8, z1 = B.z1 - B.wall - m * 0.8;
+  const lo = B.y0 + B.wall + 0.3, hi = Math.max(lo + 0.5, Math.min(G.yW - 0.25, B.y1) - 0.2);
+  if (!A.inBox) { A.inBox = true; A.x = lerp(x0, x1, Math.random()); A.z = lerp(z0, z1, Math.random()); A.y = lerp(lo, hi, 0.3 + Math.random() * 0.4); A.tT = 0; A.kR = 0; A.food = null; A.mode = 'swim'; }
+  A.tT -= dt; A.rest = Math.max(0, (A.rest || 0) - dt);
+  if (A.tT <= 0 || Math.hypot(A.tx - A.x, A.ty - A.y, A.tz - A.z) < 0.5) {
+    A.tx = lerp(x0, x1, Math.random()); A.tz = lerp(z0, z1, Math.random()); A.ty = lerp(lo, hi, Math.random() * (light < 0.15 ? 0.45 : 1)); A.tT = 1.2 + Math.random() * 3.5;
+    if (Math.random() < 0.3) A.rest = 0.5 + Math.random() * 1.8;
+  }
+  const dx = A.tx - A.x, dy = A.ty - A.y, dz = A.tz - A.z, hz = Math.hypot(dx, dz), dyaw = angDiff(Math.atan2(dz, dx), A.yaw), y0 = A.yaw;
+  A.yaw += clamp(dyaw * 4, -5, 5) * dt * (A.rest > 0 ? 0.3 : 1);
+  A.yawRate = lerp(A.yawRate || 0, angDiff(A.yaw, y0) / Math.max(dt, 1e-3), clamp(dt * 8, 0, 1));
+  A.pitch = lerp(A.pitch || 0, clamp(Math.atan2(dy, Math.max(0.3, hz)), -0.45, 0.45) * (A.rest > 0 ? 0.2 : 1), clamp(dt * 3, 0, 1));
+  const vT = (A.rest > 0 ? 0.12 : Math.abs(dyaw) > 1.2 ? 0.5 : 1.3 + 0.6 * Math.sin(now / 650 + f.id)) * (light < 0.15 ? 0.4 : 1) * clamp(f.L / 1.1, 0.6, 1.3);   // cm/秒
+  A.bv = lerp(A.bv || 0, vT, clamp(dt * 3, 0, 1));
+  const c = Math.cos(A.pitch);
+  A.x = clamp(A.x + Math.cos(A.yaw) * c * A.bv * dt, x0, x1); A.z = clamp(A.z + Math.sin(A.yaw) * c * A.bv * dt, z0, z1); A.y = clamp(A.y + Math.sin(A.pitch) * A.bv * dt, lo, hi);
+  A.v = A.bv;
+  // 泳ぐ姿（前の絵）
+  const vk = clamp(A.bv / 2, 0, 1);
+  A.phase += Math.PI * 2 * 3.2 * (0.35 + vk * 1.5) * dt;
+  A.amp = lerp(A.amp || 0.05, (0.035 + vk * 0.09) * (A.rest > 0 ? 0.4 : 1), clamp(dt * 4, 0, 1));
+  A.bend = lerp(A.bend || 0, -A.yawRate * 0.16, clamp(dt * 5, 0, 1));
+  A.pphase = (A.pphase || 0) + dt * (7 + vk * 6);
+  if (A.brPh == null) A.brPh = Math.random() * 6.3;
+  A.brPh += Math.PI * 2 * dt * 2.6 / (1 + f.L * 0.07); A.brK = 0.3;
+  A.fold = 0; A.flow = 0.7; A.iri = 0.3; A.dark = light < 0.15 ? 0.15 : 0; A.flat = 0; A.roll = 0; A.alpha = 1; A.gulpT = 0;
+  return true;
+}
+// 箱の外の魚は箱の中に入らない：体のまん中が箱（＋体の半分）に入ったら、いちばん近い面（下・うしろ・左）の外へ
+function boxKeepOut(t, f, A, G, dt) {
+  if (!boxOn(t) || f.boxed) return;
+  if (A.boxOut > 0) { A.boxOut -= dt; const B = boxGeom(G); if (A.y > B.y0 - 1.5) A.y -= dt * 1.6; return; }   // 箱から出たところ：箱の底の下へ、ゆっくりしずむ
+  const B = boxGeom(G), r = Math.max(0.4, f.L * 0.3), px = A.x, pz = A.z, py = A.y;
+  if (px < B.x0 - r || px > B.x1 + r || pz > B.z1 + r || py < B.y0 - r) return;
+  const dDown = py - (B.y0 - r), dBack = (B.z1 + r) - pz, dLeft = px - (B.x0 - r), dRight = (B.x1 + r) - px, best = Math.min(dDown, dBack, dLeft, B.x1 < G.w - 2 * r ? dRight : 1e9);
+  if (best === dDown) A.y = B.y0 - r; else if (best === dBack) A.z = B.z1 + r; else if (best === dLeft) A.x = B.x0 - r; else A.x = B.x1 + r;
+  // 行き先が箱の中なら、決めなおす
+  if (A.tx > B.x0 - r && A.tx < B.x1 + r && A.tz < B.z1 + r && (A.ty == null || A.ty > B.y0 - r)) A.tT = 0;
 }
 </script>
 
@@ -6671,7 +6823,7 @@ function drawPlantSprite(g, t, p, L, now, flow, M, redo, b0, bi) {
     const pg = PSCR.g;
     pg.setTransform(M);
     PLANT_RES = Math.abs(M.a) || 1;
-    drawPlant(PREC.start(pg), t, p, L, now, flow);
+    try { drawPlant(PREC.start(pg), t, p, L, now, flow); } catch (e) { pg.setTransform(1, 0, 0, 1, 0, 0); pg.clearRect(0, 0, cvs.width, cvs.height); throw e; }   // まちがいで途中までの絵が残ると、次の水草の絵にまざる
     const b = PREC.box();
     pg.setTransform(1, 0, 0, 1, 0, 0);
     if (!sp) { sp = { c: null, g: null }; map.set(p, sp); }
@@ -6696,7 +6848,7 @@ function drawPlantSprite(g, t, p, L, now, flow, M, redo, b0, bi) {
   if (Math.abs(off) > 0.3) plantStrips(g, sp.c, 0, 0, sp.w, sp.h, sp.x, sp.y, sp.w, sp.h, pq.Y * M.d + M.f, off);
   else DI(g, sp.c, 0, 0, sp.w, sp.h, sp.x, sp.y, sp.w, sp.h);
   g.restore();
-  if (sp.clear) { PSCR.g.clearRect(sp.x, sp.y, sp.w, sp.h); sp.clear = false; }
+  if (sp.clear) { const e = 8 + Math.max(sp.w, sp.h) * 0.1; PSCR.g.clearRect(sp.x - e, sp.y - e, sp.w + e * 2, sp.h + e * 2); sp.clear = false; }   // 少し広めに（四角の外へ少しはみ出した線が、次の水草の絵にまざらないように）
 }
 // 葉の細かいもよう（くりかえしの画像。葉の向きにそって重ねる）：
 //   sword・anubias・fern：細い葉脈の網（細胞のさかい）とまだら・小さな明るい点。vallis：細い縦のすじ（細胞の列）とまだら
@@ -7883,6 +8035,8 @@ function drawScene(g, t, opt) {
     const A = ANIM.get(it.fish.id);
     if (A && A.y > G.yW - 2.5) it.draw();
   }
+  // 産卵箱（swim.html の boxGeom）：稚魚のうしろになる面 → 中の稚魚をもう1回 → 手前になる面
+  if (typeof boxOn === 'function' && boxOn(t)) { drawSpawnBox(g, 0); for (const it of items) if (it.fish && it.fish.boxed && !it.fish.dead) it.draw(); drawSpawnBox(g, 1); }
   // 水のにごり・色
   const cloudA = t.cloud * 0.42 + t.alg.green * 0.4 + t.tannin * 0.05;
   if (cloudA > 0.01) {
@@ -7917,6 +8071,56 @@ function drawScene(g, t, opt) {
   phGrade(g);
 }
 
+// 産卵箱（2026-12-16）：右手前の水面に吸盤でつけた透明なアクリルの箱。水の中は屈折で奥行きが 1/1.33 に見えるので、水面の上と下で面の形が折れて見える
+//   front 0：カメラから見て中の稚魚より奥の面（うしろ・右・底など）、1：手前の面とふち・吸盤
+function drawSpawnBox(g, front) {
+  const B = boxGeom(G), yW = G.yW, cx = G.w / 2, ey = G.yEye;
+  const P = (x, y, z, air) => { const p = G.proj(x, y, z, air); return [p.X, p.Y]; };
+  const lw = Math.max(0.7, 0.09 * G.ppc);
+  // 面の向き：カメラがその面の外がわにいれば手前
+  const F = { back: false, front: true, left: cx < B.x0, right: cx > B.x1, bottom: ey < B.y0 };
+  const quad = (q, fill) => { g.beginPath(); g.moveTo(q[0][0], q[0][1]); for (let i = 1; i < q.length; i++) g.lineTo(q[i][0], q[i][1]); g.closePath(); g.fillStyle = fill; g.fill(); };
+  // たての面（2点 a→b の横線を y0〜y1 にのばす）を水面で分けて
+  const wall = (ax, az, bx, bz, fill) => {
+    const y0 = B.y0, y1 = B.y1, ym = Math.min(Math.max(yW, y0), y1);
+    if (ym > y0) quad([P(ax, y0, az), P(bx, y0, bz), P(bx, ym, bz), P(ax, ym, az)], fill);
+    if (y1 > ym) quad([P(ax, ym, az, true), P(bx, ym, bz, true), P(bx, y1, bz, true), P(ax, y1, az, true)], fill);
+    // 水面の線（内がわの水面がかべにつくところ）
+    if (yW > y0 && yW < y1) { const p = P(ax, yW, az), q = P(bx, yW, bz); g.strokeStyle = 'rgba(235,248,255,0.32)'; g.lineWidth = lw; g.beginPath(); g.moveTo(p[0], p[1]); g.lineTo(q[0], q[1]); g.stroke(); }
+  };
+  const edgeV = (x, z, a) => {   // たてのふち（水面で折れる）
+    const ym = Math.min(Math.max(yW, B.y0), B.y1); g.strokeStyle = `rgba(240,250,255,${a})`; g.lineWidth = lw; g.beginPath();
+    let p = P(x, B.y0, z), q = P(x, ym, z); g.moveTo(p[0], p[1]); g.lineTo(q[0], q[1]);
+    p = P(x, ym, z, true); q = P(x, B.y1, z, true); g.moveTo(p[0], p[1]); g.lineTo(q[0], q[1]); g.stroke();
+  };
+  const edgeB = (ax, az, bx, bz, a) => { const p = P(ax, B.y0, az), q = P(bx, B.y0, bz); g.strokeStyle = `rgba(240,250,255,${a})`; g.lineWidth = lw; g.beginPath(); g.moveTo(p[0], p[1]); g.lineTo(q[0], q[1]); g.stroke(); };
+  const fillW = 'rgba(226,242,250,0.075)', fillB = 'rgba(214,232,240,0.12)';
+  const side = { back: () => wall(B.x0, B.z1, B.x1, B.z1, fillW), left: () => wall(B.x0, B.z0, B.x0, B.z1, fillW), right: () => wall(B.x1, B.z0, B.x1, B.z1, fillW), front: () => wall(B.x0, B.z0, B.x1, B.z0, 'rgba(226,242,250,0.05)'),
+    bottom: () => {
+      quad([P(B.x0, B.y0, B.z0), P(B.x1, B.y0, B.z0), P(B.x1, B.y0, B.z1), P(B.x0, B.y0, B.z1)], fillB);
+      // 底のすきま（水が通る細いみぞ）
+      g.strokeStyle = 'rgba(30,50,60,0.22)'; g.lineWidth = Math.max(0.5, lw * 0.7); g.beginPath();
+      for (let i = 1; i < 9; i++) { const x = lerp(B.x0 + 0.8, B.x1 - 0.8, i / 9), p = P(x, B.y0, B.z0 + 0.8), q = P(x, B.y0, B.z1 - 0.8); g.moveTo(p[0], p[1]); g.lineTo(q[0], q[1]); }
+      g.stroke();
+    } };
+  for (const k of ['back', 'right', 'left', 'bottom', 'front']) if (F[k] === !!front) side[k]();
+  // ふち：となりの面のどちらかが手前なら手前の絵で
+  const corners = [[B.x0, B.z0, 'left', 'front'], [B.x1, B.z0, 'right', 'front'], [B.x0, B.z1, 'left', 'back'], [B.x1, B.z1, 'right', 'back']];
+  for (const [x, z, a, b] of corners) if ((F[a] || F[b]) === !!front) edgeV(x, z, F[a] || F[b] ? 0.5 : 0.32);
+  const bot = [[B.x0, B.z0, B.x1, B.z0, 'front'], [B.x0, B.z1, B.x1, B.z1, 'back'], [B.x0, B.z0, B.x0, B.z1, 'left'], [B.x1, B.z0, B.x1, B.z1, 'right']];
+  for (const [ax, az, bx, bz, k] of bot) if ((F.bottom || F[k]) === !!front) edgeB(ax, az, bx, bz, F.bottom || F[k] ? 0.48 : 0.3);
+  if (!front) return;
+  // 上のふち（少し厚い板）と、前のガラスにつける吸盤2つ
+  const top = [P(B.x0, B.y1, B.z0, true), P(B.x1, B.y1, B.z0, true), P(B.x1, B.y1, B.z1, true), P(B.x0, B.y1, B.z1, true)];
+  g.strokeStyle = 'rgba(245,250,252,0.62)'; g.lineWidth = lw * 2.2; g.beginPath(); g.moveTo(top[0][0], top[0][1]); for (let i = 1; i < 4; i++) g.lineTo(top[i][0], top[i][1]); g.closePath(); g.stroke();
+  g.strokeStyle = 'rgba(60,80,90,0.25)'; g.lineWidth = lw * 0.6; g.stroke();
+  for (const x of [B.x0 + 1.6, B.x1 - 1.6]) {
+    const c = P(x, B.y1 - 1.9, 0.05, B.y1 - 1.9 > yW), r = 0.5 * G.ppc;
+    g.fillStyle = 'rgba(235,245,248,0.2)'; g.beginPath(); g.ellipse(c[0], c[1], r, r, 0, 0, 6.283); g.fill();
+    g.strokeStyle = 'rgba(250,252,255,0.38)'; g.lineWidth = lw; g.stroke();
+    g.fillStyle = 'rgba(250,252,255,0.35)'; g.beginPath(); g.ellipse(c[0] - r * 0.3, c[1] - r * 0.35, r * 0.3, r * 0.18, -0.5, 0, 6.283); g.fill();
+  }
+}
 // 飾り（流木1本・石1つ）を描く。画像は位置ごとに取りおく。指で動かしているあいだは、動かす前の画像をずらして描く
 let DECO_HIT = [], DECO_DRAG = null;
 function decoKey(t, it) {
@@ -8906,11 +9110,12 @@ function s3init() {
   if (S3D.bad) return false;
   if (S3D.gl && !S3D.lost && !S3D.gl.isContextLost()) return true;
   if (performance.now() < (S3D.retry || 0)) return false;
+  let GL0 = null;   // 作ったのに使えなかった GL は、すぐ手ばなす（20秒ごとにためすたびに残ると、ブラウザが古い GL（水草・魚）から消してしまう）
   try {
     const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 512;
-    const gl = cv.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: true, depth: true, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: !window.F3FORCE });
+    const gl = cv.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: true, depth: true, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: !window.F3FORCE }); GL0 = gl;
     if (!gl && S3D.gl && (S3D.fail = (S3D.fail || 0) + 1) < 8) { S3D.retry = performance.now() + 2500; return false; }
-    if (!gl || gl.getParameter(gl.MAX_VERTEX_UNIFORM_VECTORS) < S3J + 30) { S3D.bad = true; return false; }
+    if (!gl || gl.getParameter(gl.MAX_VERTEX_UNIFORM_VECTORS) < S3J + 30) { S3D.bad = true; { const x = GL0 && GL0.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); } return false; }
     const sh = (ty, src) => { const s = gl.createShader(ty); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
     const pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, S3VS)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, S3FS)); gl.linkProgram(pr);
     if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(pr));
@@ -8926,7 +9131,7 @@ function s3init() {
     cv.addEventListener('webglcontextlost', e => { e.preventDefault(); if (S3D.cv === cv) S3D.lost = true; });
     Object.assign(S3D, { gl, cv, U, pr, lost: false, fail: 0 });
     return true;
-  } catch (e) { console.error('立体のエビ：', e); S3D.bad = true; return false; }
+  } catch (e) { console.error('立体のエビ：', e); S3D.bad = true; { const x = GL0 && GL0.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); } return false; }
 }
 
 // ---------------------------------------------------------------------------
@@ -9586,9 +9791,10 @@ function sn3init() {
   if (SN3.bad) { if (!S3D.bad && performance.now() > (SN3.badT || 0) + 20000) SN3.bad = false; else return false; }   // エビが使えるようになったら、こちらもまたためす
   if (SN3.gl && !SN3.lost && !SN3.gl.isContextLost()) return true;
   if (performance.now() < (SN3.retry || 0)) return false;
+  let GL0 = null;   // 作ったのに使えなかった GL は、すぐ手ばなす（20秒ごとにためすたびに残ると、ブラウザが古い GL（水草・魚）から消してしまう）
   try {
     const cv = document.createElement('canvas'); cv.width = 512; cv.height = 256;
-    const gl = cv.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: true, depth: true, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: !window.F3FORCE });
+    const gl = cv.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: true, depth: true, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: !window.F3FORCE }); GL0 = gl;
     if (!gl && SN3.gl && (SN3.fail = (SN3.fail || 0) + 1) < 8) { SN3.retry = performance.now() + 2500; return false; }
     if (!gl) { SN3.bad = true; SN3.badT = performance.now(); return false; }
     SN3.P = new WeakMap(); const H = sn3prog(gl);
@@ -9597,7 +9803,7 @@ function sn3init() {
     cv.addEventListener('webglcontextlost', e => { e.preventDefault(); if (SN3.cv === cv) SN3.lost = true; });
     Object.assign(SN3, { gl, cv, H, lost: false, fail: 0 });
     return true;
-  } catch (e) { console.error('立体の貝', e); SN3.bad = true; SN3.badT = performance.now(); return false; }
+  } catch (e) { console.error('立体の貝', e); SN3.bad = true; SN3.badT = performance.now(); { const x = GL0 && GL0.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); } return false; }
 }
 // 1匹ぶんの画面の四角（V：今のゲームの水槽 → 画面）
 function sn3cell(f, A, V, opt, look) {
@@ -10407,12 +10613,13 @@ function f3init() {
   if (F3.bad) return false;
   if (F3.gl && !F3.lost && !F3.gl.isContextLost()) return true;
   if (performance.now() < F3.retry) return false;   // GPU が落ちたあと、立ち上がり直すのを待っている
+  let GL0 = null;   // 作ったのに使えなかった GL は、すぐ手ばなす
   try {
     const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 768;
     //   failIfMajorPerformanceCaveat：GPU がなくて CPU で描くような機械では使わない（前の絵のほうが軽い）
-    const gl = cv.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: true, depth: true, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: !window.F3FORCE });
+    const gl = cv.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: true, depth: true, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: !window.F3FORCE }); GL0 = gl;
     if (!gl) { if (F3.gl && ++F3.fail < 8) { F3.retry = performance.now() + 2500; return false; } F3.bad = true; return false; }   // 前は使えていたなら、少し待ってやり直す
-    if (gl.getParameter(gl.MAX_VERTEX_UNIFORM_VECTORS) < F3N * 2 + 40) { F3.bad = true; return false; }
+    if (gl.getParameter(gl.MAX_VERTEX_UNIFORM_VECTORS) < F3N * 2 + 40) { F3.bad = true; { const x = GL0 && GL0.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); } return false; }
     const sh = (ty, src) => { const s = gl.createShader(ty); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
     const pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, F3VS)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, F3FS)); gl.linkProgram(pr);
     if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(pr));
@@ -10430,7 +10637,7 @@ function f3init() {
     F3.lost = false; F3.fail = 0; F3.tex.clear(); F3.eyes.clear(); F3.queue = []; F3.job = null;
     Object.assign(F3, { gl, cv, U, pr, vao, aniso: gl.getExtension('EXT_texture_filter_anisotropic') });
     return true;
-  } catch (e) { console.error('立体の魚：', e); F3.err = String(e); F3.bad = true; return false; }
+  } catch (e) { console.error('立体の魚：', e); F3.err = String(e); F3.bad = true; { const x = GL0 && GL0.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); } return false; }
 }
 function f3eye(f) {
   let ir = EYE_IRIS[f.sp] || EYE_IRIS.guppy, k = f.sp;
@@ -10739,7 +10946,7 @@ const f3set = (A, k, v, dt, r) => { A[k] = lerp(A[k] == null ? v : A[k], v, 1 - 
 // 毎コマ：全部の魚を動かす
 // ---------------------------------------------------------------------------
 function f3swim(t, G, dt, now, light) {
-  const fishes = SCENE_EXTRA && SCENE_EXTRA.length ? t.fish.concat(SCENE_EXTRA) : t.fish, live = fishes.filter(f => !f.dead), bySp = {};
+  const fishes = SCENE_EXTRA && SCENE_EXTRA.length ? t.fish.concat(SCENE_EXTRA) : t.fish, bx = boxOn(t), live = fishes.filter(f => !f.dead && !(bx && f.boxed)), bySp = {};
   for (const f of live) (bySp[f.sp] = bySp[f.sp] || []).push(f);
   const ids = new Set(fishes.map(f => f.id)); for (const id of ANIM.keys()) if (!ids.has(id)) ANIM.delete(id);
   const C = { t, G, now, night: light < 0.15, lowO2: t.o2 < 3.6, live, bySp, L: typeof SCENE_LAYOUT !== 'undefined' && SCENE_LAYOUT && SCENE_LAYOUT.t === t ? SCENE_LAYOUT : null };
@@ -10749,7 +10956,13 @@ function f3swim(t, G, dt, now, light) {
     let A = animFor(f, G);
     if (!Number.isFinite(A.x + A.y + A.z + A.yaw + (A.v || 0) + (A.pitch || 0))) { ANIM.delete(f.id); A = animFor(f, G); }
     if (SPECIES[f.sp].crit) { updateCrit(t, f, A, G, dt, now, live); continue; }
-    if (f.dead) { A.h3 = null; A.bend3 = null; A.pc = null; A.wallK = 0; updateDead(f, A, G, dt, now); continue; }
+    if (f.dead) { A.h3 = null; A.bend3 = null; A.pc = null; A.wallK = 0; A.inBox = false; updateDead(f, A, G, dt, now); continue; }
+    const y0 = A.yaw;
+    if (boxSwim(t, f, A, G, d1, now, light)) {   // 産卵箱の中の稚魚：尾の振りとヒレだけ、ふつうの泳ぎと同じしくみで
+      const M = F3M[f.sp] || F3M.neon, vk = clamp(A.bv / 2, 0, 1); A.kR = 0; A.wallK = 0;
+      f3drive(A, M, d1, (0.05 + vk * 0.12) * (A.rest > 0 ? 0.4 : 1), M.f * (0.45 + vk * 0.8)); A.v = A.bv; f3bend(A, M, d1, y0); f3pect(A, M, d1, A.rest > 0 ? { hold: 0.5, flut: 0.5 } : { flut: 1 });
+      continue;
+    }
     f3fish(C, f, A, d1);
   }
   updatePlantPush(t, G, dt, live);
@@ -10972,7 +11185,7 @@ function f3after(C, f, A, M, dt, o) {
   const px = A.x, py = A.y, pz = A.z, hit = DL && decoAvoid(A, f, DL);
   if (hit) { const mx = Math.max(0.03, (o.maxV || 5) * 0.35 * dt), ex = A.x - px, ey = A.y - py, ez = A.z - pz, e = Math.hypot(ex, ey, ez); if (e > mx) { A.x = px + ex * mx / e; A.y = py + ey * mx / e; A.z = pz + ez * mx / e; } }
   if (hit) { A.decoStk = (A.decoStk || 0) + dt; if (A.decoStk > 0.8 && A.decoRT <= 0) { A.tx = clamp(A.x - Math.cos(A.yaw) * 20, 2, G.w - 2); A.tz = clamp(A.z - Math.sin(A.yaw) * 12, 1.5, G.d - 1.5); A.act = 'go'; A.spd3 = 1; A.ty = A.ty == null ? A.y : A.ty; A.aT = 2.5; A.decoRT = 2.5; A.pk = null; } if (A.decoStk > 3) { A.decoGhost = 3; A.decoStk = 0; } } else A.decoStk = Math.max(0, (A.decoStk || 0) - dt);
-  A.x = clamp(A.x, margin * 0.6, G.w - margin * 0.6); A.z = clamp(A.z, 0.5, G.d - (o.stick ? 0.12 : 0.5)); A.y = clamp(A.y, G.subAt(A.x, A.z) + 0.2, yT - 0.15); { const c = yT - (F3TOP[sp] || 0.05) * f.L * (A.mode === 'air' || lowO2 ? 0.55 : 0.95); if (A.y > c && !o.stick && A.mode !== 'dash' && A.mode !== 'down') A.y = lerp(A.y, Math.max(c, G.subAt(A.x, A.z) + 0.2), 1 - Math.exp(-dt * 6)); }
+  A.x = clamp(A.x, margin * 0.6, G.w - margin * 0.6); A.z = clamp(A.z, 0.5, G.d - (o.stick ? 0.12 : 0.5)); A.y = clamp(A.y, G.subAt(A.x, A.z) + 0.2, yT - 0.15); boxKeepOut(t, f, A, G, dt); { const c = yT - (F3TOP[sp] || 0.05) * f.L * (A.mode === 'air' || lowO2 ? 0.55 : 0.95); if (A.y > c && !o.stick && A.mode !== 'dash' && A.mode !== 'down') A.y = lerp(A.y, Math.max(c, G.subAt(A.x, A.z) + 0.2), 1 - Math.exp(-dt * 6)); }
   A.gulpT = Math.max(0, (A.gulpT || 0) - dt);
   if (d.labyrinth) { if (A.airT == null) A.airT = 20 + Math.random() * 100; if (A.mode === 'swim' && !A.food && f.hp >= 35) A.airT -= dt * (lowO2 ? 5 : 1) * (t.T > 28 ? 1.5 : 1); if (A.airT <= 0 && A.mode === 'swim') { A.mode = 'air'; A.airGo = 0; A.airT = 60 + Math.random() * 120; } }
   if (A.puffN > 0 && (A.puffT -= dt) <= 0) { A.puffN--; A.puffT = 0.18 + Math.random() * 0.3; fishPuff(A, f, 0.24, 0.025 + Math.random() * 0.025, 0.25); }
@@ -11469,7 +11682,7 @@ function p3grains(im) {
 // 1粒。rw・rh：横・たての半分（画素）。c：色（大磯は写真の色のまま、少し c に寄せる）
 function p3grain(FS, px, py, rw, rh, rot, c, sub, r, amb) {
   const S = P3.grain, oi = !sub || sub === 'oiso', s = oi ? S.all[Math.floor(r() * 96)] : S.soft[Math.floor(r() * S.soft.length)], fx = r() < 0.5 ? -1 : 1, fy = r() < 0.5 ? -1 : 1, D = FS.img.data, W = FS.W;
-  rh = Math.max(rh, rw * s.k * 0.8) * (oi ? 1 : 1.05); let l = 0; while (l < s.L.length - 1 && s.L[l].w > rw * 4) l++; const m = s.L[l], a = m.a, n = m.w, cs = Math.cos(rot), sn = Math.sin(rot), ex = Math.hypot(rw * cs, rh * sn) * 1.12 + 1, ey = Math.hypot(rw * sn, rh * cs) * 1.12 + 1, sh = rh * 0.34;
+  rh = Math.max(rh, rw * s.k * 0.8) * (oi ? 1 : 1.05); let l = 0; while (l < s.L.length - 1 && s.L[l].w > rw * 4) l++; const m = s.L[l], a = m.a, n = m.w, cs = Math.cos(rot), sn = Math.sin(rot), bp = FS.pad || 1.12, ex = Math.hypot(rw * cs, rh * sn) * bp + 1, ey = Math.hypot(rw * sn, rh * cs) * bp + 1, sh = rh * 0.34;
   const own = oi ? 0.55 : sub === 'soil' ? 0 : sub === 'coral' || sub === 'white' ? 0 : 0.12, dt = oi ? 1 : sub === 'soil' ? 0.7 : sub === 'white' ? 0.38 : sub === 'coral' ? 0.4 : 0.85, cl = (c[0] + c[1] + c[2]) / 3, g0 = oi ? 1.16 : sub === 'soil' ? 1.4 : sub === 'coral' ? 1.32 : sub === 'white' ? 1.34 : 1.06, C0 = [0, 1, 2].map(i => ((s.M[i] * (i ? i === 2 ? 0.84 : 0.97 : 1.08)) * own + c[i] * (1 - own)) * g0);
   const x0 = Math.max(0, Math.floor(px - ex)), x1 = Math.min(W - 1, Math.ceil(px + ex)), y0 = Math.max(0, Math.floor(py - ey)), y1 = Math.min(FS.Hh - 1, Math.ceil(py + ey + sh)), kx = n / 2 / 1.06 / rw * fx, ky = n / 2 / 1.06 / (rh / Math.max(0.3, s.k)) * fy;
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
@@ -11538,9 +11751,10 @@ function p3init() {
   if (P3.bad || !P3.on) return false;
   if (P3.gl && !P3.gl.isContextLost()) return true;
   if (performance.now() < P3.retry) return false;
+  let GL0 = null;   // 作ったのに使えなかった GL は、すぐ手ばなす（20秒ごとにためすたびに残ると、ブラウザが古い GL（水草・魚）から消してしまう）
   try {
     const cv = document.createElement('canvas'); cv.width = 512; cv.height = 512;
-    const gl = cv.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: !window.F3FORCE });
+    const gl = cv.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: !window.F3FORCE }); GL0 = gl;
     if (!gl) { if (++P3.fail < 8 && P3.had) { P3.retry = performance.now() + 2500; return false; } P3.bad = true; return false; }
     const sh = (ty, src) => { const s = gl.createShader(ty); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
     const pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, P3VS)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, P3FS)); gl.linkProgram(pr);
@@ -11555,7 +11769,7 @@ function p3init() {
     gl.enable(gl.BLEND); gl.enable(gl.SCISSOR_TEST); gl.clearColor(0, 0, 0, 0);
     P3.gl = gl; P3.cv = cv; P3.U = U; P3.mesh.clear(); P3.had = true;
     return true;
-  } catch (e) { console.warn('水草の立体の絵を作れませんでした', String(e)); P3.bad = true; return false; }
+  } catch (e) { console.warn('水草の立体の絵を作れませんでした', String(e)); P3.bad = true; { const x = GL0 && GL0.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); } return false; }
 }
 // 描ける用意ができているか（写真がまだなら、読みはじめる）
 function p3ok() { if (!P3.on || P3.bad) return false; if (!P3.im.leaf) { P3.need('leaf'); return false; } return p3init(); }
@@ -11998,7 +12212,7 @@ const SOLID_FS = `#version 300 es
 precision highp float; precision highp sampler2DArray;
 in vec3 vP, vN, vU;
 uniform int uK, uNp; uniform vec3 uCam, uCol, uCol2, uMean, uRoom; uniform vec4 uRect, uFog, uPane, uCa; uniform float uCm, uCell, uT, uA, uFine;
-uniform sampler2D uTx; uniform sampler2DArray uCs; uniform vec3 uPal[16];
+uniform sampler2D uTx; uniform sampler2DArray uCs; uniform vec3 uPal[16]; uniform sampler2D uGr; uniform vec2 uGt;
 out vec4 o;
 float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 vec2 h22(vec2 p) { return vec2(h21(p), h21(p + 17.7)); }
@@ -12013,6 +12227,15 @@ vec3 pebble(vec2 p, inout vec3 N, float side) {
   N = normalize(N + vec3(-q1.x, 0.0, -q1.y) * max(side, 0.0) * 0.9 * (1.0 - far));
   if (side < 0.0) c *= mix(mix(0.4, 0.85, uFine), 1.0, smoothstep(0.97, 0.7, dm)) * (0.95 + (0.5 - 0.3 * uFine) * clamp(-q1.y, -0.5, 0.5));   // 断面：粒の上が明るく、角とすき間が暗い（丸い粒に見える）
   return mix(c, uCol, far);
+}
+// 砂利：2Dの絵と同じ写真の粒をならべた1枚（くりかえし。uGt.x：1枚の大きさ cm・uGt.y：使うか）。
+//   くりかえしが目立たないように、大きなむら（明るさ・色）と、半分ずらした2枚目をところどころ（粒のすき間で切りかえる）
+float vn2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }
+vec3 gravel(vec2 p) {
+  vec2 q = p / uGt.x; vec4 a = texture(uGr, q), b = texture(uGr, vec2(q.y, -q.x) * 0.93 + vec2(0.37, 0.61));
+  float n = vn2(p / (uGt.x * 0.9) + 7.3), k = smoothstep(0.42, 0.58, n + (dot(b.rgb, vec3(0.333)) - dot(a.rgb, vec3(0.333))) * 1.5);
+  vec3 c = mix(a.rgb, b.rgb, k);
+  return c * (0.9 + 0.2 * vn2(p / 7.0 + 3.1)) * mix(vec3(1.0), vec3(1.04, 1.0, 0.95), vn2(p / 11.0));
 }
 float caus(vec3 p) { vec2 q = p.xz / 6.5 + vec2(p.y * 0.05, 0.0); return mix(texture(uCs, vec3(q, uCa.x)).r, texture(uCs, vec3(q, uCa.y)).r, uCa.z); }
 void main() {
@@ -12036,8 +12259,8 @@ void main() {
   }
   if (uK == 9) { o = vec4(uCol, 1.0); return; }
   if (dot(N, V) < 0.0) N = -N;
-  if (uK == 0) { c = pebble(vP.xz / uCell, N, 1.0); cs = 1.0; }
-  else if (uK == 4) { vec3 n0 = N; c = pebble(vec2(vU.x, vP.y) / (uCell * 0.8), N, -1.0) * 0.8; N = n0; ao = 0.85; }
+  if (uK == 0) { if (uGt.y > 0.5) c = gravel(vP.xz); else c = pebble(vP.xz / uCell, N, 1.0); cs = 1.0; }
+  else if (uK == 4) { vec3 n0 = N; if (uGt.y > 0.5) { c = gravel(vec2(vU.x, vP.y * 1.25)) * 0.72; ao = 0.85; } else { c = pebble(vec2(vU.x, vP.y) / (uCell * 0.8), N, -1.0) * 0.8; ao = 0.85; } N = n0; }
   else if (uK == 1) {   // 流木：木はだの写真（まわり・長さ 12cm で1枚）
     vec2 q = vec2(vU.x, vU.y) / 12.0; vec3 t = texture(uTx, q).rgb / uMean; c = uCol * max(vec3(0.12), 1.0 + (t - 1.0) * 0.8);
     ao = 0.5 + 0.5 * smoothstep(vU.z, vU.z + 1.8, vP.y); cs = 0.8;
@@ -12213,9 +12436,37 @@ function progs(gl, st) {
   V360.pg = { gl, p: { solid: st.solid, dot: st.dot, fish: st.fish, shr: st.shr, plant: st.plant, snail: st.snail } };
 }
 
+// ---- 砂利の1枚（2Dの絵と同じ写真の粒を、上から見て、くりかえしても切れ目が出ないようにならべる） ----
+//   底砂の種類ごとに1回だけ作って取りおく（GRT）。大きさ：パソコン 1024・スマホ 512 画素。1枚は粒の大きさの14倍（大磯で約6cm）
+const GRT = new Map();
+function gravelTile(t) {
+  const look = SUB_LOOK[t.sub] || SUB_LOOK.oiso, small = Math.min(screen.width, screen.height) < 700, N = small ? 512 : 1024, key = t.sub + '|' + N + '|' + (P3.grain ? 1 : 0);
+  if (GRT.has(key)) return GRT.get(key);
+  const size = look.size, cm = size * 14, R = N / cm, D = new ImageData(N, N), FS = { res: R, bx0: 0, by0: 0, W: N, Hh: N, img: D, pad: 1.5 }, d = D.data;
+  const bc = (look.base.match(/\d+/g) || [60, 56, 50]).map(Number); for (let i = 0; i < d.length; i += 4) { d[i] = bc[0]; d[i + 1] = bc[1]; d[i + 2] = bc[2]; d[i + 3] = 255; }
+  const r = rng32(0x5a17 + t.sub.length * 977), COL = look.col, tk = { sub: t.sub };
+  const one = (x, y, rw, rh, rot, c, kind) => {   // 端にかかる粒は、反対の端にも同じ粒を（くりかえしのつなぎ目が出ないように）
+    const e = Math.max(rw, rh) * 2.7 + 3, xs = [0], ys = [0], sd = Math.floor(r() * 1e9);
+    if (x < e) xs.push(N); if (x > N - e) xs.push(-N); if (y < e) ys.push(N); if (y > N - e) ys.push(-N);
+    for (const ox of xs) for (const oy of ys) pebblePx(FS, x + ox, y + oy, rw, rh, rot, c, kind, rng32(sd), null, t.sub);
+  };
+  const nz = Math.round(cm / (size * 0.55)), nx = Math.round(cm / (size * 0.7));   // 列の数はちょうどに（あまりがあると、つなぎ目に粒の多い線が出た）
+  for (let iz = 0; iz < nz; iz++) for (let ix = 0; ix < nx; ix++) {
+    const z = iz * cm / nz, x = ix * cm / nx;
+    const xx = ((x + (r() - 0.5) * size * 0.7) % cm + cm) % cm, zz = ((z + (r() - 0.5) * size * 0.45) % cm + cm) % cm;
+    const c = COL[Math.floor(r() * COL.length)], k = 0.88 + r() * 0.24, rw = size * (0.35 + r() * 0.4) * R, sq = 0.72 + r() * 0.26, rot = r() * Math.PI;
+    one(xx * R, zz * R, rw * (0.9 + r() * 0.25), rw * sq, rot, [c[0] * k, c[1] * k, c[2] * k], pebbleKind(tk, c));
+  }
+  // 明るさを2Dの絵にそろえる（場面の光で約1.6倍に明るく見えるので、粒の色の平均の0.6倍に。2026-12-16 にくらべた：2D 94・360度 前 150）
+  let m = 0; for (let i = 0; i < d.length; i += 16) m += d[i] + d[i + 1] + d[i + 2]; m /= d.length / 16 * 3;
+  const want = COL.reduce((a, c) => a + c[0] + c[1] + c[2], 0) / COL.length / 3 * 0.6, f = clamp(want / Math.max(1, m), 0.35, 1.6);
+  for (let i = 0; i < d.length; i += 4) { d[i] = Math.min(255, d[i] * f); d[i + 1] = Math.min(255, d[i + 1] * f); d[i + 2] = Math.min(255, d[i + 2] * f); d[i + 3] = 255; }
+  const c = document.createElement('canvas'); c.width = c.height = N; c.getContext('2d').putImageData(D, 0, 0);
+  const o = { c, cm }; GRT.set(key, o); if (GRT.size > 4) GRT.delete(GRT.keys().next().value); return o;
+}
 // ---- 場面を作る（水槽が変わった・飾り・水草・底砂が変わったときだけ） ----
 function keyOf(t) {
-  return [S.cur, t.size, t.seed, t.sub, t.subV || 0, t.decoV || 0, t.filter, t.back, S.gear.lid ? 1 : 0, S.gear.air && t.airOn ? 1 : 0, Math.round(t.lvl * 40),
+  return [S.cur, t.size, t.seed, t.sub, t.subV || 0, t.decoV || 0, t.filter, t.back, S.gear.lid ? 1 : 0, S.gear.air && t.airOn ? 1 : 0, boxOn(t) ? 1 : 0, Math.round(t.lvl * 40),
     t.plants.map(p => p.k + (p.wid || '') + Math.round(p.x * 200) + ',' + Math.round(p.z * 200) + ',' + p.g.toFixed(1)).join(';')].join('|');
 }
 function build(t) {
@@ -12223,16 +12474,18 @@ function build(t) {
   if (!L || L.t !== t) return 'wait';
   const wim = P3.im.wood, sim = P3.im.stone, lim = P3.im.leaf;
   if (!wim || !sim || !lim) { P3.need('leaf'); P3.need('wood'); P3.need('stone'); return 'wait'; }
+  if (!P3.grain && P3.on) { P3.need('grain'); if (!V360.grWait) V360.grWait = performance.now(); if (performance.now() - V360.grWait < 6000) return 'wait'; }   // 砂利の粒の写真（6秒来なければ、計算の粒で）
   const st = { gl, key: keyOf(t), t, junk: [], S: [], P: [], tri: 0 };
   try {
     progs(gl, st);
     // 写真
     { const n = wim.naturalHeight, c = document.createElement('canvas'); c.width = c.height = n; c.getContext('2d').drawImage(wim, 0, 0, n, n, 0, 0, n, n); st.woodTx = texImg(gl, st, c, true); st.woodMean = meanOf(c, 0, 0, n, n); }
     st.stoneTx = texImg(gl, st, sim, false); st.leafTx = texImg(gl, st, lim, false);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LEVEL, 4);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LEVEL, 4);   // ↑ 葉の写真（leafTx）のため。砂利の絵はこのあと（先に作ると、この設定が砂利の絵にかかって、すじになった）
+    { const g0 = gravelTile(t); st.grTx = g0 ? texImg(gl, st, g0.c, true) : null; st.grTile = g0 ? g0.cm : 0; }
     { const gp = st.plant, U = gp.U; gl.useProgram(gp.p); gl.uniform1i(U.uT, 6); gl.uniform1f(U.uF, 1); gl.uniform1f(U.uZm, 0); gl.uniform2f(U.uD, 1 / lim.naturalWidth, 1 / lim.naturalHeight);
       const M = new Float32Array(96); P3.cells.forEach((c, i) => { if (i < 32) for (let k = 0; k < 3; k++) M[i * 3 + k] = P3.R[c][5 + k] / 255; }); gl.uniform3fv(U.uM, M); }
-    { const U = st.solid.U; gl.useProgram(st.solid.p); gl.uniform1i(U.uTx, 5); gl.uniform1i(U.uCs, 7); }
+    { const U = st.solid.U; gl.useProgram(st.solid.p); gl.uniform1i(U.uTx, 5); gl.uniform1i(U.uCs, 7); gl.uniform1i(U.uGr, 4); }
     // エビ・貝の網
     const SM = S3D.mesh || (S3D.mesh = s3mesh()); st.shrVao = vao(gl, st, SM, [[0, 3, 0], [1, 3, 12], [2, 4, 24], [3, 2, 40]], 48);
     // 物の形
@@ -12298,6 +12551,14 @@ function build(t) {
     pane([w, 0, 0], [w, 0, d], [w, h, d], [w, h, 0], [1, 0, 0], d, h, 5, { out: p => p[0] > w });
     pane([0.05, yw, 0.05], [w - 0.05, yw, 0.05], [w - 0.05, yw, d - 0.05], [0.05, yw, d - 0.05], [0, 1, 0], w, d, 6, { out: p => p[1] > yw, surf: 1 });
     if (S.gear.lid) pane([0, h + 0.3, 0], [w, h + 0.3, 0], [w, h + 0.3, d], [0, h + 0.3, d], [0, 1, 0], w, d, 5, { out: p => p[1] > h, lid: 1 });
+    if (boxOn(t)) {   // 産卵箱（swim.html の boxGeom）：すきとおるアクリルの5枚の板。目がその板の外がわにあれば、中の稚魚より手前に描く
+      const B = boxGeom(G), bw = B.x1 - B.x0, bh = B.y1 - B.y0, bd = B.z1 - B.z0;
+      pane([B.x0, B.y0, B.z0], [B.x1, B.y0, B.z0], [B.x1, B.y1, B.z0], [B.x0, B.y1, B.z0], [0, 0, -1], bw, bh, 5, { out: p => p[2] < B.z0 });
+      pane([B.x0, B.y0, B.z1], [B.x1, B.y0, B.z1], [B.x1, B.y1, B.z1], [B.x0, B.y1, B.z1], [0, 0, 1], bw, bh, 5, { out: p => p[2] > B.z1 });
+      pane([B.x0, B.y0, B.z0], [B.x0, B.y0, B.z1], [B.x0, B.y1, B.z1], [B.x0, B.y1, B.z0], [-1, 0, 0], bd, bh, 5, { out: p => p[0] < B.x0 });
+      pane([B.x1, B.y0, B.z0], [B.x1, B.y0, B.z1], [B.x1, B.y1, B.z1], [B.x1, B.y1, B.z0], [1, 0, 0], bd, bh, 5, { out: p => p[0] > B.x1 });
+      pane([B.x0, B.y0, B.z0], [B.x1, B.y0, B.z0], [B.x1, B.y0, B.z1], [B.x0, B.y0, B.z1], [0, -1, 0], bw, bd, 5, { out: p => p[1] < B.y0 });
+    }
     { const B = BACKS[t.back] || BACKS.mist; pane([0, 0, d + 0.12], [w, 0, d + 0.12], [w, h, d + 0.12], [0, h, d + 0.12], [0, 0, 1], w, h, 7, { out: p => p[2] > d, back: 1, top: B.top.map(v => v / 255), bot: B.bot.map(v => v / 255), glow: B.glow ? 1 : 0 }); }
     // 水槽の箱（にごり・明るさを、水槽の中に見える所だけに重ねる）
     { const m = Mesh(); boxMesh(m, 0, 0, 0, w, h, d); st.box = upload(gl, m, st); }
@@ -12397,6 +12658,7 @@ function frame(ts, dt) {
   const caus = causTex(gl, st), cp = caus && causticPair(ts);
   // 1) 砂利・台・流木・石・器具
   const so = st.solid, U = so.U; gl.useProgram(so.p); gl.uniformMatrix4fv(U.uVP, false, cam.VP); gl.uniform3fv(U.uCam, eye); gl.uniform4fv(U.uFog, fog); gl.uniform3fv(U.uRoom, room);
+  if (st.grTx) { gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, st.grTx); } gl.uniform2f(U.uGt, st.grTile || 1, st.grTx ? 1 : 0);
   gl.uniform3fv(U.uPal, st.pal); gl.uniform1i(U.uNp, st.np); gl.uniform1f(U.uCell, st.cell); gl.uniform1f(U.uFine, st.fine); gl.uniform1f(U.uT, ts / 1000); gl.uniform1f(U.uA, 1);
   if (caus) { gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D_ARRAY, caus); const p = (ts / 1000 / 3.2) % 1 * CAUS.count, i = Math.floor(p); gl.uniform4f(U.uCa, i % CAUS.count, (i + 1) % CAUS.count, p - i, light * 0.55); }
   else gl.uniform4f(U.uCa, 0, 0, 0, 0);
@@ -12527,7 +12789,8 @@ window.v360frame = function (ts, dt) {
     return false;
   }
 };
-window.v360reset = function () { V360.st = null; };   // GPU が落ちたとき（dropPictures）。GL ごとなくなるので、消さずに作り直すだけ
+window.v360reset = function () { V360.st = null; GRT.clear(); };
+V360.gravelTile = gravelTile;   // 確かめ用   // GPU が落ちたとき（dropPictures）。GL ごとなくなるので、消さずに作り直すだけ
 window.v360set = function (on) {
   if (on) {
     if (typeof LIVE !== 'undefined' && LIVE.ready) return;
@@ -12602,7 +12865,7 @@ window.v360auto = function () { V360.cam.auto = !V360.cam.auto; V360.cam.idle = 
 // ============================================================================
 // game.html：セーブ・時計・天気・画面・手入れ・お店・魚の一覧・図鑑・設定・コイン連携・起動
 // ============================================================================
-const GAME_VERSION = 'v0.10.0';
+const GAME_VERSION = 'v0.10.1';
 const GAME_TITLE = 'おてんきアクアリウム';
 const SAVE_KEY = 'aqua_save';
 const ID_KEY = 'aqua_id';
@@ -12861,7 +13124,7 @@ function tick(withReport) {
         setTimeout(() => toast(msg, 5000), 400);
       }
     }
-    for (const b of rep.births) if (!withReport) setTimeout(() => toast(`🐣 ${b.name}が赤ちゃんを${b.n}匹産みました！${b.tank ? `（${b.tank}番の水槽）` : ''}`, 5000), 900);
+    for (const b of rep.births) if (!withReport) setTimeout(() => toast(`🐣 ${b.name}が赤ちゃんを${b.n}匹産みました！${b.tank ? `（${b.tank}番の水槽）` : ''}${SPECIES[b.sp] && SPECIES[b.sp].crit ? '' : S.gear.box ? ' 📦 稚魚は産卵箱に入りました' : ' 親に食べられないように、お店の「器具」の 📦 産卵箱 で守れます'}`, 6000), 900);
     if (rep.autoCharge && !withReport) setTimeout(() => toast(`⚡ 電気代を自動で 🪙${rep.autoCharge} チャージしました`, 4000), 1300);
     if (rep.powerOut && !withReport) setTimeout(() => toast('⚡ 電気代が切れて、ヒーターが止まりました！（下の ⚡ からチャージ）', 7000), 1600);
     save();
@@ -13405,6 +13668,7 @@ function renderAdvice() {
   else if (live.some(f => f.rot > 15)) msg = '🩹 ヒレがとけている魚がいます（尾ぐされ病かも）';
   else if (tankUse(t) > 1.05) msg = '🐟 魚が多すぎます。売るか、大きな水槽に';
   else if (live.length && live.reduce((s, f) => s + f.full, 0) / live.length < 25) msg = '🍤 魚がおなかをすかせています';
+  else if (boxableFry(t).length && live.some(f => !isFry(f) && f.L > 2.5 && !SPECIES[f.sp].crit)) msg = S.gear.box && t.boxOn !== false ? `📦 稚魚${boxableFry(t).length}匹が水槽にいます（🐟 魚 の一覧から産卵箱へ）` : '🐣 稚魚が親に食べられるかも（お店の「器具」の 📦 産卵箱で守れます）';
   else if (t.lvl < 0.85) msg = '💧 水がだいぶ減っています（水かえで足せます）';
   else if (t.dirt > 75) msg = '🧹 フィルターがつまってきました（用品→ろ過そうじ）';
   else if (t.alg.glass > 45) msg = '🧽 ガラスにコケがついてきました';
@@ -13594,10 +13858,25 @@ function buryFish(id) {
 // 魚のカード（1匹）
 // ---------------------------------------------------------------------------
 let cardFish = null, cardRaf = 0;
+// 産卵箱（2026-12-16）：稚魚（エビの赤ちゃんはのぞく・1.4cm より小さい）を箱に入れる。1つの水槽に40匹まで
+function boxableFry(t) { return aliveFish(t).filter(f => !f.boxed && !SPECIES[f.sp].crit && f.L < 1.4); }
+function boxFry(t, list) {
+  let n = 0, room = 40 - t.fish.filter(x => x.boxed && !x.dead).length;
+  for (const f of list || boxableFry(t)) { if (room <= 0) break; if (f.boxed || f.dead || SPECIES[f.sp].crit || f.L >= 1.4) continue; f.boxed = true; room--; n++; }
+  return n;
+}
+function boxToggle(id) {
+  const t = S.tank, f = t.fish.find(x => x.id === id); if (!f) return;
+  if (f.boxed) { f.boxed = false; toast('🐟 産卵箱から水槽に出しました'); }
+  else if (boxFry(t, [f])) toast('📦 産卵箱に入れました'); else toast('産卵箱がいっぱいです（40匹まで）');
+  save(); openFish(id);
+}
+function boxAll() { const n = boxFry(S.tank); save(); closeModal(); toast(n ? `📦 稚魚${n}匹を産卵箱に入れました` : '産卵箱がいっぱいです（40匹まで）', 3500); }
 function fishCondition(f) {
   const t = S.tank, live = !f.dead;
   if (!live) return `🪦 死んでいます（${CAUSE_NAME[f.dead.cause] || ''}）`;
   const list = [];
+  if (f.boxed && S.gear.box && t.boxOn !== false) list.push('📦 産卵箱の中（1.4cm まで育つと水槽に出ます）');
   if (f.hp < 25) list.push('とても弱っていて、体がかたむいている');
   else if (f.hp < 55) list.push('元気がない。ヒレをたたんでいる');
   if (f.ich > 5) list.push('体とヒレに白い点（白点病）');
@@ -13632,6 +13911,7 @@ function openFish(id, fromNet) {
     <div class="note">${fishCondition(f)}</div>
     <div class="row"><label>名前</label><input id="fc-name" maxlength="10" value="${esc(f.name || '')}" placeholder="${esc(fishName(f))}"><button class="mini" onclick="renameFish(${f.id})">つける</button></div>
     ${S.tankN > 1 && !f.dead ? `<div class="row" style="flex-wrap:wrap; gap:4px;"><label>🫙 うつす</label>${allTanks().filter(x => x.t !== S.tank).map(x => `<button class="mini" onclick="moveFishTo(${f.id}, ${x.i})">${x.i + 1}番（${TANKS[x.t.size].name}）</button>`).join('')}</div>` : ''}
+    ${!SPECIES[f.sp].crit && (f.boxed || f.L < 1.4) ? (S.gear.box && t.boxOn !== false ? `<button class="big sub" onclick="boxToggle(${f.id})">${f.boxed ? '🐟 産卵箱から水槽に出す' : '📦 産卵箱に入れる'}</button>` : `<div class="note">🐣 稚魚は大人の魚に食べられたり、フィルターにすいこまれたりします。お店の「器具」の 📦 産卵箱（🪙${GEAR.box.price}）で守れます。</div>`) : ''}
     ${val > 0 ? `<button class="big sub" onclick="askSell(${f.id})">🏪 お店に引き取ってもらう（🪙${val.toLocaleString()}）</button>` : '<div class="note">まだ小さいので、お店に引き取ってもらえません（大人の半分の大きさから）。</div>'}
     <button class="close" onclick="closeModal()">閉じる</button>`);
   const c = document.getElementById('fc-cv');
@@ -13684,6 +13964,7 @@ function openFishList() {
   const use = tankUse(t);
   openModal(`<h2>🐟 魚たち（${aliveFish(t).length}匹）</h2>
     <div class="note">定員 ${Math.round(use * 100)}%（${TANKS[t.size].name}・水${TANKS[t.size].L}L）。魚は育つと場所をとります。${use > 1 ? '<b style="color:#ffb4a0">定員オーバーです。</b>' : ''}${fry ? ` 稚魚 ${fry}匹（育つと売れます）。` : ''}</div>
+    ${boxableFry(t).length ? (S.gear.box && t.boxOn !== false ? `<button class="big sub" onclick="boxAll()">📦 稚魚${boxableFry(t).length}匹を産卵箱に入れる</button>` : `<div class="note">🐣 稚魚は親に食べられることがあります。お店の「器具」の 📦 産卵箱（🪙${GEAR.box.price}）で守れます。</div>`) : ''}
     ${bornSell.length ? `<button class="big sub" onclick="sellBorn()">🏪 この水槽で生まれた魚をまとめて引き取ってもらう（${bornSell.length}匹・🪙${bornSum.toLocaleString()}）</button><div class="note">名前をつけた魚は残ります。</div>` : ''}
     <div id="fl-list">${list.map(f => `<div class="item fish ${f.dead ? 'deadf' : ''}" onclick="${f.dead ? `showFarewell(S.tank.fish.find(x=>x.id===${f.id}))` : `openFish(${f.id})`}">
       <canvas width="150" height="84" data-id="${f.id}"></canvas>
@@ -14152,8 +14433,10 @@ function buyGear(k) {
   if (k === 'air') S.tank.airOn = true;
   if (k === 'fan') S.tank.fanOn = true;
   if (k === 'feeder') S.tank.feederOn = true;
+  let boxN = 0;
+  if (k === 'box') for (const x of allTanks()) { x.t.boxOn = true; boxN += boxFry(x.t); }   // 買うと、どの水槽にもつく。いる稚魚もすぐ入れる
   save(); renderAll(); openShop('gear');
-  toast(`🔧 ${d.name}をつけました`);
+  toast(k === 'box' ? `📦 産卵箱を水槽の右手前につけました${boxN ? `。稚魚${boxN}匹を入れました` : '。これから生まれる稚魚が入ります'}（🔧 器具 で外せます）` : `🔧 ${d.name}をつけました`, k === 'box' ? 6000 : 2500);
 }
 function buyItem(k) {
   const d = ITEMS[k];
@@ -14184,7 +14467,7 @@ function openGear() {
     ${S.gear.air ? `<label class="chk"><input type="checkbox" id="gr-air" ${t.airOn ? 'checked' : ''}> 🫧 エアーポンプ</label>` : ''}
     ${S.gear.fan ? `<label class="chk"><input type="checkbox" id="gr-fan" ${t.fanOn ? 'checked' : ''}> 🌬️ 冷却ファン</label>` : ''}
     ${S.gear.feeder ? `<label class="chk"><input type="checkbox" id="gr-feed" ${t.feederOn ? 'checked' : ''}> ⏲️ 自動えさやり（朝8時・夕方6時）</label>` : ''}
-    ${S.gear.box ? `<label class="chk"><input type="checkbox" id="gr-box" ${t.boxOn !== false ? 'checked' : ''}> 📦 生まれた稚魚を産卵箱に入れる</label>` : ''}
+    ${S.gear.box ? `<label class="chk"><input type="checkbox" id="gr-box" ${t.boxOn !== false ? 'checked' : ''}> 📦 産卵箱をつける（右手前の水面。稚魚が入ります）</label>` : ''}
     <button class="big" onclick="saveGear()">決める</button>
     <button class="close" onclick="closeModal()">閉じる</button>`);
 }
@@ -14203,7 +14486,7 @@ function saveGear() {
   if (v('gr-air')) t.airOn = v('gr-air').checked;
   if (v('gr-fan')) t.fanOn = v('gr-fan').checked;
   if (v('gr-feed')) t.feederOn = v('gr-feed').checked;
-  if (v('gr-box')) t.boxOn = v('gr-box').checked;
+  if (v('gr-box')) { const on = v('gr-box').checked; if (on && t.boxOn === false) boxFry(t); if (!on) for (const f of t.fish) f.boxed = false; t.boxOn = on; }   // 外すと、中の稚魚は水槽に出る
   G = null; LAYERS.clear(); ALG.c = null;
   closeModal(); save(); renderAll();
 }
