@@ -4673,7 +4673,7 @@ function plantHitBox(t, p, L) {   // 当たる範囲（cm）：根もと b・高
   return { b, H, hw };
 }
 function updatePlantPush(t, G, dt, live) {
-  if (typeof p3dyn === 'function') p3dyn(t, G, dt, live);   // 写真の葉：1枚ずつのしなり（plant3d.html）
+  if (typeof p3dyn === 'function' && !PLANT_STATIC) p3dyn(t, G, dt, live);   // 写真の葉：1枚ずつのしなり（plant3d.html）。配信は取りおいた画像をゆらすだけなので計算しない
   const L = typeof SCENE_LAYOUT !== 'undefined' ? SCENE_LAYOUT : null;
   if (!L || L.t !== t || !t.plants.length) { PLANT_PUSH.clear(); return; }
   const k = 15, c = 1.9;   // ばね：1回ゆれるのに1.6秒ほど。少しずつおさまる
@@ -5405,7 +5405,15 @@ function layerBox(c) {
 function drawLayer(g, L) {
   const b = L.bb;
   if (!b) return;
-  const k = 1 / L.res;
+  const k = 1 / L.res, T = g.getTransform();
+  // 画面に見えるところだけ写す（2026-12-15）。配信で寄ると、細かさ6の大きな絵の1/20ほどしか見えないのに、全部を写す命令になっていた
+  if (!T.b && !T.c && T.a > 0 && T.d > 0 && g.canvas) {
+    const R = L.res, x0 = Math.max(b.x, Math.floor(-T.e / T.a * R) - 2), y0 = Math.max(b.y, Math.floor(-T.f / T.d * R) - 2);
+    const x1 = Math.min(b.x + b.w, Math.ceil((g.canvas.width - T.e) / T.a * R) + 2), y1 = Math.min(b.y + b.h, Math.ceil((g.canvas.height - T.f) / T.d * R) + 2);
+    if (x1 <= x0 || y1 <= y0) return;
+    g.drawImage(L.c, x0 - b.x, y0 - b.y, x1 - x0, y1 - y0, x0 * k, y0 * k, (x1 - x0) * k, (y1 - y0) * k);
+    return;
+  }
   g.drawImage(L.c, 0, 0, b.w, b.h, b.x * k, b.y * k, b.w * k, b.h * k);
 }
 // 取りおきの画像を全部すてる（次のコマから、いるものを作り直す）。
@@ -5802,7 +5810,8 @@ function paintWood(g, G, branches, tex, look, keep) {
       if (i) acc += Math.hypot(p[0] - sm[i - 1][0], p[1] - sm[i - 1][1], p[2] - sm[i - 1][2]);
       const q = G.proj(p[0], p[1], p[2]);
       // こぶ：太さが少しずつ変わる（先へいくほど細く、ところどころふくらむ）
-      const knob = 1 + 0.12 * pn(acc * 0.32 + so + bi * 7.3, bi * 3.1) + 0.05 * pn(acc * 1.3 + so, bi * 5.7 + 2);
+      // こまかいこぶ（0.8cm ごと）は細い枝だけ。太い流木（アーチ・根っこ）では、りんかくがのこぎりの歯のようにぎざぎざに見えた（2026-12-15）
+      const knob = 1 + 0.12 * pn(acc * 0.32 + so + bi * 7.3, bi * 3.1) + 0.05 * Math.min(1, 1.2 / Math.max(0.1, p[3])) * pn(acc * 1.3 + so, bi * 5.7 + 2);
       const rc = p[3] * knob * (i === sm.length - 1 ? 0.75 : 1);
       const o = { X: q.X * res, Y: q.Y * res, R: rc * G.ppc * q.s * res, rc, x: p[0], y: p[1], z: p[2], s: acc };
       bx0 = Math.min(bx0, o.X - o.R * 1.15 - 2); by0 = Math.min(by0, o.Y - o.R * 1.15 - 2);
@@ -5931,18 +5940,19 @@ function paintWood(g, G, branches, tex, look, keep) {
     for (const k of B.knots) {
       const da = (A / Math.max(0.3, rc) - k.a) * rc, ds = Bs - k.s, sz = k.sz * Math.min(1.4, rc * 0.9 + 0.3);
       const e = (da * da) / (sz * sz * 0.35) + (ds * ds) / (sz * sz);
-      if (photo) { const u = ds / (sz * 2.1), v = da / (sz * 1.7), q = u * u + v * v; if (q < 1 && q < kb) { kb = q; kz = [da, ds, sz]; } continue; }
       if (e < 7) kw += Math.sign(da) * sz * 0.55 * Math.exp(-e * 0.7);     // 木目がふしをよける
       if (e < 2.2) { kn = Math.max(kn, sst(1.0, 0.15, e)); knR = Math.max(knR, sst(2.2, 1.0, e) * sst(0.7, 1.05, e)); }
     }
     // でこぼこ：まわりの方向のかたむき
     let slope = 0, WP = null;
-    if (photo) { WP = p3woodAt(A, Bs, B.bi, so, (a.R + (b.R - a.R) * uR) / rc * Math.max(0.35, ct), smooth, kz); slope = WP[4]; }
+    // 写真のでこぼこは、ふち（横から見るところ）ほど弱く（風化した板の写真は細かいひびが多く、ふちで明るい・暗いすじがならんで、りんかくがぎざぎざに見えた）
+    const rimF = photo ? 0.8 * sst(0.04, 0.45, ct) : 1;
+    if (photo) { WP = p3woodAt(A + kw, Bs, B.bi, so, (a.R + (b.R - a.R) * uR) / rc * Math.max(0.35, ct), smooth, null); slope = WP[4] * rimF + knR * 0.25; }   // 木目はふしをよける
     else { const h1 = bark(A + 0.05, Bs, B.bi, kw), h0 = bark(A, Bs, B.bi, kw); slope = clamp((h1 - h0) / 0.05, -2.5, 2.5) * 0.55 + knR * 0.25; }
     let nx = pvx * ts, ny = pvy * ts, nz = ct;
     const tx = pvx * ct, ty = pvy * ct, tz = -ts;
     nx -= slope * tx; ny -= slope * ty; nz -= slope * tz;
-    if (photo) { nx -= WP[3] * pvy; ny += WP[3] * pvx; }   // 長さの向きのでこぼこ
+    if (photo) { nx -= WP[3] * pvy * rimF; ny += WP[3] * pvx * rimF; }   // 長さの向きのでこぼこ
     const nl = Math.hypot(nx, ny, nz) || 1; nx /= nl; ny /= nl; nz /= nl;
     const dif = Math.max(0, nx * LX + ny * LY + nz * LZ);
     const spec = Math.pow(Math.max(0, nx * HX + ny * HY + nz * HZ), 18) * 0.1;
@@ -5954,7 +5964,7 @@ function paintWood(g, G, branches, tex, look, keep) {
     const gray = sst(0.1, 0.5, mot) * 0.35 + wear * 0.12;    // 色がぬけて灰色っぽいところ
     let cr = lerp(base[0], 118, gray) * m, cg2 = lerp(base[1], 110, gray) * m, cb = lerp(base[2], 100, gray) * m;
     if (photo) {   // 写真の色の比 × 木ごとの色。大きなむらは前と同じ
-      const k2 = (1 + mot * 0.35) * (smooth ? 1.12 : 1.22), g2 = sst(0.1, 0.5, mot) * 0.3, c2 = smooth ? 0.75 : 1.08;
+      const k2 = (1 + mot * 0.35) * (smooth ? 1.12 : 1.22) * (1 - kn * 0.5), g2 = sst(0.1, 0.5, mot) * 0.3, c2 = smooth ? 0.55 : 0.8;   // 写真の明るさのむらは少しおさえる（風化した板の白いすじが強い）
       cr = lerp(base[0], 112, g2) * k2 * Math.max(0.12, 1 + (WP[0] - 1) * c2); cg2 = lerp(base[1], 104, g2) * k2 * Math.max(0.12, 1 + (WP[1] - 1) * c2); cb = lerp(base[2], 94, g2) * k2 * Math.max(0.12, 1 + (WP[2] - 1) * c2);
     }
     if (!photo && BK.crack > 0.3) { const k2 = (BK.crack - 0.3) / 0.7; cr = lerp(cr, cr * 0.9 + 8, k2); cg2 *= 1 - k2 * 0.12; cb *= 1 - k2 * 0.2; }
@@ -6133,15 +6143,18 @@ function paintRock(g, G, R, t) {
 // ---------------------------------------------------------------------------
 // 水草（毎フレーム、ゆらして描く）
 // ---------------------------------------------------------------------------
+// 水草の根もと（cm）。取りおく（2026-12-15）：流木の水草は流木の点を全部ならべかえて探すので1回0.16ミリ秒かかり、
+//   1コマに75回（描く・当たり・ゆれ）呼ばれて、配信で1コマ12ミリ秒も使っていた。場所・流木・水槽の形が変わったら計算しなおす
+const PBASE = new WeakMap();
 function plantBase(t, p, L) {
-  const d = PLANTS[p.k];
-  if (d.where === 'wood') {
-    const idx = t.plants.filter(q => PLANTS[q.k].where === 'wood').indexOf(p) * 3;
-    const a = woodAnchor(L, p.x, idx, p.wid);
-    if (a) return a;
-  }
-  const x = p.x * G.w, z = p.z * G.d;
-  return [x, G.subAt(x, z), z];
+  const d = PLANTS[p.k], wood = d.where === 'wood', idx = wood ? t.plants.filter(q => PLANTS[q.k].where === 'wood').indexOf(p) * 3 : 0;
+  const c = PBASE.get(p);
+  if (c && c.G === G && c.L === L && c.x === p.x && c.z === p.z && c.wid === p.wid && c.idx === idx) return c.v;
+  let v = null;
+  if (wood) v = woodAnchor(L, p.x, idx, p.wid);
+  if (!v) { const x = p.x * G.w, z = p.z * G.d; v = [x, G.subAt(x, z), z]; }
+  PBASE.set(p, { G, L, x: p.x, z: p.z, wid: p.wid, idx, v });
+  return v;
 }
 function leafColor(p, t, k, light) {
   // 元気がないと黄色く・すきとおる。コケがつくと茶色っぽく
@@ -6345,13 +6358,17 @@ const PSWAY = { rotala: 1, vallis: 1, sword: 0.5 };   // ゆれの大きさ（�
 function drawPlantStatic(g, t, p, L, now, flow, M, b0) {
   const R = PLANT_STATIC, q = G.proj(b0[0], b0[1], b0[2]);
   const alg = clamp((t.alg.film + t.alg.diatom * 0.6) / 140, 0, 0.6);
-  const key = [p.k, q.X.toFixed(2), q.Y.toFixed(2), q.s.toFixed(3), p.g.toFixed(2), Math.round(p.hp / 5), Math.round(alg * 20), flow.toFixed(1), R].join(',');
+  const ph = typeof P3 !== 'undefined' && !!P3GROW[p.k] && p3ok();   // 写真の葉（plant3d.html の p3sprite）
+  const key = [p.k, q.X.toFixed(2), q.Y.toFixed(2), q.s.toFixed(3), p.g.toFixed(2), Math.round(p.hp / 5), Math.round(alg * 20), flow.toFixed(1), R, ph ? 'p' : 'o'].join(',');
   let sp = PSTAT.m.get(p);
   if (PSTAT.at !== now) { PSTAT.at = now; PSTAT.n = 0; }
   if ((!sp || sp.key !== key) && PSTAT.n < 1) {
     PSTAT.n++;
     if (!sp) { sp = { c: null, g: null, w: 0 }; PSTAT.m.set(p, sp); }
     sp.key = key;
+    const s3 = ph ? p3sprite(t, p, L, R, 1 - p.hp / 100, alg) : null;
+    if (s3) Object.assign(sp, { c: s3.c, g: null, w: s3.w, h: s3.h, x0: s3.x0, y0: s3.y0, R: s3.R, yb: q.Y, amp: (PSWAY[p.k] || 0) * 0.6 * G.ppc * q.s });
+    else {
     // 1回目：1画素の canvas に描いて、描く範囲だけはかる
     if (!PSTAT.one) PSTAT.one = makeCanvas(1, 1).getContext('2d');
     PLANT_RES = R;
@@ -6362,16 +6379,21 @@ function drawPlantStatic(g, t, p, L, now, flow, M, b0) {
     else {
       const pad = b.lw / 2 + 2 / R, x0 = b.x0 - pad, y0 = b.y0 - pad;
       const w = Math.ceil((b.x1 - b.x0 + pad * 2) * R), h = Math.ceil((b.y1 - b.y0 + pad * 2) * R);
-      if (!sp.c || sp.c.width < w || sp.c.height < h) { sp.c = makeCanvas(w, h); sp.g = sp.c.getContext('2d'); }
+      if (!sp.c || !sp.g || sp.c.width < w || sp.c.height < h) { sp.c = makeCanvas(w, h); sp.g = sp.c.getContext('2d'); }
       sp.g.setTransform(1, 0, 0, 1, 0, 0); sp.g.clearRect(0, 0, sp.c.width, sp.c.height);
       sp.g.setTransform(R, 0, 0, R, -x0 * R, -y0 * R);
       drawPlant(sp.g, t, p, L, 0, flow);
       sp.g.setTransform(1, 0, 0, 1, 0, 0);
       Object.assign(sp, { w, h, x0, y0, R, yb: q.Y, amp: (PSWAY[p.k] || 0) * 0.6 * G.ppc * q.s });
     }
+    }
     if (PSTAT.m.size > t.plants.length + 8) for (const k of [...PSTAT.m.keys()]) if (!t.plants.includes(k)) PSTAT.m.delete(k);
   }
   if (!sp || !sp.w) return;
+  { // 画面の外の水草は描かない（ゆれ・押されたぶんも入れて）
+    const m = Math.abs(sp.amp || 0) + Math.abs(plantPushOff(p) * G.ppc * q.s) + 2, a = M.a, d = M.d, X0 = (sp.x0 - m) * a + M.e, X1 = (sp.x0 + sp.w / sp.R + m) * a + M.e, Y0 = sp.y0 * d + M.f, Y1 = (sp.y0 + sp.h / sp.R) * d + M.f;
+    if (a > 0 && d > 0 && g.canvas && (X1 < 0 || X0 > g.canvas.width || Y1 < 0 || Y0 > g.canvas.height)) return;
+  }
   g.save(); g.setTransform(M);
   if (sp.amp) {   // 根もと（yb）は動かさず、上ほど横にずらす
     const k = sp.amp * Math.sin(now / 1000 * 0.7 + p.seed) / Math.max(1, sp.yb - sp.y0);
@@ -7422,7 +7444,8 @@ function drawScene(g, t, opt) {
   const flow = FILTERS[t.filter].flow * (1 - t.dirt / 220);
   const plist = t.plants.filter(p => p.hp > 0 || p.g > 0.06);
   // 写真の葉（plant3d.html）で描けるものは、あとで魚の前後を決めてから
-  const p3 = typeof P3 !== 'undefined' && p3ok(), rest = p3 ? plist.filter(p => !P3GROW[p.k]) : plist;
+  // 配信（PLANT_STATIC）は、写真の水草も1回だけ描いて取りおいた画像をゆらす（drawPlantStatic → p3sprite）
+  const p3 = typeof P3 !== 'undefined' && !PLANT_STATIC && p3ok(), rest = p3 ? plist.filter(p => !P3GROW[p.k]) : plist;
   const redo = plantRedo(rest, now, M, g.canvas);
   const oldPlant = p => {
     const b = plantBase(t, p, L), B = plantHitBox(t, p, L), sc = (2 + Math.min(1.6, p.g) * 5.5) * (0.7 + G.w / 150), hw = B ? B.hw : sc, H = B ? B.H : 0.7 + p.g * 1.7, q0 = G.proj(b[0] - hw, b[1] + H, b[2]), q1 = G.proj(b[0] + hw, b[1] - (p.k === 'moss' ? H * 0.5 : 0), b[2]);
@@ -7734,10 +7757,12 @@ function bubSprite(S) {
 }
 function drawBubbles(g, list, now, light) {
   const ga = 0.38 + light * 0.62, T = g.getTransform(), K = Math.hypot(T.a, T.b) || 1;   // K：画面の1画素の大きさ
+  const cw = g.canvas ? g.canvas.width : 1e9, ch = g.canvas ? g.canvas.height : 1e9;
   for (const b of list) {
     const sh = bubShape(b);
     const q = G.proj(b.x + sh.ox, b.y, b.z + sh.oz);
     const r = b.r * G.ppc * q.s;
+    { const X = q.X * T.a + q.Y * T.c + T.e, Y = q.X * T.b + q.Y * T.d + T.f, e = r * K * 1.6 + 3; if (X + e < 0 || X - e > cw || Y + e < 0 || Y - e > ch) continue; }   // 画面の外の泡は描かない
     const rp = r * K;   // 画面の画素で
     if (rp < 1.1) {   // とても小さい泡は光の点
       const s2 = Math.max(0.9, rp * 2) / K, s3 = s2 + 1.2 / K;
@@ -10361,9 +10386,9 @@ const P3 = { on: true, bad: false, base: 'plant/', small: false, im: {}, ld: {},
   } };
 P3.AT = [2048,1984]; P3.R = {"clump":[0,0,496,576,0.5806,51.6,61.5,28.9],"anubias0":[512,0,496,320,0.1989,145.7,199.5,112.4],"anubias1":[1024,0,496,320,0.3541,36.6,108.4,37.7],"anubias2":[1536,0,496,320,0.3077,92,156.2,93.8],"sword0":[0,592,1008,256,0.1472,99.2,174.3,93.5],"sword1":[1024,592,1008,256,0.2173,85.8,179.8,35.9],"sword2":[0,864,1008,256,0.1373,65.2,144.4,55.7],"sword3":[1024,864,1008,256,0.4299,111.4,165.8,124],"moss0":[0,1136,304,192,0.3158,60.4,71.3,32.5],"moss1":[320,1136,304,192,0.3158,58.4,70,28.8],"moss2":[640,1136,304,192,0.3158,58.7,72.4,35],"moss3":[960,1136,304,192,0.3158,57.8,69.6,30.2],"fern0":[0,1344,1008,160,0.0886,58.1,82.1,10.8],"fern1":[1024,1344,1008,160,0.0761,142.9,167.1,19.6],"fern2":[0,1520,1008,160,0.0894,146.6,190.1,14.9],"fern3":[1024,1520,1008,160,0.057,150,177.1,36.7],"vallis":[0,1696,1008,160,0.1462,37.5,50.3,8.4],"carpet0":[1024,1696,152,160,0.5392,135.8,155.6,77.1],"carpet1":[1192,1696,152,160,0.5053,99.8,120.1,31.1],"carpet2":[1360,1696,152,160,0.3954,132.8,152.1,66.1],"rotala0":[1528,1696,240,64,0.1874,157.5,120.1,109.5],"rotala1":[1784,1696,240,64,0.1051,190.5,156.1,143.3],"rotala2":[0,1872,240,64,0.0936,180.5,123.2,117],"rotala3":[256,1872,240,64,0.1203,204.3,140.5,132.9],"rotala4":[512,1872,240,64,0.1298,130.3,57.9,91.1]}; P3.cells = Object.keys(P3.R);
 P3.ST = {"seiryu":[0,0,1024,1024],"lime":[1024,0,1024,1024],"lava":[0,1024,512,512],"scoria":[512,1024,512,512],"peb0":[1024,1024,256,256],"peb1":[1280,1024,256,256],"peb2":[1536,1024,256,256],"peb3":[1792,1024,256,256],"peb4":[1024,1280,256,256],"peb5":[1280,1280,256,256],"peb6":[1536,1280,256,256],"peb7":[1792,1280,256,256],"peb8":[0,1536,256,256],"peb9":[256,1536,256,256],"peb10":[512,1536,256,256],"peb11":[768,1536,256,256],"peb12":[1024,1536,256,256],"peb13":[1280,1536,256,256],"peb14":[1536,1536,256,256],"peb15":[1792,1536,256,256]}; P3.GR = [[0.68,123,137,148],[0.63,137,159,180],[0.81,129,141,146],[0.65,103,111,116],[0.78,112,124,135],[0.73,99,108,115],[0.46,103,118,133],[0.84,119,128,127],[0.61,126,137,147],[0.78,166,173,178],[0.54,86,97,105],[0.81,100,111,120],[0.89,144,164,181],[0.7,104,115,124],[0.58,147,164,178],[0.57,93,97,97],[0.62,132,136,138],[0.78,115,129,142],[0.6,133,136,132],[0.65,126,137,147],[0.89,112,119,124],[0.63,132,145,155],[0.5,112,130,146],[0.82,133,144,153],[0.76,111,130,148],[0.62,122,133,144],[0.62,119,129,138],[0.55,109,125,135],[0.79,101,119,131],[0.8,114,122,132],[0.71,109,111,111],[0.73,147,163,178],[0.75,120,140,156],[0.72,87,93,98],[0.47,113,136,157],[0.65,103,116,126],[0.79,106,115,124],[0.78,140,163,179],[0.73,124,122,113],[0.69,115,128,141],[0.72,107,111,121],[0.75,132,148,161],[0.49,115,131,144],[0.91,161,176,191],[0.93,116,132,147],[0.53,98,101,102],[0.71,115,131,143],[0.53,111,123,134],[0.59,132,149,165],[0.87,135,152,166],[0.84,70,83,98],[0.76,127,145,164],[0.5,96,106,111],[0.88,94,108,117],[0.5,119,131,135],[0.84,116,124,127],[0.57,123,129,130],[0.45,120,128,129],[0.63,112,117,120],[0.64,129,139,147],[0.65,130,141,153],[0.76,108,122,133],[0.74,121,124,124],[0.68,107,117,128],[0.86,109,118,128],[0.85,131,143,156],[0.7,142,158,174],[0.6,87,92,90],[0.58,143,152,154],[0.87,123,137,148],[0.51,107,115,120],[0.69,119,124,121],[0.66,127,145,161],[0.69,131,148,164],[0.51,124,137,147],[0.91,85,94,103],[0.63,116,131,146],[0.82,114,124,133],[0.55,130,152,167],[0.61,129,140,152],[0.52,106,116,127],[0.56,123,137,150],[0.6,149,164,176],[0.68,98,109,121],[0.68,104,122,135],[0.62,112,125,136],[0.84,96,109,121],[0.76,89,102,109],[0.55,122,130,130],[0.67,119,130,140],[0.85,108,127,144],[0.56,108,115,121],[0.53,105,120,137],[0.78,116,126,131],[0.95,97,104,109],[0.62,125,131,130]];
-P3.ver = {"leaf":"5124fd54","wood":"485435fa","stone":"5f54ae78","grain":"caa10c74"};
+P3.ver = {"leaf":"5124fd54","wood":"38271043","stone":"5f54ae78","grain":"caa10c74"};
 // 写真の出どころ（切りぬき・色を変えている）
-P3.credits = [["Starr-130318-1778-Echinodorus cordifolius-leaves-Hanalei NWR-Kauai (25181296356).jpg","Forest and Kim Starr","CC BY 3.0 us","https://commons.wikimedia.org/wiki/File%3AStarr-130318-1778-Echinodorus_cordifolius-leaves-Hanalei_NWR-Kauai_(25181296356).jpg"],["Echinodorus amazonicus-2-veda aquarium-bengaluru-India.jpg","Yercaud-elango","CC BY 4.0","https://commons.wikimedia.org/wiki/File%3AEchinodorus_amazonicus-2-veda_aquarium-bengaluru-India.jpg"],["Anubias bateri var nana-2-veda aquarium-bengaluru-India.jpg","Yercaud-elango","CC BY 4.0","https://commons.wikimedia.org/wiki/File%3AAnubias_bateri_var_nana-2-veda_aquarium-bengaluru-India.jpg"],["Leptochilus pteropus-1-veda aquarium-bengaluru-India.jpg","Yercaud-elango","CC BY 4.0","https://commons.wikimedia.org/wiki/File%3ALeptochilus_pteropus-1-veda_aquarium-bengaluru-India.jpg"],["Leptochilus pteropus Trident-1-veda aquarium-bengaluru-India.jpg","Yercaud-elango","CC BY 4.0","https://commons.wikimedia.org/wiki/File%3ALeptochilus_pteropus_Trident-1-veda_aquarium-bengaluru-India.jpg"],["Vallisneria americana Michx. (AM AK301171-2).jpg","Auckland Museum","CC BY 4.0","https://commons.wikimedia.org/wiki/File%3AVallisneria_americana_Michx._(AM_AK301171-2).jpg"],["Rotala rotundifolia pink-1-veda aquarium-bengaluru-India.jpg","Yercaud-elango","CC BY 4.0","https://commons.wikimedia.org/wiki/File%3ARotala_rotundifolia_pink-1-veda_aquarium-bengaluru-India.jpg"],["Rotala Hi Red-1-veda aquarium-bengaluru-India.jpg","Yercaud-elango","CC BY 4.0","https://commons.wikimedia.org/wiki/File%3ARotala_Hi_Red-1-veda_aquarium-bengaluru-India.jpg"],["Willow moss.JPG","S.Tanaka","Public domain","https://commons.wikimedia.org/wiki/File%3AWillow_moss.JPG"],["Beach Wood Texture (7688424780).jpg","Nicolas Raymond","CC BY 2.0","https://commons.wikimedia.org/wiki/File%3ABeach_Wood_Texture_(7688424780).jpg"],["Micranthemum umbrosum (J.F. Gmel.) S.F. Blake (9717812622).jpg","Alex Popovkin, Bahia, Brazil","CC BY 2.0","https://commons.wikimedia.org/wiki/File%3AMicranthemum_umbrosum_(J.F._Gmel.)_S.F._Blake_(9717812622).jpg"],["Gelehrtenstein Museum Rietberg RCH 167.jpg","Andreas Praefcke","Public domain","https://commons.wikimedia.org/wiki/File%3AGelehrtenstein_Museum_Rietberg_RCH_167.jpg"],["Limestone boulder A 20261022 01.jpg","Jstuby","CC0","https://commons.wikimedia.org/wiki/File%3ALimestone_boulder_A_20261022_01.jpg"],["Scoria 01 10x (39669390031).jpg","Randolph Black","Public domain","https://commons.wikimedia.org/wiki/File%3AScoria_01_10x_(39669390031).jpg"],["Scoria (Holocene, 1200s A.D.; crater of Stampar Volcano, Reykjanes Peninsula, Iceland) 5.jpg","James St. John","CC BY 2.0","https://commons.wikimedia.org/wiki/File%3AScoria_(Holocene,_1200s_A.D.%3B_crater_of_Stampar_Volcano,_Reykjanes_Peninsula,_Iceland)_5.jpg"],["Quartzose pebbles (clasts in a Pleistocene lacustrine deposit; west of Givens, Ohio, USA).jpg","James St. John","CC BY 2.0","https://commons.wikimedia.org/wiki/File%3AQuartzose_pebbles_(clasts_in_a_Pleistocene_lacustrine_deposit%3B_west_of_Givens,_Ohio,_USA).jpg"],["Natural vintage background with small stones (54033076886).jpg","AS Photography","CC BY 4.0","https://commons.wikimedia.org/wiki/File%3ANatural_vintage_background_with_small_stones_(54033076886).jpg"]];
+P3.credits = [["Starr-130318-1778-Echinodorus cordifolius-leaves-Hanalei NWR-Kauai (25181296356).jpg","Forest and Kim Starr","CC BY 3.0 us","https://commons.wikimedia.org/wiki/File%3AStarr-130318-1778-Echinodorus_cordifolius-leaves-Hanalei_NWR-Kauai_(25181296356).jpg"],["Echinodorus amazonicus-2-veda aquarium-bengaluru-India.jpg","Yercaud-elango","CC BY 4.0","https://commons.wikimedia.org/wiki/File%3AEchinodorus_amazonicus-2-veda_aquarium-bengaluru-India.jpg"],["Anubias bateri var nana-2-veda aquarium-bengaluru-India.jpg","Yercaud-elango","CC BY 4.0","https://commons.wikimedia.org/wiki/File%3AAnubias_bateri_var_nana-2-veda_aquarium-bengaluru-India.jpg"],["Leptochilus pteropus-1-veda aquarium-bengaluru-India.jpg","Yercaud-elango","CC BY 4.0","https://commons.wikimedia.org/wiki/File%3ALeptochilus_pteropus-1-veda_aquarium-bengaluru-India.jpg"],["Leptochilus pteropus Trident-1-veda aquarium-bengaluru-India.jpg","Yercaud-elango","CC BY 4.0","https://commons.wikimedia.org/wiki/File%3ALeptochilus_pteropus_Trident-1-veda_aquarium-bengaluru-India.jpg"],["Vallisneria americana Michx. (AM AK301171-2).jpg","Auckland Museum","CC BY 4.0","https://commons.wikimedia.org/wiki/File%3AVallisneria_americana_Michx._(AM_AK301171-2).jpg"],["Rotala rotundifolia pink-1-veda aquarium-bengaluru-India.jpg","Yercaud-elango","CC BY 4.0","https://commons.wikimedia.org/wiki/File%3ARotala_rotundifolia_pink-1-veda_aquarium-bengaluru-India.jpg"],["Rotala Hi Red-1-veda aquarium-bengaluru-India.jpg","Yercaud-elango","CC BY 4.0","https://commons.wikimedia.org/wiki/File%3ARotala_Hi_Red-1-veda_aquarium-bengaluru-India.jpg"],["Willow moss.JPG","S.Tanaka","Public domain","https://commons.wikimedia.org/wiki/File%3AWillow_moss.JPG"],["Micranthemum umbrosum (J.F. Gmel.) S.F. Blake (9717812622).jpg","Alex Popovkin, Bahia, Brazil","CC BY 2.0","https://commons.wikimedia.org/wiki/File%3AMicranthemum_umbrosum_(J.F._Gmel.)_S.F._Blake_(9717812622).jpg"],["Gelehrtenstein Museum Rietberg RCH 167.jpg","Andreas Praefcke","Public domain","https://commons.wikimedia.org/wiki/File%3AGelehrtenstein_Museum_Rietberg_RCH_167.jpg"],["Limestone boulder A 20261022 01.jpg","Jstuby","CC0","https://commons.wikimedia.org/wiki/File%3ALimestone_boulder_A_20261022_01.jpg"],["Scoria 01 10x (39669390031).jpg","Randolph Black","Public domain","https://commons.wikimedia.org/wiki/File%3AScoria_01_10x_(39669390031).jpg"],["Scoria (Holocene, 1200s A.D.; crater of Stampar Volcano, Reykjanes Peninsula, Iceland) 5.jpg","James St. John","CC BY 2.0","https://commons.wikimedia.org/wiki/File%3AScoria_(Holocene,_1200s_A.D.%3B_crater_of_Stampar_Volcano,_Reykjanes_Peninsula,_Iceland)_5.jpg"],["Quartzose pebbles (clasts in a Pleistocene lacustrine deposit; west of Givens, Ohio, USA).jpg","James St. John","CC BY 2.0","https://commons.wikimedia.org/wiki/File%3AQuartzose_pebbles_(clasts_in_a_Pleistocene_lacustrine_deposit%3B_west_of_Givens,_Ohio,_USA).jpg"],["Natural vintage background with small stones (54033076886).jpg","AS Photography","CC BY 4.0","https://commons.wikimedia.org/wiki/File%3ANatural_vintage_background_with_small_stones_(54033076886).jpg"],["Weathered barn wood with worm holes.jpg","Titus Tscharntke","Public domain","https://commons.wikimedia.org/wiki/File%3AWeathered_barn_wood_with_worm_holes.jpg"]];
 try { if (typeof SERVER_BOOT !== 'undefined' && SERVER_BOOT.web) P3.base = SERVER_BOOT.web + 'plant/'; } catch (e) {}   // GAS 版は、アプリ版の住所から読む
 try { P3.small = Math.min(screen.width, screen.height) < 700 || (navigator.deviceMemory || 8) <= 4; } catch (e) {}
 // 写真が読めたら、取りおいた前の絵をすてて描き直す
@@ -10398,7 +10423,7 @@ function p3pick(S, l, u, v, k, o, fv) {
   for (let i = 0; i < 4; i++) o[i] += d[A + i] * p + d[B + i] * q + d[C + i] * r + d[E + i] * s;
   o[4] += (d[A + 4] * p + d[B + 4] * q + d[C + 4] * r + d[E + 4] * s) * fv;
 }
-const P3CM = 9.4;   // 木はだの写真1枚の、本物の大きさ（cm）
+const P3CM = 12;   // 木はだの写真1枚の、本物の大きさ（cm）。2026-12-15 に風化した木の板の写真へ（前は浜の木で 9.4）
 // 枝 bi の、まわり A・長さ B（cm）の木はだ。ppc：画面の1cmの画素。knots：ふし。kz：ふしの形 [まわりのずれ, 長さのずれ, 大きさ]
 //   もどり：[赤, 緑, 青（1が平均）, 長さの向きのかたむき, まわりの向きのかたむき]（かたむきは cm あたり）
 function p3woodAt(A, B, bi, so, ppc, smooth, kz) {
@@ -10408,10 +10433,8 @@ function p3woodAt(A, B, bi, so, ppc, smooth, kz) {
   const k = sst(-0.12, 0.12, pn(B * 0.21 + bi * 1.9 + so, A2 * 0.3 + 7)), ou = bi * 0.371 + so * 0.13, ov = bi * 0.613 + so * 0.29;
   if (k < 1) p3pick(Wd.T, l, B2 / P3CM + ou, A2 / P3CM + ov, 1 - k, o, 1);
   if (k > 0) p3pick(Wd.T, l, B2 / P3CM * 0.87 + ou + 0.43, -A2 / P3CM * 0.87 + ov + 0.31, k, o, -1);
-  if (kz) {
-    const u = kz[1] / (kz[2] * 2.1), v = kz[0] / (kz[2] * 1.7), e = u * u + v * v, w = sst(1, 0.45, e);
-    if (w > 0) { for (let i = 0; i < 5; i++) o[i] *= 1 - w; p3pick(Wd.K, clamp(l - 1, 0, 5), 0.5 + u * 0.48, 0.5 + v * 0.48, w, o, 1); }
-  }
+  // ふし（kz）に、ふしの穴の写真ははらない（2026-12-15。枝のあちこちに赤茶のうずまきの「目」が出て、家具の木のように見えた）。
+  //   ふしは draw.html の paintWood が、木目をよけさせて（A をずらす）、小さく暗く・少しもり上げて描く
   const s = q / (1 << l) * 0.045; o[3] = clamp(o[3] * s, -1.4, 1.4); o[4] = clamp(o[4] * s, -1.4, 1.4);
   return o;
 }
@@ -10957,6 +10980,22 @@ function p3still(gq, ppc, x0, y0, w, h, res, look, sick, alg) {
   p3size(a, b); p3render(m, 0, 0, x0, y0, a, b, res * k, gq, ppc, look, sick, alg); p3free(m);
   const c = makeCanvas(a, b); c.getContext('2d').drawImage(P3.cv, 0, 0, a, b, 0, 0, a, b); c.res = res * k; return c;
 }
+// 配信（draw.html の PLANT_STATIC）：水草1本を、しならせずに1回だけ描いて取りおく（2026-12-15、「配信が重い」と言われて）
+//   ふつうのゲームは毎コマ立体を描き直す（葉が1枚ずつしなる・魚と葉ごとに前後を決める）。配信の横長の全体の絵では
+//   26本ぜんぶを毎コマ描き直すことになり、1秒18コマまで落ちた → 配信は前の水草と同じく、取りおいた画像をゆらすだけ
+function p3sprite(t, p, L, R, sick, alg) {
+  if (!P3GROW[p.k] || !p3ok()) return null;
+  const base = plantBase(t, p, L), m = p3mesh(t, p, base); if (!m || !m.ni) return null;
+  const b = m.bb, e = 1.5; let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+  for (const x of [b.x0 - e, b.x1 + e]) for (const y of [b.y0 - e, b.y1 + e]) for (const z of [b.z0 - e, b.z1 + e]) { const v = G.proj(x, y, z); x0 = Math.min(x0, v.X); x1 = Math.max(x1, v.X); y0 = Math.min(y0, v.Y); y1 = Math.max(y1, v.Y); }
+  y1 += 2 * G.ppc;   // 根
+  const pw = Math.ceil((x1 - x0) * R), ph = Math.ceil((y1 - y0) * R); if (!(pw > 0 && ph > 0)) return null;
+  const k = Math.min(1, 2048 / Math.max(pw, ph)), w = Math.max(1, Math.ceil(pw * k)), h = Math.max(1, Math.ceil(ph * k));
+  const B = m.B.slice(); for (let i = 0; i < 32; i++) m.B[i * 4] = m.B[i * 4 + 1] = m.B[i * 4 + 2] = 0;   // しならせない形で
+  p3size(w, h); p3render(m, 0, 0, x0, y0, w, h, R * k, [new Float32Array([G.TX0, G.TY0, G.ppc, G.f]), new Float32Array([G.w / 2, G.h, G.yEye, G.yW - 0.12])], G.ppc, P3LOOK[p.k], sick, alg); m.B.set(B);
+  const c = makeCanvas(w, h); c.getContext('2d').drawImage(P3.cv, 0, 0, w, h, 0, 0, w, h);
+  return { c, x0, y0, w, h, R: R * k };
+}
 // 前景草：葉のならび L（carpetSprite が作る）を、写真の小さな葉で。cx は、かげと茎を描いた canvas（1単位 res 画素、左上 x0,y0）
 function p3carpet(cx, L, x0, y0, w, h, res, sick, alg, seed) {
   if (!p3ok()) return false;
@@ -10985,7 +11024,7 @@ if (P3.on) { P3.need('leaf'); P3.need('wood'); }   // はじめに読んでお�
 // ============================================================================
 // game.html：セーブ・時計・天気・画面・手入れ・お店・魚の一覧・図鑑・設定・コイン連携・起動
 // ============================================================================
-const GAME_VERSION = 'v0.9.0';
+const GAME_VERSION = 'v0.9.1';
 const GAME_TITLE = 'おてんきアクアリウム';
 const SAVE_KEY = 'aqua_save';
 const ID_KEY = 'aqua_id';
