@@ -8157,10 +8157,12 @@ function drawScene(g, t, opt) {
   }
   {
     sideBegin(now); const F = orderFish(items.filter(i => i.fish));
+    if (typeof cv !== "undefined" && g.canvas === cv) G.p3hit = null;
     if (p3) {
       // 1点ずつの前後（DZM）：葉の前後を魚で分けない（水草1本を1枚の絵に）。魚と重なる水草だけ、葉ごとの奥行きの絵も描いてもらう
       const dzF = DZM ? F.filter(f => dzFish(f.it.fish)).map(f => [f.x - f.hx * 1.3 - 2, f.y - f.hy * 1.4 - 2, f.x + f.hx * 1.3 + 2, f.y + f.hy * 1.4 + 2]) : null;
       const alg = clamp((t.alg.film + t.alg.diatom * 0.6) / 140, 0, 0.6), R = p3scene(t, plist, L, M, g.canvas.width, g.canvas.height, DZM ? [] : F, p => [1 - p.hp / 100, alg], dzF);
+      if (typeof cv !== "undefined" && g.canvas === cv) G.p3hit = R.out.map(q => ({ p: q.p, X: q.X, Y: q.Y, w: q.w, h: q.h, rx: q.rx, ry: q.ry, rw: q.rw, rh: q.rh }));   // 飾りのモードで、指でえらぶ（game.html の decoHitAt）
       for (const q of R.out) { const bz = PLANTS[q.p.k].where === 'wood' ? woodZ(q.p) : q.p.z * G.d; items.push({ z: zSide(q.z, bz), bz, slot: DZM ? 0 : q.n, plant: q.p, q, dzq: DZM ? q : null, box: q.lb, draw: () => p3blit(g, q, M) }); }
       for (const p of plist) if (P3GROW[p.k] && !R.done.has(p)) oldPlant(p);
     }
@@ -13169,7 +13171,7 @@ window.v360auto = function () { V360.cam.auto = !V360.cam.auto; V360.cam.idle = 
 // ============================================================================
 // game.html：セーブ・時計・天気・画面・手入れ・お店・魚の一覧・図鑑・設定・コイン連携・起動
 // ============================================================================
-const GAME_VERSION = 'v0.11.2';
+const GAME_VERSION = 'v0.11.3';
 const GAME_TITLE = 'おてんきアクアリウム';
 const SAVE_KEY = 'aqua_save';
 const ID_KEY = 'aqua_id';
@@ -13239,7 +13241,7 @@ function newSave(name, region) {
     inv: { dechlor: 20, bacteria: 1, test: 5, flake: 150 },
     gear: {}, owned: { tanks: { t30: 1 }, filters: { hang: 1 }, heaters: { auto: 1 }, backs: { black: true, mist: true } },
     tank: makeTank('t30', H), tanks: [null, null, null, null], tankN: 1, cur: 0, book: {}, memorial: [], lastTest: null, shopBought: {}, sold: 0,
-    link: { otenki: '' }, coinLog: [], savedAt: 0, decoBox: [],
+    link: { otenki: '' }, coinLog: [], savedAt: 0, decoBox: [], plantBox: [],
     elec: { bal: ELEC_START, kwh: 0, paid: 0, auto: false, hist: [] }   // ヒーターの電気代（先払い）
   };
 }
@@ -13255,6 +13257,7 @@ function fixSave(s) {
   // 飾り（流木・石・底砂）がなかったころのデータ：今までと同じ形の流木と石を入れる
   for (const t of [s.tank, ...s.tanks]) if (t) { if (!t.deco) t.deco = decoFromSeed(t); if (!t.sub) t.sub = 'oiso'; }
   s.decoBox = s.decoBox || [];
+  s.plantBox = s.plantBox || [];   // しまった水草（2026-12-16）
   return s;
 }
 function makeId() {
@@ -13950,7 +13953,7 @@ function renderModeBar() {
       const d = DECOS[DECO_SEL.it.k];
       sel = `<div class="mb-row mb-sel"><span>${d.icon} <b>${d.name.replace(/（.*）/, '')}</b></span>${d.kind === 'wood' ? '<button onclick="decoFlip()">↔ 向き</button>' : ''}<button class="gray" onclick="decoPutAway()">📦 しまう</button></div>`;
     } else if (DECO_SEL.m) sel = `<div class="mb-row mb-sel"><span>⛰️ <b>砂の山</b></span><button onclick="moundEdit('up')">▲高く</button><button onclick="moundEdit('down')">▼低く</button><button onclick="moundEdit('more')">＋砂</button><button onclick="moundEdit('less')">−砂</button><button class="gray" onclick="moundEdit('flat')">ならす</button></div>`;
-    else if (DECO_SEL.p) sel = `<div class="mb-row mb-sel"><span>🌿 <b>${PLANTS[DECO_SEL.p.k].name}</b>：動かせます</span></div>`;
+    else if (DECO_SEL.p) sel = `<div class="mb-row mb-sel"><span>🌿 <b>${PLANTS[DECO_SEL.p.k].name}</b>：指で動かせます</span><button class="gray" onclick="plantPutAway()">📦 しまう</button></div>`;
   }
   el.innerHTML = sel + `<div class="mb-row"><span>${m.icon} <b>${m.name}</b>：${m.how}</span>${MODE === 'deco' ? '<button onclick="openDecoBox()">＋ 置く</button>' : ''}<button onclick="setMode('${MODE}')">おわる</button></div>`;
   el.style.display = 'flex';
@@ -14458,10 +14461,14 @@ function openDecoBox() {
   const groups = {};
   S.decoBox.forEach((it, i) => { (groups[it.k] = groups[it.k] || []).push(i); });
   const keys = DECO_ORDER.filter(k => groups[k]);
+  const pg = {}; (S.plantBox || []).forEach(p => { pg[p.k] = (pg[p.k] || 0) + 1; });
+  const pks = PLANT_ORDER.filter(k => pg[k]).concat(Object.keys(pg).filter(k => !PLANT_ORDER.includes(k) && PLANTS[k]));
+  const plantHtml = pks.map(k => { const d = PLANTS[k]; return `<div class="item"><div class="ic">🌿</div><div class="tx"><b>${d.name}（${pg[k]}）</b>${t.salt ? '海水の水槽には植えられません（とけてしまいます）' : d.where === 'wood' ? '流木につけます（流木がなければ底に）。そのあと指で動かせます。' : '水槽のまん中に植えます。そのあと指で動かせます。'}</div><button ${t.salt ? 'disabled' : ''} onclick="placePlantBox('${k}')">植える</button></div>`; }).join('');
   openModal(`<h2>📦 飾りの箱</h2>
     ${moundHtml(t)}
-    ${keys.length ? keys.map(k => { const d = DECOS[k], ok = !d.minW || TANKS[t.size].w >= d.minW; return `<div class="item"><div class="ic">${d.icon}</div><div class="tx"><b>${d.name}（${groups[k].length}）</b>${ok ? '水槽のまん中に置きます。そのあと指で動かせます。' : `${d.minW}cm以上の水槽に置けます`}</div><button ${ok ? '' : 'disabled'} onclick="placeDeco(${groups[k][0]})">置く</button></div>`; }).join('')
-      : '<div class="note" style="font-size:14px;">箱はからっぽです。お店の「🪵 飾り」で流木や石を買えます。水槽の飾りを「📦 しまう」と、ここに入ります。</div>'}
+    ${plantHtml}
+    ${keys.length ? keys.map(k => { const d = DECOS[k], ok = !d.minW || TANKS[t.size].w >= d.minW, np = groups[k].reduce((n, i) => n + ((S.decoBox[i].pl || []).length ? 1 : 0), 0); return `<div class="item"><div class="ic">${d.icon}</div><div class="tx"><b>${d.name}（${groups[k].length}）</b>${ok ? '水槽のまん中に置きます。そのあと指で動かせます。' + (np ? `🌿 ついていた水草（${(S.decoBox[groups[k].find(i => (S.decoBox[i].pl || []).length)].pl || []).length}株）もいっしょにもどります。` : '') : `${d.minW}cm以上の水槽に置けます`}</div><button ${ok ? '' : 'disabled'} onclick="placeDeco(${(groups[k].find(i => (S.decoBox[i].pl || []).length) ?? groups[k][0])})">置く</button></div>`; }).join('')
+      : pks.length ? '' : '<div class="note" style="font-size:14px;">箱はからっぽです。お店の「🪵 飾り」で流木や石を買えます。水槽の飾りや水草を「📦 しまう」と、ここに入ります。</div>'}
     <button class="big sub" onclick="openShop('deco')">🛒 お店で飾りを見る</button>
     <button class="close" onclick="closeModal()">閉じる</button>`);
 }
@@ -14490,6 +14497,10 @@ function placeDeco(i) {
   (t.deco = t.deco || []).push(it);
   if (d.kind === 'wood' && it.fresh) t.tannin = Math.min(1.2, t.tannin + d.tannin);
   delete it.fresh;
+  // いっしょにしまった水草（アヌビアス・ミクロソリウム・モス）を、この流木にもどす。海水の水槽では水草の箱へ
+  const pl = it.pl || []; delete it.pl;
+  for (const q of pl) { const dx = q.dx || 0; delete q.dx; if (t.salt) { S.plantBox.push(q); continue; } q.x = clamp(it.x + dx, 0.02, 0.98); q.z = it.z; q.wid = it.id; t.plants.push(q); }
+  if (pl.length && t.salt) toast('🌊 ついていた水草は、海水ではとけるので箱に残しました', 3500);
   t.decoV = (t.decoV || 0) + 1;
   save(); closeModal();
   if (MODE !== 'deco') setMode('deco');
@@ -14501,13 +14512,42 @@ function decoPutAway() {
   if (!it) return;
   pinWoodPlants(t);
   t.deco = t.deco.filter(x => x !== it);
-  for (const p of t.plants) if (p.wid === it.id) delete p.wid;   // その流木についていた水草は、ほかの流木（なければ底）へ
   const keep = Object.assign({}, it); delete keep.x; delete keep.z; delete keep.id;
+  // その流木についている水草（アヌビアス・モスなど）も、いっしょに箱へ（また置くと、いっしょにもどる。2026-12-16）
+  //   前はついていた水草だけが底に残り、写真の水草は指で選べなかったので、しまうことも動かすこともできなかった
+  const pl = t.plants.filter(p => p.wid === it.id);
+  if (pl.length) { t.plants = t.plants.filter(p => p.wid !== it.id); keep.pl = pl.map(p => { const q = Object.assign({}, p, { dx: p.x - it.x }); delete q.wid; delete q.x; delete q.z; return q; }); }
   S.decoBox.push(keep);
   t.decoV = (t.decoV || 0) + 1;
   DECO_SEL = null;
   save(); renderModeBar();
-  toast(`📦 ${DECOS[it.k].name}を箱にしまいました`);
+  toast(`📦 ${DECOS[it.k].name}を箱にしまいました${pl.length ? `（ついていた水草${pl.length}株もいっしょに）` : ''}`, 3000);
+}
+// 水草をしまう（飾りの箱へ。育ち・元気はそのまま）・箱から植える
+function plantPutAway() {
+  const t = S.tank, p = DECO_SEL && DECO_SEL.p;
+  if (!p || !t.plants.includes(p)) return;
+  t.plants = t.plants.filter(x => x !== p);
+  const keep = Object.assign({}, p); delete keep.x; delete keep.z; delete keep.wid;
+  S.plantBox.push(keep);
+  t.decoV = (t.decoV || 0) + 1;
+  DECO_SEL = null;
+  save(); renderModeBar();
+  toast(`📦 ${PLANTS[p.k].name}を箱にしまいました（「＋ 置く」からまた植えられます）`, 3000);
+}
+function placePlantBox(k) {
+  const t = S.tank, i = S.plantBox.findIndex(p => p.k === k);
+  if (i < 0) return;
+  if (t.salt) { toast('🌊 海の水では、水草はとけてしまいます（淡水の水槽で育てましょう）', 4000); return; }
+  const p = S.plantBox.splice(i, 1)[0], w = PLANTS[k].where;
+  p.x = 0.5; p.z = w === 'back' ? 0.8 : w === 'front' ? 0.2 : 0.5; delete p.wid;
+  t.plants.push(p);
+  pinWoodPlants(t);
+  t.decoV = (t.decoV || 0) + 1;
+  save(); closeModal();
+  if (MODE !== 'deco') setMode('deco');
+  DECO_SEL = { p }; renderModeBar();
+  toast(`🌿 ${PLANTS[k].name}を植えました。指でつかんで動かしてね`, 3000);
 }
 // 流木の向きを左右反対に（ほぼ同じ場所にくるように、根もとをずらす）
 function decoFlip() {
@@ -14545,6 +14585,15 @@ function decoHitAt(e) {
     if (!sp || !sp.w) continue;
     if (p.dx < sp.x - rd || p.dx > sp.x + sp.w + rd || p.dy < sp.y - rd || p.dy > sp.y + sp.h + rd) continue;
     if (alphaNear(sp.c, p.dx - sp.x, p.dy - sp.y, rd, sp.w, sp.h)) { const b = plantBase(t, pl, SCENE_LAYOUT); c.push({ p: pl, z: b[2] + (PLANTS[pl.k].where === 'wood' ? -0.6 : 0) }); }
+  }
+  // 写真の水草（ロタラ・バリスネリア・ソード・アヌビアス・ミクロソリウム）：前の画面で描いた絵（P3.sh）で見る。前は選べず、動かすこともしまうこともできなかった（2026-12-16）
+  if (G.p3hit && typeof P3 !== 'undefined' && P3.sh) for (const q of G.p3hit) {
+    if (!t.plants.includes(q.p) || c.some(x => x.p === q.p)) continue;
+    if (p.dx < q.X - rd || p.dx > q.X + q.w + rd || p.dy < q.Y - rd || p.dy > q.Y + q.h + rd) continue;
+    const sx = q.rw / Math.max(1, q.w), sy = q.rh / Math.max(1, q.h), x0 = Math.max(q.rx, Math.floor(q.rx + (p.dx - q.X - rd) * sx)), x1 = Math.min(q.rx + q.rw, Math.ceil(q.rx + (p.dx - q.X + rd) * sx)), y0 = Math.max(q.ry, Math.floor(q.ry + (p.dy - q.Y - rd) * sy)), y1 = Math.min(q.ry + q.rh, Math.ceil(q.ry + (p.dy - q.Y + rd) * sy));
+    let on = false;
+    if (x1 > x0 && y1 > y0) { try { const d = P3.sh.g.getImageData(x0, y0, x1 - x0, y1 - y0).data; for (let i = 3; i < d.length; i += 4) if (d[i] > 60) { on = true; break; } } catch (e) { on = true; } }
+    if (on) { const b = plantBase(t, q.p, SCENE_LAYOUT); c.push({ p: q.p, z: b[2] + (PLANTS[q.p.k].where === 'wood' ? -0.6 : 0) }); }
   }
   // 砂の山（指の下の底の点が山の中なら。山の奥のふちの奥行きでくらべる＝山の上の飾り・水草が先）
   if (t.mounds && t.mounds.length) {
@@ -14692,9 +14741,10 @@ function drawDecoSel(g, ts) {
   let bb = null;
   if (DECO_SEL && DECO_SEL.m) return drawMoundSel(g, ts, DECO_SEL.m);
   if (DECO_SEL && DECO_SEL.it) bb = DECO_HIT.find(h => h.it === DECO_SEL.it);
-  else if (DECO_SEL && DECO_SEL.p && G.pspr) {
-    const sp = G.pspr.get(DECO_SEL.p);
-    if (sp && sp.w) { const [k, ex, ey] = viewMatrix(); bb = { x0: (sp.x - ex) / k, y0: (sp.y - ey) / k, x1: (sp.x + sp.w - ex) / k, y1: (sp.y + sp.h - ey) / k }; }
+  else if (DECO_SEL && DECO_SEL.p) {
+    const sp = G.pspr && G.pspr.get(DECO_SEL.p), [k, ex, ey] = viewMatrix();
+    if (sp && sp.w) bb = { x0: (sp.x - ex) / k, y0: (sp.y - ey) / k, x1: (sp.x + sp.w - ex) / k, y1: (sp.y + sp.h - ey) / k };
+    else if (G.p3hit) for (const q of G.p3hit) if (q.p === DECO_SEL.p) { const b = { x0: (q.X - ex) / k, y0: (q.Y - ey) / k, x1: (q.X + q.w - ex) / k, y1: (q.Y + q.h - ey) / k }; bb = bb ? { x0: Math.min(bb.x0, b.x0), y0: Math.min(bb.y0, b.y0), x1: Math.max(bb.x1, b.x1), y1: Math.max(bb.y1, b.y1) } : b; }
   }
   if (!bb) return;
   const pad = 3 / VIEW.zoom;
