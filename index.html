@@ -446,7 +446,7 @@ const SPECIES = {
   clown: {
     name: 'カクレクマノミ', sci: 'Amphiprion ocellaris', from: 'インド洋の東〜西太平洋のサンゴ礁（東南アジア・オーストラリアの北・沖縄）', sea: true,
     L: [7, 10], tOk: [22, 30], tBest: [24, 27], ph: [7.8, 8.6], sens: 0.75, school: 1, zone: 'mid', space: 0.8,
-    life: 365 * 15, gk: 0.02, mk: 22, price: 1500, sell: 600, sexed: false, unlock: 0, stock: [2, 3],
+    life: 365 * 15, gk: 0.012, mk: 22, price: 1500, sell: 600, sexed: false, unlock: 0, stock: [2, 3],
     shopL: [3.2, 4.5],
     facts: ['イソギンチャクの毒のある触手の中でくらす。体の表面のぬるぬる（粘液）のおかげで刺されない。', '生まれたときはみんなオス。いっしょにくらす中でいちばん大きな魚がメスになる。', '卵は岩に産みつけて、オスがヒレで水を送ったり、ごみをとったりして世話をする。', '人が育てた（養殖の）カクレクマノミが多く、海の魚の中では飼いやすい。'],
     varieties: [['normal', 'カクレクマノミ', 0.74], ['black', 'ブラックオセラリス', 0.1], ['snow', 'スノーフレーク', 0.08], ['misbar', 'ミスバー', 0.06], ['platinum', 'プラチナ', 0.02]]
@@ -454,38 +454,38 @@ const SPECIES = {
   chromis: {
     name: 'デバスズメダイ', sci: 'Chromis viridis', from: 'インド洋〜太平洋のサンゴ礁（日本では沖縄など）', sea: true,
     L: [7, 9], tOk: [22, 30], tBest: [24, 27], ph: [7.8, 8.6], sens: 0.8, school: 5, zone: 'mid', space: 0.45,
-    life: 365 * 8, gk: 0.022, mk: 21, price: 400, sell: 160, sexed: false, unlock: 0, stock: [3, 6],
+    life: 365 * 8, gk: 0.014, mk: 18, price: 400, sell: 160, sexed: false, unlock: 0, stock: [3, 6],
     shopL: [3.0, 4.2],
     facts: ['サンゴの上を群れで泳ぎ、あぶないとサンゴの枝のすき間へいっせいにかくれる。', '光のあたり方で、青にも緑にも見える。', 'じょうぶで、海水の水槽をはじめるときの最初の魚によく選ばれる。', '群れの中で、ときどき小さなけんかをして順番を決める。'],
     varieties: [['normal', 'デバスズメダイ', 1]]
   },
   butterfly: {
     name: 'チョウチョウウオ', sci: 'Chaetodon auripes', from: '日本（本州〜沖縄）・台湾・中国の海の岩場やサンゴ礁', sea: true,
-    L: [16, 20], tOk: [18, 28], tBest: [22, 26], ph: [8.0, 8.5], sens: 1.2, school: 1, zone: 'mid', space: 1.0,
-    life: 365 * 10, gk: 0.014, mk: 30, price: 2500, sell: 1000, sexed: false, unlock: 1, stock: [0, 2],
+    L: [13, 17], tOk: [18, 28], tBest: [22, 26], ph: [8.0, 8.5], sens: 1.2, school: 1, zone: 'mid', space: 1.0,
+    life: 365 * 10, gk: 0.009, mk: 24, price: 2500, sell: 1000, sexed: false, unlock: 1, stock: [0, 2],
     shopL: [5.5, 7.5], minW: 60, picky: true,
     facts: ['目を通る黒い帯で、目のある場所をかくしている。ねらってくる魚に、頭がどちらかわかりにくくするためといわれる。', '夜は体の色が暗くなり、まだら模様になってねる。', 'サンゴやイソギンチャクをつついて食べるので、サンゴの水槽には入れられない。', '口が小さく、えさになれるまで時間がかかる。はじめはブラインシュリンプや冷凍アカムシをよく食べる。'],
     varieties: [['normal', 'チョウチョウウオ', 1]]
   },
   hepatus: {
     name: 'ナンヨウハギ', sci: 'Paracanthurus hepatus', from: 'インド洋〜太平洋のサンゴ礁（東アフリカ〜サモア・日本の南の海）', sea: true,
-    L: [22, 28], tOk: [23, 29], tBest: [24, 27], ph: [7.9, 8.5], sens: 1.05, school: 1, zone: 'mid', space: 1.2,
-    life: 365 * 15, gk: 0.011, mk: 26, price: 3500, sell: 1500, sexed: false, unlock: 2, stock: [0, 2],
+    L: [18, 24], tOk: [23, 29], tBest: [24, 27], ph: [7.9, 8.5], sens: 1.05, school: 1, zone: 'mid', space: 1.2,
+    life: 365 * 15, gk: 0.006, mk: 22, price: 3500, sell: 1500, sexed: false, unlock: 2, stock: [0, 2],
     shopL: [4.5, 6.5], minW: 90, algae: 0.05, ichK: 1.8,
     facts: ['あざやかな青い体に、黒い模様と黄色い尾。尾のつけ根には、メスのようにするどいトゲがある（ニザダイのなかま）。', 'こわいと、岩のすき間にもぐりこんで横にたおれ、じっとうごかなくなる。', '白点病にとてもかかりやすい。新しく入れるときは気をつける。', '大きくなると30cm近くになる。広く泳げる大きな水槽が必要。'],
     varieties: [['normal', 'ナンヨウハギ', 0.85], ['yellow', 'イエローベリー', 0.15]]
   },
   ytang: {
     name: 'キイロハギ', sci: 'Zebrasoma flavescens', from: 'ハワイ・太平洋のまん中のサンゴ礁', sea: true,
-    L: [15, 20], tOk: [23, 28], tBest: [24, 26], ph: [8.0, 8.5], sens: 1.0, school: 1, zone: 'mid', space: 1.1,
-    life: 365 * 15, gk: 0.012, mk: 30, price: 8000, sell: 3500, sexed: false, unlock: 3, stock: [0, 1], stockP: 0.6,
+    L: [14, 18], tOk: [23, 28], tBest: [24, 26], ph: [8.0, 8.5], sens: 1.0, school: 1, zone: 'mid', space: 1.1,
+    life: 365 * 15, gk: 0.007, mk: 24, price: 8000, sell: 3500, sexed: false, unlock: 3, stock: [0, 1], stockP: 0.6,
     shopL: [5.0, 7.0], minW: 90, algae: 0.22, oneMale: true, ichK: 1.3,
     facts: ['岩についたコケを、前につき出た口でついばんで食べる。コケとりの名人。', '夜になると体の色がくすみ、体のまん中に白い帯があらわれる（ねるときの色）。', '尾のつけ根に白いトゲがある。同じ種類どうしは、けんかすることがある。', 'ハワイでは観賞魚としてとることがほとんど止められていて、人が育てた（養殖の）キイロハギがふえている。'],
     varieties: [['normal', 'キイロハギ', 1]]
   }
 };
 // 海水の水槽と海の魚（作っている途中。2026-12-16）：できるまでは、お店・図鑑・用品・飾りに出さない
-const SEA_ON = false;
+const SEA_ON = true;
 const SPECIES_ORDER = ['neon', 'cardinal', 'rummy', 'guppy', 'platy', 'cory', 'oto', 'yamato', 'cherry', 'nerite', 'pleco', 'ram', 'pearl', 'betta', 'angel', 'altum', 'discus', 'arowana', 'chromis', 'clown', 'butterfly', 'hepatus', 'ytang'].filter(k => SEA_ON || !SPECIES[k].sea);
 
 // ---------------------------------------------------------------------------
@@ -533,9 +533,12 @@ const FILTERS = {
   hang: { name: '外掛けフィルター', price: 0, bio: 1.0, aer: 1.2, flow: 1.0, suck: 0.003, desc: '水槽のふちに掛ける。落ちる水で酸素が入る。' },
   sponge: { name: 'スポンジフィルター', price: 900, bio: 0.9, aer: 1.3, flow: 0.4, suck: 0, desc: 'エアーポンプで動かす。水流が弱く稚魚もすいこまない。ベタや稚魚向き。', needsAir: true },
   top: { name: '上部フィルター', price: 3500, bio: 2.0, aer: 1.6, flow: 1.4, suck: 0.004, desc: '水槽の上にのせる大きなろ過。よく酸素が入る。45cm以上。', minTank: 't45' },
-  canister: { name: '外部フィルター', price: 6000, bio: 3.0, aer: 0.5, flow: 1.2, suck: 0.003, desc: 'ろ過が強い。水面がゆれにくいので酸素は少なめ。' },
-  sump: { name: 'オーバーフロー水槽（ろ過槽）', price: 40000, bio: 12, aer: 1.5, flow: 1.4, suck: 0.003, desc: '水槽の下に大きなろ過槽を置いて、水をまわす。いちばんたくさんのバクテリアがすめる。大型魚の水槽向き。90cm以上。', minTank: 't90' }
+  canister: { name: '外部フィルター', price: 6000, bio: 3.0, aer: 0.5, flow: 1.2, suck: 0.003, desc: 'ろ過が強い。大きな魚の水槽にも。水面がゆれにくいので酸素は少なめ。' },
+  pro: { name: 'プロ仕様の外部フィルター', price: 18000, bio: 8, aer: 0.8, flow: 1.5, suck: 0.003, look: 'canister', desc: '大きなろ材のかごが何段もある、強い外部フィルター。ふつうの外部フィルターの3倍ちかいバクテリアがすめて、シャワーパイプで酸素も入る。フンの多い大きな魚（エンゼル・ディスカス・アロワナ）も多く飼える。海水の水槽にも。60cm以上。', minTank: 't60' },
+  sump: { name: 'オーバーフロー水槽（ろ過槽）', price: 40000, bio: 12, aer: 1.5, flow: 1.4, suck: 0.003, water: 1.3, desc: '水槽の下に大きなろ過槽を置いて、水をまわす。いちばんたくさんのバクテリアがすめて、ろ過槽のぶん水も多い。大型魚の水槽向き。90cm以上。', minTank: 't90' }
 };
+// 見た目はどのフィルターと同じか（プロ仕様の外部フィルターは、外部フィルターと同じ形）
+function filterLook(k) { return (FILTERS[k] && FILTERS[k].look) || k; }
 const HEATERS = {
   auto: { name: 'オートヒーター（26℃）', price: 0, adjustable: false, desc: '26℃に保つ。温度は変えられない。' },
   adj: { name: '温度調節ヒーター', price: 2200, adjustable: true, desc: '18〜33℃で決められる。病気のときに水温を上げられる。' }
@@ -547,9 +550,10 @@ const GEAR = {
   led2: { name: '明るいLEDライト', price: 3000, desc: '水草がよく育つ。そのぶんコケも生えやすい。' },
   feeder: { name: '自動えさやり器', price: 2500, desc: '朝と夕方に、少しだけえさをあげる。' },
   vacuum: { name: '底砂クリーナー（プロホース）', price: 1500, desc: '水かえのとき、底砂のよごれもいっしょにすい出す。' },
+  skimmer: { name: 'プロテインスキマー', price: 8000, sea: true, desc: '海水の水槽用。細かい泡に水のよごれ（とけた食べ残し・フン）をくっつけて、アンモニアになる前にコップにためて捨てる。泡で酸素もたくさん入る。海の水槽にはほぼ必ず使う。' },
   box: { name: '産卵箱（隔離ケース）', price: 800, desc: '水槽の右手前の水面に吸盤でつける透明な箱。買うと水槽につき、いる稚魚と、これから生まれる稚魚が自動で入る（親やフィルターから守る）。1.4cmまで育つと水槽に出る。' }
 };
-const GEAR_ORDER = ['box', 'air', 'fan', 'lid', 'led2', 'feeder', 'vacuum'];
+const GEAR_ORDER = ['box', 'air', 'fan', 'lid', 'led2', 'feeder', 'vacuum', 'skimmer'].filter(k => SEA_ON || !GEAR[k].sea);
 
 // ---------------------------------------------------------------------------
 // 🧴 用品（使うと減る）
@@ -615,7 +619,7 @@ const DECOS = {
   river: { name: '川石（丸い石）', kind: 'rock', icon: '⚪', price: 200, size: [0.04, 0.08],
     desc: '川の流れで丸くなった石。水質を変えない。コリドラスやプレコのかくれ家に。' },
   // ライブロック（2026-12-16、海水の水槽）：サンゴのかけらが固まった岩。穴にバクテリアや小さな生きものがすみ、表面はピンクやむらさきの石灰藻におおわれる
-  live: { name: 'ライブロック', sea: true, kind: 'rock', icon: '🪸', price: 900, size: [0.07, 0.12], bio: 0.09, kh: true, cover: 0.04,
+  live: { name: 'ライブロック', sea: true, kind: 'rock', icon: '🪸', price: 900, size: [0.07, 0.12], bio: 0.33, kh: true, cover: 0.04,
     desc: 'サンゴのかけらが固まった海の岩。穴だらけで、バクテリアや小さな生きものがすむ（ろ過が強くなる）。ピンクやむらさきの石灰藻がつく。海水の水槽のレイアウトの主役。' }
 };
 const DECO_ORDER = ['wood', 'branch', 'root', 'log', 'arch', 'spider', 'bigwood', 'seiryu', 'seiryuL', 'lava', 'river', 'live'].filter(k => SEA_ON || !DECOS[k].sea);
@@ -762,8 +766,8 @@ const STAGE_NAME = { fry: '稚魚', young: '若魚', adult: '成魚', old: '老�
 function isMature(f) { return f.L >= f.Lmax * 0.68; }
 function aliveFish(t) { return t.fish.filter(f => !f.dead); }
 // 遊離アンモニアの割合（pH と水温で変わる。pH が高く温かいほど毒が強い）
-function nh3Frac(ph, T) {
-  const pKa = 0.09018 + 2729.92 / (T + 273.15);
+function nh3Frac(ph, T, sal) {
+  const pKa = 0.09018 + 2729.92 / (T + 273.15) + 0.0029 * (sal || 0);   // 海の水は少しだけ遊離アンモニアになりにくい
   return 1 / (1 + Math.pow(10, pKa - ph));
 }
 function o2Sat(T, sal) { return (14.62 - 0.3898 * T + 0.006969 * T * T - 0.00005897 * T * T * T) * (1 - (sal || 0) * 0.0055); }   // 海の水は酸素がとけにくい（35‰で約2割少ない）
@@ -790,8 +794,8 @@ function setSea(t, sea, H) {
 function seaDeco(t) {
   const tk = TANKS[t.size], r = rng32((t.seed ^ 0x5EA5) >>> 0), out = [];
   for (let i = 0; i < 3; i++) {
-    const big = i === 0, sz = (big ? 0.2 : 0.09 + r() * 0.04) * tk.w;
-    out.push({ id: 1 + i, k: 'live', x: big ? 0.3 + r() * 0.1 : i === 1 ? 0.62 + r() * 0.1 : 0.82 + r() * 0.08, z: big ? 0.6 + r() * 0.1 : 0.35 + r() * 0.35, w: sz, h: sz * (big ? 0.75 : 0.55 + r() * 0.25), seed: (t.seed + 31 * i + 7) >>> 0 });
+    const big = i === 0, sz = (big ? 0.27 : i === 1 ? 0.15 + r() * 0.03 : 0.1 + r() * 0.03) * tk.w;   // サンゴ礁らしく、大きな岩を主役に
+    out.push({ id: 1 + i, k: 'live', x: big ? 0.3 + r() * 0.1 : i === 1 ? 0.62 + r() * 0.1 : 0.82 + r() * 0.08, z: big ? 0.6 + r() * 0.1 : 0.35 + r() * 0.35, w: sz, h: sz * (big ? 0.7 : 0.55 + r() * 0.25), seed: (t.seed + 31 * i + 7) >>> 0 });
   }
   return out;
 }
@@ -808,14 +812,41 @@ function plantCover(t) {
 }
 // 水槽の定員：魚1匹が使う水の量（L）＝全長 × 種類ごとの係数（稚魚は少し）。
 //   魚は育つと場所をとるので、買ったときは定員内でも、育ったり赤ちゃんが生まれたりするとオーバーする
-function fishSpace(f) { return f.L * SPECIES[f.sp].space * (0.35 + 0.65 * clamp((f.L / f.Lmax - 0.2) / 0.55, 0, 1)); }
-function tankCapacity(t) { return TANKS[t.size].L * (1 + (FILTERS[t.filter].bio - 1) * 0.08); }
-function tankUse(t, extra) {
-  return (aliveFish(t).reduce((s, f) => s + fishSpace(f), 0) + (extra || 0)) / tankCapacity(t);
+// 魚1匹のよごれ（ふつうに食べているとき、呼吸とフンから出るアンモニア mg/時）。体重で決まる（大きな魚は体重の 3/4 乗）
+function fishWaste(f, L) {
+  L = L || f.L;
+  const m = SPECIES[f.sp].mk * L * L * L / 1000, mk = metaK(m);
+  return m * 0.0007 * mk + Math.max(0.4, m * 1000 * 0.02 * mk) / 34 * 0.065 * 0.7;
 }
-function filterBioCap(t) {
+// 定員で1匹が使う場所。全長と、よごれ（体重）の大きいほう（2026-12-16）。
+//   前は全長だけで数えたので、体の高い重い魚（エンゼル・ディスカス・アルタム・アロワナ）は、定員の中でもフンが多すぎて
+//   亜硝酸・硝酸塩で弱った（ディスカス：同じ定員でネオンの約12倍のよごれ）。小さな魚・プレコまでは前と同じ（全長のほうが大きい）。
+//   よごれの「定員100%」は、水の量 ÷ WASTE_V（週に1回 1/3 の水かえで硝酸塩が 100 くらいまで）と、
+//   フィルターのバクテリアの 35%（2週間でよごれて半分になっても、亜硝酸が残らない）の少ないほう＝wasteRoom。弱いろ過で重い魚を飼うと定員が多く出る。
+//   L をわたすと、その大きさのとき（お店の「大人になると定員〇%」）。t がないときは水の量で決まるとみる
+const WASTE_V = 22;
+function wasteRoom(t) {
+  const V = TANKS[t.size].L * (FILTERS[t.filter].water || 1);   // オーバーフローはろ過槽にも水がある
+  return Math.min(V / WASTE_V, filterBioCap(t, true) * 0.35);
+}
+function fishSpace(f, L, t) {
+  L = L || f.L;
+  const sp = SPECIES[f.sp];
+  const len = L * sp.space * (0.35 + 0.65 * clamp((L / f.Lmax - 0.2) / 0.55, 0, 1));
+  // 硝酸塩に弱い魚（ディスカス）は、水をきれいにたもつぶん、よごれを 1.5倍に数える
+  return sp.crit ? len : Math.max(len, fishWaste(f, L) * (sp.nitrateSens ? 1.5 : 1) * (t ? tankCapacity(t) / wasteRoom(t) : WASTE_V));
+}
+function tankBonus(t) { return 1 + (FILTERS[t.filter].bio - 1) * 0.08; }   // 強いろ過は定員を少し広げる
+function tankCapacity(t) { return TANKS[t.size].L * tankBonus(t); }
+function tankUse(t, extra) {
+  return (aliveFish(t).reduce((s, f) => s + fishSpace(f, 0, t), 0) + (extra || 0)) / tankCapacity(t);
+}
+function filterBioCap(t, clean) {   // clean：フィルターがよごれていないとき
   const fl = FILTERS[t.filter];
-  return (0.28 * fl.bio + 0.05) * Math.sqrt(TANKS[t.size].L / 12) * (1 - t.dirt / 260) * (1 + decoBio(t));
+  // 大きい水槽には大きいフィルター：バクテリアのすめる量は水の量にくらべる（2026-12-16。前は水の量の平方根で、120cm は 30cm の
+  //   18倍の水・定員なのに、ろ過は 4.3倍しかなく、大きな水槽ほど亜硝酸がたまった）。30cm は前の 2倍（本物のフィルターよりはずっと小さい）
+  const b0 = (0.28 * fl.bio + 0.05) * (TANKS[t.size].L / 12) * 2;
+  return b0 * (clean ? 1 : 1 - t.dirt / 260) * (1 + decoBio(t)) + b0 * liveRock(t);   // ライブロックのバクテリアは水槽の中なので、フィルターのよごれではへらない
 }
 
 // ---------------------------------------------------------------------------
@@ -920,7 +951,12 @@ function decoKh(t) {
   return 0.0015 * Math.min(2.5, a / (0.0355 * w * w));
 }
 // 溶岩石：穴にバクテリアがすむ（ろ過のバクテリアの上限が少しふえる）
-function decoBio(t) { return Math.min(0.25, (t.deco || []).reduce((s, it) => s + (DECOS[it.k] && DECOS[it.k].bio ? DECOS[it.k].bio * it.w / (0.07 * TANKS[t.size].w) : 0), 0)); }
+function decoBio(t) {
+  let a = 0; for (const it of t.deco || []) { const d = DECOS[it.k]; if (!d || !d.bio || it.k === 'live') continue; a += d.bio * it.w / (0.07 * TANKS[t.size].w); }
+  return Math.min(0.25, a);   // ライブロックは filterBioCap で別に（海水の水槽では岩の中のバクテリアが、いちばん大きなろ過）
+}
+// ライブロックの量（大きさから。2.5 まで）。岩の奥の酸素のないところでは、硝酸塩もへらす（脱窒）
+function liveRock(t) { if (!t.salt) return 0; let lr = 0; for (const it of t.deco || []) if (it.k === 'live') lr += DECOS.live.bio * it.w / (0.07 * TANKS[t.size].w); return Math.min(2.5, lr); }
 // 流木・石のかくれ家（稚魚が食べられにくい）
 function decoCover(t) { return (t.deco || []).reduce((s, it) => s + (DECOS[it.k] ? (DECOS[it.k].cover || 0.015) : 0), 0); }
 // ソイルの効き目（1年でうすれる）
@@ -1100,12 +1136,14 @@ function simStep(t, H, rep, gear, roomMode) {
     }
   }
   // 食べ残しがくさる
+  // プロテインスキマー（海水だけ）：とけたよごれを泡につけて外へ。アンモニアになるぶんがへる
+  const skim = t.salt && gear && gear.skimmer ? 0.45 : 1;
   const decay = t.left * 0.035 * q;
   t.left = Math.max(0, t.left - decay);
-  tanAdd += decay * 0.05; o2Use += decay * 1.2; t.mulm += decay * 0.25;
-  t.cloud += decay / V * 0.03;
+  tanAdd += decay * 0.05 * skim; o2Use += decay * 1.2 * skim; t.mulm += decay * 0.25 * skim;
+  t.cloud += decay / V * 0.03 * skim;
   // 底のよごれ（デトリタス）が少しずつ分解
-  const md = t.mulm * 0.003 * q; t.mulm -= md; tanAdd += md * 0.04; o2Use += md * 0.6;
+  const md = t.mulm * 0.003 * q; t.mulm -= md; tanAdd += md * 0.04 * (skim < 1 ? 0.7 : 1); o2Use += md * 0.6;
   // 死んだ魚がくさる（早くすくわないと水が一気によごれる）。エビがいると集まって食べる
   const scavN = live.filter(f => SPECIES[f.sp].carrion && !isFry(f) && !f.boxed).reduce((n, f) => n + f.L / 3, 0);
   for (const f of t.fish) {
@@ -1132,6 +1170,7 @@ function simStep(t, H, rep, gear, roomMode) {
   t.bacA += 0.075 * q * t.bacA * (t.tan / (0.12 + t.tan)) * (1 - t.bacA / cap) - t.bacA * (0.002 + (t.tan < 0.005 ? 0.002 : 0) + medHit);
   t.bacN += 0.06 * q * t.bacN * (t.no2 / (0.12 + t.no2)) * (1 - t.bacN / cap) - t.bacN * (0.002 + (t.no2 < 0.005 ? 0.002 : 0) + medHit);
   t.bacA = clamp(t.bacA, 0.0015, cap * 1.05); t.bacN = clamp(t.bacN, 0.001, cap * 1.05);
+  if (t.salt) { const lr = liveRock(t); if (lr > 0) t.no3 = Math.max(0.05, t.no3 * (1 - 0.0012 * lr * q)); }
   // 青龍石は少しずつ硬度を上げる。ソイルは硬度をすいとる（水がやわらかい弱酸性になる）
   // サンゴ砂：とけて硬度を上げる（水かえで下がっても、4日ほどでもどる）。pH は 7.6〜7.8 くらい
   const coral = coralFresh(t, H);
@@ -1192,13 +1231,13 @@ function simStep(t, H, rep, gear, roomMode) {
   // --- 酸素（10分ずつ）-------------------------------------------------------
   const sat = o2Sat(t.T, salOf(t));
   const surf = gear.lid ? 0.9 : 1;
-  const kLa = (0.25 + fl.aer * flow * (t.lvl < 0.85 && t.filter === 'hang' ? 1.4 : 1) + (gear.air && t.airOn ? 1.4 : 0) + (gear.fan && t.fanOn ? 0.25 : 0)) * surf;
+  const kLa = (0.25 + fl.aer * flow * (t.lvl < 0.85 && t.filter === 'hang' ? 1.4 : 1) + (gear.air && t.airOn ? 1.4 : 0) + (gear.fan && t.fanOn ? 0.25 : 0) + (t.salt && gear.skimmer ? 1.1 : 0)) * surf;
   const cons = (o2Use - plantO2) / V;
   for (let i = 0; i < 6; i++) t.o2 = clamp(t.o2 + (kLa * (sat - t.o2) - cons) / 6, 0.2, sat * 1.25);
   t.ph = tankPh(t);
 
   // --- 魚 -------------------------------------------------------------------
-  const nh3 = t.tan * nh3Frac(t.ph, t.T);
+  const nh3 = t.tan * nh3Frac(t.ph, t.T, salOf(t));
   const cover = plantCover(t);
   const stock = tankUse(t);
   const bySp = {};
@@ -1218,7 +1257,7 @@ function simStep(t, H, rep, gear, roomMode) {
     const d = {};
     d.amm = Math.max(0, nh3 - NH3_SAFE) * 48 * sens;
     d.no2 = Math.max(0, t.no2 - NO2_SAFE) * 4.5 * sens * (t.salt ? 0.3 : 1);   // 海の水では、亜硝酸の毒は弱くなる（塩化物イオンのおかげ）
-    const no3lim = sp.nitrateSens ? 25 : 70;  // 試験紙の数字 mg/L
+    const no3lim = sp.nitrateSens ? 50 : 70;  // 試験紙の数字 mg/L（ディスカスは 50。2026-12-16 に 25 から）
     d.no3 = Math.max(0, t.no3 * 4.4 - no3lim) * 0.005 * sens;
     const need = sp.labyrinth ? 0.8 : sp.airGulp ? 2.0 : 3.0;
     d.o2 = Math.max(0, need + 0.9 - t.o2) * 3.2;
@@ -1258,9 +1297,9 @@ function simStep(t, H, rep, gear, roomMode) {
       f.ich = clamp(f.ich + g, 0, 100);
       t.ichLoad += f.ich * 0.0004;
     }
-    const rotChance = (t.no3 * 4.4 > 60 ? 0.0008 : 0) + (nh3 > 0.03 ? 0.002 : 0) + d.fight * 0.004 + (sp.L[0] > 5 ? 0 : 0);
+    const rotChance = (t.no3 * 4.4 > 90 ? 0.0008 : 0) + (nh3 > 0.03 ? 0.002 : 0) + d.fight * 0.004 + (sp.L[0] > 5 ? 0 : 0);
     if (!sp.crit && f.rot <= 0 && t.med.rot <= 0 && Math.random() < rotChance) f.rot = 1;
-    if (f.rot > 0) f.rot = clamp(f.rot + (t.med.rot > 0 ? -4 : 0.45 * q * (t.no3 * 4.4 > 40 ? 1.3 : 0.8)), 0, 100);
+    if (f.rot > 0) f.rot = clamp(f.rot + (t.med.rot > 0 ? -4 : 0.45 * q * (t.no3 * 4.4 > 60 ? 1.3 : 0.8)), 0, 100);
     if (d.fight > 0.3) f.fin = clamp((f.fin || 0) + 0.8, 0, 100);
     else f.fin = Math.max(0, (f.fin || 0) - 0.3);
 
@@ -1269,7 +1308,9 @@ function simStep(t, H, rep, gear, roomMode) {
     for (const k in f.dmg) f.dmg[k] *= 0.97;
     for (const k in d) if (d[k] > 0) f.dmg[k] = (f.dmg[k] || 0) + d[k];
     // 元気
-    if (total < 0.06 && f.full > 8) f.hp = Math.min(100, f.hp + 0.7 * (t.T >= sp.tBest[0] - 1 && t.T <= sp.tBest[1] + 1 ? 1 : 0.6));
+    //   2026-12-16：前は傷が 0.06 より小さいときだけ回復したので、少しの傷（硝酸塩が少し多い・水温が少しはずれる）がつづくと、
+    //   回復しないまま必ず死んだ。今は傷が大きいほど回復が少なく、0.25 で回復しない（急な毒は前と同じ）
+    if (total < 0.25 && f.full > 8) f.hp = Math.min(100, f.hp + 0.7 * (t.T >= sp.tBest[0] - 1 && t.T <= sp.tBest[1] + 1 ? 1 : 0.6) * (1 - total / 0.25));
     f.hp -= total;
 
     // 育つ
@@ -1469,22 +1510,39 @@ function doFeed(t, kind, amount, H, auto) {
   const capSum = live.reduce((s, f) => s + fishCap(f), 0);
   const mg = Math.max(fi.mg * 0.5, capSum * amount);
   // 上と中の魚が先に食べる。しずむえさは底の魚にもまわる
+  //   2026-12-16：前は並んだ順に1匹ずつおなかいっぱいまで食べたので、えさが足りないと、いつも同じ魚（うしろの魚・育ちざかりの魚）が
+  //   まったく食べられずに飢えた。今は、おなかのすき方に合わせて分ける（大きな魚は少し多くとる）
   let left = mg;
-  const order = live.slice().sort((a, b) => (SPECIES[a.sp].bottom ? 1 : 0) - (SPECIES[b.sp].bottom ? 1 : 0));
   let eatenTotal = 0;
   const eatenBy = {};
-  for (const f of order) {
-    const sp = SPECIES[f.sp];
-    if (sp.algae && !sp.sea && kind !== 'tablet') continue;     // オトシンはふつうのえさはあまり食べない（ハギはなんでも食べる）
-    const share = (sp.bottom ? (kind === 'tablet' ? 1 : 0.35) : (kind === 'tablet' ? 0.35 : 1)) * (sp.picky && (kind === 'flake' || kind === 'tablet') ? 0.45 : 1);   // チョウチョウウオは口が小さく、えさをえり好みする
-    if (isFry(f) && kind === 'tablet') continue;
-    const want = (100 - f.full) / 100 * fishCap(f) * share * (f.hp < 30 ? 0.3 : 1) * (f.stress > 60 ? 0.6 : 1);
-    const eat = Math.min(left, want);
-    if (eat <= 0) continue;
-    left -= eat; eatenTotal += eat;
-    f.full = Math.min(100, f.full + eat / fishCap(f) * 100);
-    f.foodQ = Math.max(f.foodQ || 1, fi.grow);
-    eatenBy[f.id] = eat;
+  for (const tier of [0, 1]) {
+    const ws = [];
+    for (const f of live) {
+      const sp = SPECIES[f.sp];
+      if ((sp.bottom ? 1 : 0) !== tier) continue;
+      if (sp.algae && !sp.sea && kind !== 'tablet') continue;     // オトシンはふつうのえさはあまり食べない（ハギはなんでも食べる）
+      const share = (sp.bottom ? (kind === 'tablet' ? 1 : 0.35) : (kind === 'tablet' ? 0.35 : 1)) * (sp.picky && (kind === 'flake' || kind === 'tablet') ? 0.45 : 1);   // チョウチョウウオは口が小さく、えさをえり好みする
+      if (isFry(f) && kind === 'tablet') continue;
+      const want = (100 - f.full) / 100 * fishCap(f) * share * (f.hp < 30 ? 0.3 : 1) * (f.stress > 60 ? 0.6 : 1);
+      if (want > 0) ws.push({ f, want, k: want * Math.sqrt(Math.max(0.5, f.L)), eat: 0 });
+    }
+    // 足りるときはみんな食べたいだけ。足りないときは、のこりの魚で分けなおす（3回まで）
+    for (let it = 0; it < 3 && left > 1e-6; it++) {
+      const act = ws.filter(w => w.eat < w.want - 1e-9);
+      const kSum = act.reduce((s, w) => s + w.k, 0);
+      if (!kSum) break;
+      let used = 0;
+      for (const w of act) { const e = Math.min(w.want - w.eat, left * w.k / kSum); w.eat += e; used += e; }
+      left = Math.max(0, left - used);
+    }
+    for (const w of ws) {
+      if (w.eat <= 0) continue;
+      const f = w.f;
+      eatenTotal += w.eat;
+      f.full = Math.min(100, f.full + w.eat / fishCap(f) * 100);
+      f.foodQ = Math.max(f.foodQ || 1, fi.grow);
+      eatenBy[f.id] = w.eat;
+    }
   }
   t.left += left;
   t.digest += eatenTotal * 0.065 * fi.prot * 0.7;
@@ -1501,9 +1559,10 @@ function doWaterChange(t, frac, opt, H) {
   const newShare = clamp(p + top * (1 - p), 0, 1);
   const keep = 1 - newShare;
   // 海水：減った分は真水で足し（塩は蒸発しないので）、入れかえる p は人工海水。人工海水を使わないと塩分が下がる
-  const sal0 = salOf(t), mixKh = t.salt && opt.seaSalt ? SEA_KH : TAP_KH;
+  const ssK = opt.seaSalt === true ? 1 : clamp(+opt.seaSalt || 0, 0, 1);   // 入れかえる水のうち人工海水の割合（素が足りないと、のこりは真水）
+  const sal0 = salOf(t), mixKh = t.salt ? TAP_KH + (SEA_KH - TAP_KH) * ssK : TAP_KH;
   if (t.salt) {
-    t.sal = sal0 * t.lvl * (1 - p) + (opt.seaSalt ? SEA_SAL : 0) * p;
+    t.sal = sal0 * t.lvl * (1 - p) + SEA_SAL * ssK * p;
     out.dSal = t.sal - sal0;
     if (Math.abs(out.dSal) > 2.5) t.shock = Math.max(t.shock, Math.abs(out.dSal) * 0.6);
   }
@@ -1650,6 +1709,11 @@ function makeGenome(sp, v, seed, sex) {
   if (sp === 'altum') { g.bars = 0.75 + r() * 0.25; g.red = r(); g.dots = r(); }
   if (sp === 'pleco') { g.sw = 0.85 + r() * 0.3; g.warp = r(); g.ph = r() * 10; }
   if (sp === 'arowana') { g.red = 0.7 + r() * 0.3; g.gold = r(); }
+  if (sp === 'clown') { g.band = r(); g.wob = r(); g.edge = r(); g.or = r(); }
+  if (sp === 'chromis') { g.hue = (r() - 0.5) * 14; g.irid = r(); }
+  if (sp === 'butterfly') { g.lines = 0.7 + r() * 0.3; g.gold = r(); }
+  if (sp === 'hepatus') { g.pal = r(); g.blue = r(); }
+  if (sp === 'ytang') { g.yel = r(); }
   if (sp === 'guppy') {
     g.tail = Math.floor(r() * 5); g.h1 = pick([[0, 0, 3], [25, 0, 2], [50, 0, 1.2], [200, 0, 1.6], [215, 0, 1.4], [280, 0, 0.6], [140, 0, 0.6]], r()) + (r() - 0.5) * 16;
     g.h2 = g.h1 + (r() < 0.5 ? 0 : (r() - 0.5) * 140); g.sat = 0.6 + r() * 0.4; g.dorsal = r(); g.spots = r(); g.black = r();
@@ -1699,6 +1763,11 @@ function beautyOf(sp, g, sex) {
   if (sp === 'altum') b += g.bars * 0.1 + g.red * 0.1;
   if (sp === 'pleco') b += (1 - Math.abs(g.sw - 1) * 2) * 0.25;
   if (sp === 'arowana') b += g.red * 0.3;
+  if (sp === 'clown') b += (1 - Math.abs(g.band - 0.5) * 2) * 0.15 + g.or * 0.1;
+  if (sp === 'chromis') b += g.irid * 0.2;
+  if (sp === 'butterfly') b += g.lines * 0.15;
+  if (sp === 'hepatus') b += g.blue * 0.2;
+  if (sp === 'ytang') b += g.yel * 0.2;
   return clamp(b, 0.7, 1.7);
 }
 
@@ -1889,6 +1958,56 @@ function fishShape(f, st) {
     fins.push(finFwd([1, 1], 'tail', [[1, -0.052], [1 + c * 0.45, -0.118], [1 + c * 0.85, -0.135], [1 + c * 1.05, -0.08], [1 + c * 1.12, 0], [1 + c * 1.05, 0.085], [1 + c * 0.85, 0.14], [1 + c * 0.45, 0.122], [1, 0.052]], 18, { k: 'caudal' }));
     fins.push(finFwd([0.4, 0.445], 'lo', [[0.46, 0.2], [0.5, 0.205], [0.49, 0.17]], 5, { k: 'pelvic' }));
     eye = { u: 0.085, v: -0.044, r: 0.019 }; width = 0.065; pect = { u: 0.17, v: 0.1, l: 0.21 };
+  } else if (sp === 'clown') {
+    // カクレクマノミ：だ円の体・丸い尾びれ・背びれは前のトゲの部分が低く、うしろが高い
+    up = [[0, 0.01], [0.03, -0.06], [0.1, -0.15], [0.2, -0.21], [0.33, -0.235], [0.5, -0.22], [0.66, -0.17], [0.8, -0.12], [0.9, -0.095], [1, -0.09]];
+    lo = [[0, 0.04], [0.05, 0.1], [0.15, 0.18], [0.3, 0.225], [0.45, 0.22], [0.6, 0.18], [0.75, 0.125], [0.88, 0.095], [1, 0.09]];
+    fins.push(finFwd([0.28, 0.92], 'up', [[0.3, -0.31], [0.37, -0.33], [0.46, -0.325], [0.55, -0.29], [0.6, -0.3], [0.68, -0.39], [0.77, -0.385], [0.86, -0.29], [0.93, -0.13]], 24, { k: 'dorsal' }));
+    fins.push(finFwd([0.6, 0.88], 'lo', [[0.63, 0.32], [0.71, 0.37], [0.8, 0.33], [0.88, 0.17]], 12, { k: 'anal' }));
+    const c = 0.27;
+    fins.push(finFwd([1, 1], 'tail', [[1, -0.09], [1 + c * 0.5, -0.19], [1 + c * 0.9, -0.17], [1 + c * 1.05, -0.07], [1 + c * 1.08, 0], [1 + c * 1.05, 0.07], [1 + c * 0.9, 0.17], [1 + c * 0.5, 0.19], [1, 0.09]], 16, { k: 'caudal' }));
+    fins.push(finFwd([0.3, 0.36], 'lo', [[0.38, 0.35], [0.45, 0.37], [0.42, 0.29]], 5, { k: 'pelvic' }));
+    eye = { u: 0.12, v: -0.06, r: 0.05 }; width = 0.1; pect = { u: 0.27, v: 0.06, l: 0.2 };
+  } else if (sp === 'chromis') {
+    // デバスズメダイ：だ円の体・深く切れこんだ尾びれ
+    up = [[0, 0.01], [0.04, -0.08], [0.12, -0.18], [0.25, -0.245], [0.4, -0.26], [0.55, -0.235], [0.7, -0.165], [0.85, -0.095], [1, -0.07]];
+    lo = [[0, 0.035], [0.06, 0.11], [0.18, 0.2], [0.32, 0.235], [0.48, 0.22], [0.62, 0.17], [0.78, 0.105], [0.9, 0.075], [1, 0.07]];
+    fins.push(finFwd([0.28, 0.86], 'up', [[0.3, -0.35], [0.42, -0.365], [0.56, -0.345], [0.7, -0.38], [0.8, -0.31], [0.88, -0.12]], 22, { k: 'dorsal' }));
+    fins.push(finFwd([0.6, 0.86], 'lo', [[0.62, 0.32], [0.74, 0.36], [0.82, 0.27], [0.88, 0.1]], 12, { k: 'anal' }));
+    const c = 0.36;
+    fins.push(finFwd([1, 1], 'tail', [[1, -0.07], [1 + c * 0.6, -0.2], [1 + c * 1.05, -0.3], [1 + c * 0.95, -0.24], [1 + c * 0.55, -0.04], [1 + c * 0.5, 0], [1 + c * 0.55, 0.04], [1 + c * 0.95, 0.24], [1 + c * 1.05, 0.3], [1 + c * 0.6, 0.2], [1, 0.07]], 18, { k: 'caudal' }));
+    fins.push(finFwd([0.3, 0.35], 'lo', [[0.4, 0.31], [0.46, 0.32], [0.42, 0.26]], 5, { k: 'pelvic' }));
+    eye = { u: 0.12, v: -0.05, r: 0.055 }; width = 0.085; pect = { u: 0.27, v: 0.04, l: 0.2 };
+  } else if (sp === 'butterfly') {
+    // チョウチョウウオ：円に近いうすい体・とがった口・長い背びれとしりびれ
+    up = [[0, 0.0], [0.03, -0.03], [0.08, -0.1], [0.16, -0.22], [0.28, -0.32], [0.42, -0.345], [0.58, -0.32], [0.72, -0.24], [0.84, -0.14], [0.93, -0.085], [1, -0.075]];
+    lo = [[0, 0.015], [0.05, 0.06], [0.12, 0.15], [0.24, 0.26], [0.38, 0.31], [0.52, 0.3], [0.66, 0.24], [0.8, 0.15], [0.92, 0.085], [1, 0.075]];
+    fins.push(finFwd([0.25, 0.94], 'up', [[0.27, -0.41], [0.38, -0.45], [0.52, -0.455], [0.66, -0.43], [0.78, -0.36], [0.88, -0.24], [0.95, -0.12]], 34, { k: 'dorsal' }));
+    fins.push(finFwd([0.45, 0.93], 'lo', [[0.48, 0.38], [0.62, 0.4], [0.76, 0.33], [0.86, 0.22], [0.94, 0.11]], 22, { k: 'anal' }));
+    const c = 0.22;
+    fins.push(finFwd([1, 1], 'tail', [[1, -0.075], [1 + c * 0.6, -0.16], [1 + c, -0.17], [1 + c * 1.04, -0.05], [1 + c * 1.05, 0], [1 + c * 1.04, 0.05], [1 + c, 0.17], [1 + c * 0.6, 0.16], [1, 0.075]], 16, { k: 'caudal' }));
+    fins.push(finFwd([0.3, 0.35], 'lo', [[0.4, 0.41], [0.46, 0.43], [0.42, 0.35]], 5, { k: 'pelvic' }));
+    eye = { u: 0.15, v: -0.04, r: 0.042 }; width = 0.07; pect = { u: 0.3, v: 0.05, l: 0.18 };
+  } else if (sp === 'hepatus') {
+    // ナンヨウハギ：だ円の体・長い背びれ・少しくぼんだ尾びれ
+    up = [[0, 0.02], [0.04, -0.06], [0.12, -0.16], [0.24, -0.23], [0.4, -0.25], [0.56, -0.23], [0.72, -0.17], [0.86, -0.1], [1, -0.075]];
+    lo = [[0, 0.05], [0.06, 0.12], [0.18, 0.2], [0.34, 0.24], [0.5, 0.23], [0.66, 0.18], [0.8, 0.11], [0.92, 0.075], [1, 0.07]];
+    fins.push(finFwd([0.22, 0.9], 'up', [[0.24, -0.32], [0.38, -0.355], [0.56, -0.35], [0.72, -0.3], [0.84, -0.22], [0.91, -0.12]], 28, { k: 'dorsal' }));
+    fins.push(finFwd([0.42, 0.9], 'lo', [[0.45, 0.32], [0.6, 0.34], [0.74, 0.28], [0.85, 0.18], [0.91, 0.1]], 22, { k: 'anal' }));
+    const c = 0.26;
+    fins.push(finFwd([1, 1], 'tail', [[1, -0.075], [1 + c * 0.6, -0.2], [1 + c * 1.05, -0.27], [1 + c * 0.9, -0.2], [1 + c * 0.78, -0.06], [1 + c * 0.76, 0], [1 + c * 0.78, 0.06], [1 + c * 0.9, 0.2], [1 + c * 1.05, 0.27], [1 + c * 0.6, 0.2], [1, 0.075]], 16, { k: 'caudal' }));
+    fins.push(finFwd([0.28, 0.33], 'lo', [[0.36, 0.33], [0.42, 0.34], [0.38, 0.27]], 4, { k: 'pelvic' }));
+    eye = { u: 0.13, v: -0.08, r: 0.041 }; width = 0.085; pect = { u: 0.26, v: 0.03, l: 0.2 };
+  } else if (sp === 'ytang') {
+    // キイロハギ：とても高くうすい体・前につき出た口・大きな背びれとしりびれで円く見える
+    up = [[0, 0.0], [0.04, -0.03], [0.1, -0.09], [0.18, -0.2], [0.28, -0.29], [0.42, -0.32], [0.58, -0.3], [0.72, -0.22], [0.84, -0.13], [0.93, -0.08], [1, -0.07]];
+    lo = [[0, 0.012], [0.06, 0.05], [0.14, 0.12], [0.26, 0.22], [0.4, 0.28], [0.54, 0.28], [0.68, 0.22], [0.82, 0.13], [0.93, 0.08], [1, 0.07]];
+    fins.push(finFwd([0.24, 0.93], 'up', [[0.25, -0.48], [0.38, -0.58], [0.52, -0.58], [0.66, -0.5], [0.78, -0.38], [0.88, -0.22], [0.94, -0.11]], 28, { k: 'dorsal' }));
+    fins.push(finFwd([0.4, 0.93], 'lo', [[0.42, 0.46], [0.54, 0.52], [0.66, 0.46], [0.78, 0.34], [0.88, 0.2], [0.94, 0.1]], 24, { k: 'anal' }));
+    const c = 0.24;
+    fins.push(finFwd([1, 1], 'tail', [[1, -0.07], [1 + c * 0.6, -0.18], [1 + c * 1.04, -0.22], [1 + c * 0.92, -0.1], [1 + c * 0.88, 0], [1 + c * 0.92, 0.1], [1 + c * 1.04, 0.22], [1 + c * 0.6, 0.18], [1, 0.07]], 16, { k: 'caudal' }));
+    fins.push(finFwd([0.3, 0.35], 'lo', [[0.38, 0.37], [0.44, 0.39], [0.4, 0.31]], 4, { k: 'pelvic' }));
+    eye = { u: 0.2, v: -0.1, r: 0.039 }; width = 0.07; pect = { u: 0.32, v: 0.03, l: 0.18 };
   } else { // discus
     up = [[0, 0.03], [0.04, -0.12], [0.14, -0.32], [0.3, -0.45], [0.48, -0.48], [0.66, -0.42], [0.82, -0.28], [0.94, -0.14], [1, -0.085]];
     lo = [[0, 0.07], [0.06, 0.2], [0.18, 0.38], [0.35, 0.47], [0.52, 0.47], [0.7, 0.38], [0.85, 0.24], [0.95, 0.13], [1, 0.085]];
@@ -2014,6 +2133,17 @@ function fishColors(f, st) {
   } else if (sp === 'arowana') {
     const rd = { superred: [355, 80, 42], chili: [12, 85, 48], blood: [350, 75, 32] }[v] || [355, 80, 42];
     c = { back: hsl(70, 25, 30), side: hsl(45, 45, 66), belly: hsl(40, 35, 82), fin: hsl(rd[0], rd[1], rd[2], 0.75), ray: hsl(rd[0], rd[1], rd[2] * 0.6, 0.5), eyeI: [hsl(45, 70, 62), '#3a2a08'], eyeRing: hsl(rd[0], 70, 45) };
+  } else if (sp === 'clown') {
+    const bk = v === 'black', pl = v === 'platinum';
+    c = { back: bk ? hsl(10, 15, 14) : pl ? hsl(30, 20, 92) : hsl(24, 95, 48), side: bk ? hsl(10, 15, 18) : pl ? hsl(30, 15, 95) : hsl(26, 95, 54), belly: pl ? hsl(30, 20, 95) : hsl(30, 90, 62), fin: bk ? 'rgba(30,24,22,0.85)' : pl ? 'rgba(250,215,180,0.8)' : 'rgba(245,120,30,0.85)', ray: 'rgba(60,20,10,0.3)', eyeI: [hsl(25, 90, 55), '#401808'], eyeRing: null };
+  } else if (sp === 'chromis') {
+    c = { back: hsl(172, 45, 42), side: hsl(178, 50, 62), belly: hsl(185, 30, 82), fin: 'rgba(150,220,215,0.35)', ray: 'rgba(255,255,255,0.15)', eyeI: [hsl(180, 30, 70), '#203038'], eyeRing: null };
+  } else if (sp === 'butterfly') {
+    c = { back: hsl(40, 75, 46), side: hsl(46, 85, 58), belly: hsl(50, 70, 76), fin: 'rgba(240,200,70,0.7)', ray: 'rgba(80,50,20,0.3)', eyeI: ['#403428', '#181410'], eyeRing: null };
+  } else if (sp === 'hepatus') {
+    c = { back: hsl(224, 85, 40), side: hsl(222, 85, 48), belly: v === 'yellow' ? hsl(50, 90, 60) : hsl(212, 60, 66), fin: 'rgba(250,210,50,0.75)', ray: 'rgba(30,30,60,0.3)', eyeI: [hsl(220, 30, 45), '#101420'], eyeRing: null };
+  } else if (sp === 'ytang') {
+    c = { back: hsl(50, 95, 48), side: hsl(52, 95, 55), belly: hsl(54, 95, 64), fin: 'rgba(250,215,30,0.85)', ray: 'rgba(160,120,0,0.3)', eyeI: [hsl(50, 50, 75), '#3a3010'], eyeRing: null };
   } else if (sp === 'discus') {
     const h = g.hue;
     const map = {
@@ -2602,7 +2732,7 @@ function fishPattern(g, img) {
   if (!p) { p = g.createPattern(img, 'no-repeat'); m.set(g, p); }
   return p;
 }
-const TEX_SHAPE_HINT = { neon: 0.3, guppy: 0.8, platy: 0.4, cory: 0.35, oto: 0.3, betta: 0.95, angel: 0.5, discus: 0.27, cardinal: 0.3, rummy: 0.33, ram: 0.36, pearl: 0.36, altum: 0.6, pleco: 0.37, arowana: 0.29 };
+const TEX_SHAPE_HINT = { neon: 0.3, guppy: 0.8, platy: 0.4, cory: 0.35, oto: 0.3, betta: 0.95, angel: 0.5, discus: 0.27, cardinal: 0.3, rummy: 0.33, ram: 0.36, pearl: 0.36, altum: 0.6, pleco: 0.37, arowana: 0.29, clown: 0.29, chromis: 0.38, butterfly: 0.23, hepatus: 0.27, ytang: 0.25 };
 function uIndex(us, u) { let i = 0; while (i < us.length - 2 && us[i + 1] < u) i++; return i; }
 function ptAt(pts, us, u) {
   const i = uIndex(us, u), k = clamp((u - us[i]) / (us[i + 1] - us[i]), 0, 1);
@@ -2614,7 +2744,9 @@ const EYE_IRIS = {
   cory: [[150, 136, 104], [58, 50, 40], null], oto: [[200, 192, 172], [88, 82, 68], null], betta: [[96, 40, 32], [66, 44, 44], null],
   angel: [[214, 120, 70], [150, 150, 140], [210, 64, 36]], altum: [[150, 64, 42], [92, 40, 30], [176, 84, 48]],
   discus: [[236, 70, 36], [170, 36, 18], [248, 120, 56]], ram: [[230, 52, 30], [160, 26, 14], [246, 96, 50]],
-  pearl: [[160, 168, 120], [62, 76, 70], null], pleco: [[136, 146, 154], [56, 62, 70], null], arowana: [[222, 194, 98], [168, 124, 46], [232, 206, 120]]
+  pearl: [[160, 168, 120], [62, 76, 70], null], pleco: [[136, 146, 154], [56, 62, 70], null], arowana: [[222, 194, 98], [168, 124, 46], [232, 206, 120]],
+  clown: [[236, 124, 44], [140, 62, 22], [250, 170, 70]], chromis: [[156, 206, 204], [52, 92, 104], null], butterfly: [[74, 62, 48], [34, 28, 22], null],
+  hepatus: [[78, 92, 128], [26, 30, 44], null], ytang: [[222, 214, 156], [124, 112, 64], null]
 };
 // 目のつくり（写真から）：pr ひとみの半径・egg ひとみの前（鼻のほう）ののび・omega 上から虹彩がたれる（プレコ・オトシン）・
 //   met 虹彩の金属の光・glit 虹彩のきらきら・ring ひとみのまわりの細い輪・band 目玉のふちのうすい色の帯 [r,g,b,こさ,はば]
@@ -2625,12 +2757,14 @@ const EYE_LOOK = {
   oto: { pr: 0.48, omega: true, met: 0.6, glit: 0.3 }, betta: { pr: 0.42, egg: 0.1, met: 0.4, glit: 0.3, band: [226, 202, 198, 0.6, 0.2] },
   angel: { pr: 0.45, egg: 0.14, met: 0.5, glit: 0.3 }, altum: { pr: 0.52, egg: 0.1, met: 0.35, glit: 0.2, ring: [232, 206, 70], rw: 0.16 }, discus: { pr: 0.42, egg: 0.12, met: 0.35, glit: 0.2 },
   ram: { pr: 0.46, pw: 1.15, egg: 0.08, met: 0.4, glit: 0.25 }, pearl: { pr: 0.48, egg: 0.1, met: 0.5, glit: 0.3, band: [30, 30, 26, 0.55, 0.1] }, pleco: { pr: 0.52, omega: true, met: 0.4, glit: 0.2 },
-  arowana: { pr: 0.42, egg: 0.08, met: 0.55, glit: 0.3, ring: [196, 104, 40], rw: 0.4, band: [214, 216, 164, 0.6, 0.14] }
+  arowana: { pr: 0.42, egg: 0.08, met: 0.55, glit: 0.3, ring: [196, 104, 40], rw: 0.4, band: [214, 216, 164, 0.6, 0.14] },
+  clown: { pr: 0.48, egg: 0.08, met: 0.4, glit: 0.25 }, chromis: { pr: 0.5, egg: 0.1, met: 0.8, glit: 0.5 }, butterfly: { pr: 0.5, egg: 0.06, met: 0.3, glit: 0.15 },
+  hepatus: { pr: 0.5, egg: 0.08, met: 0.45, glit: 0.2 }, ytang: { pr: 0.48, egg: 0.08, met: 0.45, glit: 0.25 }
 };
 // 目の絵（前もって描く）：目のまわりのくぼみのかげ・虹彩（すじ・まだら・ふちは暗い・上は明るく色がつく）・
 //   ひとみ（真っ黒ではなく、奥にうすく青み）・角膜にうつる水面のやわらかい光。頭が左向きの絵
 const EYE_PAD = 1.32, EYE_CACHE = new Map();
-const EYE_BAR = { ram: ['v', 0.9, 0.42], angel: ['v', 0.72, 0.36], altum: ['v', 0.8, 0.4], discus: ['v', 0.35, 0.3], pearl: ['h', 0.75, 0.2] };
+const EYE_BAR = { ram: ['v', 0.9, 0.42], angel: ['v', 0.72, 0.36], altum: ['v', 0.8, 0.4], discus: ['v', 0.35, 0.3], pearl: ['h', 0.75, 0.2], butterfly: ['v', 0.94, 0.8] };
 function eyeSprite(sp, ir, r) {
   const R = r <= 5 ? 6 : r <= 10 ? 12 : r <= 20 ? 24 : r <= 40 ? 48 : 96;
   const key = sp + '|' + ir.map(c => c ? c.join(',') : '').join('/') + '|' + R;
@@ -2744,7 +2878,7 @@ function drawEye(g, f, T, pts, us, A, V, SL, facingLeft, belly, flat, a, at) {
   g.globalAlpha = 1;
 }
 // 呼吸の絵：えらぶたが開くと、うしろのふちが浮いて、すき間から赤いえらが見える。口は下あごが下がって丸くあく
-const OPER_U = { cory: 0.27, pleco: 0.27, angel: 0.25, altum: 0.25, discus: 0.25, ram: 0.25, pearl: 0.24, arowana: 0.21 };
+const OPER_U = { cory: 0.27, pleco: 0.27, angel: 0.25, altum: 0.25, discus: 0.25, ram: 0.25, pearl: 0.24, arowana: 0.21, clown: 0.26, chromis: 0.25, butterfly: 0.28, hepatus: 0.25, ytang: 0.3 };
 function drawBreath(g, f, T, pts, us, A, V, SL, belly, flat, a, D) {
   const S0 = T.S, sp = f.sp, fl = 1 - flat * 0.62, sg = belly ? -1 : 1;
   const P = (u, v) => {
@@ -3389,7 +3523,12 @@ const SKIN = {
   pearl: { scale: 0.035, sa: 0.12, flat: 2.2, mel: 0.15, gloss: 0.6 },
   altum: { scale: 0.03, sa: 0.1, flat: 3.0, mel: 0.15, gloss: 0.7 },
   pleco: { scale: 0, sa: 0, flat: 0.8, mel: 0 },
-  arowana: { scale: 0, sa: 0, flat: 1.6, mel: 0 }      // うろこは arowanaScale（大きなうろこが重なる）
+  arowana: { scale: 0, sa: 0, flat: 1.6, mel: 0 },      // うろこは arowanaScale（大きなうろこが重なる）
+  clown: { scale: 0.045, sa: 0.12, flat: 1.9, mel: 0.05, gloss: 0.7 },
+  chromis: { scale: 0.05, sa: 0.16, flat: 1.8, mel: 0.1, gloss: 0.8 },
+  butterfly: { scale: 0.035, sa: 0.12, flat: 3.4, mel: 0.15, gloss: 0.6 },
+  hepatus: { scale: 0.02, sa: 0.05, flat: 2.2, mel: 0, gloss: 0.6 },   // ハギのなかまは、うろこがとても小さい
+  ytang: { scale: 0.02, sa: 0.04, flat: 3.2, mel: 0, gloss: 0.5 }
 };
 
 // 品種などから、計算に使う色をそろえる
@@ -3433,6 +3572,21 @@ function skinSetup(P) {
     const tab = new Float32Array(202); let X = 0;
     for (let i = 0; i <= 201; i++) { tab[i] = X; const uu = Math.min(1, i / 200); X += (1 / 200) / (0.041 * clamp(hh(uu) / h0, 0.42, 1)); }
     K.scX = tab; K.scX0 = tab[44] - 0.3; K.rows = 5.4;
+  } else if (sp === 'clown') {
+    const h = 22 + g.or * 10;
+    K.body = v === 'black' ? [34, 26, 24] : hslRgb(h, 0.95, 0.5); K.belly = v === 'black' ? [46, 34, 30] : hslRgb(h + 6, 0.92, 0.6); K.face = hslRgb(h, 0.95, 0.5);
+    K.bw = v === 'snow' ? 1.9 : 0.85 + g.band * 0.3; K.ed = 0.008 + g.edge * 0.008;
+    K.finC = v === 'black' ? [30, 24, 22] : v === 'platinum' ? [250, 206, 160] : hslRgb(h, 0.95, 0.5);
+  } else if (sp === 'chromis') {
+    const h = g.hue;
+    K.back = hslRgb(166 + h, 0.4, 0.44); K.side = hslRgb(170 + h, 0.42, 0.62); K.belly = hslRgb(180 + h, 0.22, 0.84); K.iri = hslRgb(176 + h, 0.75, 0.52);
+    K.finC = hslRgb(172 + h, 0.4, 0.75); K.irK = 0.18 + g.irid * 0.17;
+  } else if (sp === 'butterfly') {
+    K.back = hslRgb(40 + g.gold * 8, 0.75, 0.46); K.side = hslRgb(46 + g.gold * 4, 0.85, 0.58); K.belly = hslRgb(50, 0.7, 0.76); K.line = [104, 66, 28]; K.finC = [238, 196, 64];
+  } else if (sp === 'hepatus') {
+    K.blue = hslRgb(222 + g.blue * 8, 0.86, 0.46); K.belly = hslRgb(212, 0.62, 0.64); K.yel = [250, 208, 40]; K.blk = [12, 14, 26];
+  } else if (sp === 'ytang') {
+    K.back = hslRgb(50 + g.yel * 4, 0.95, 0.5); K.belly = hslRgb(54, 0.95, 0.62); K.pale = [255, 246, 150]; K.finC = hslRgb(51 + g.yel * 4, 0.96, 0.52);
   } else if (sp === 'guppy') {
     K.h1 = hslRgb(g.h1, 0.85 * g.sat, 0.48); K.h1d = hslRgb(g.h1, 0.8 * g.sat, 0.25); K.h1l = hslRgb(g.h1 + 12, 0.9 * g.sat, 0.68);
     K.h2 = hslRgb(g.h2, 0.85 * g.sat, 0.52);
@@ -3650,6 +3804,77 @@ const BODY = {
     // 尾のつけ根の黒（尾びれのしまのはじまり）
     const tb = sst(0.05, 0.02, Math.abs(yb - (o.yu + o.yl) / 2)) * sst(0.86, 0.96, u);
     if (tb > 0) mixc(o, [16, 16, 18], tb * 0.9);
+  },
+  clown(o, P, K) {
+    const f = P.f, g = f.gen, u = o.u, yb = o.yb, v = o.v, E = P.S.eye, vr = g.v, aa = 1.4 / P.ppu;
+    const k = sst(0.15, 1.0, v), dk = sst(0.1, -0.9, v) * 0.14;
+    o.r = lerp(K.body[0], K.belly[0], k * 0.5) * (1 - dk); o.g = lerp(K.body[1], K.belly[1], k * 0.5) * (1 - dk); o.b = lerp(K.body[2], K.belly[2], k * 0.5) * (1 - dk);
+    o.metal = 0.1; o.mel = 0.08;
+    if (vr === 'black') { const fk = sst(E.u + E.r * 0.9, E.u - E.r * 0.2, u + Math.max(0, -v) * 0.04); if (fk > 0) mixc(o, K.face, fk); }   // 顔の前だけオレンジ
+    if (vr === 'platinum') { const fk = sst(E.u - E.r * 0.2, E.u - E.r * 1.2, u); o.r = lerp(244, K.face[0], fk); o.g = lerp(240, K.face[1], fk); o.b = lerp(232, K.face[2], fk); return; }
+    // 白い帯3本（ふちに細い黒）：頭（うしろへふくらむ）・まん中（前へとがる）・尾のつけ根
+    const wob = pn(u * 6 + K.sx, yb * 6 + K.sy) * (vr === 'snow' ? 0.06 : 0.012 * (0.5 + g.wob)), bw = K.bw, ed = K.ed;
+    const B = [[E.u + E.r * 1.9 + 0.035 * (1 - v * v) + wob, 0.036 * bw, 1],
+      [0.53 - 0.055 * Math.max(0, 1 - Math.abs(v - 0.05) * 1.4) + wob, 0.042 * bw, vr === 'misbar' ? sst(0.4, -0.1, v) : 1],
+      [0.915 + wob * 0.5, 0.026 * bw, vr === 'misbar' ? sst(0.3, -0.3, v) : 1]];
+    let wh = 0, bl = 0;
+    for (const [cu, w, on] of B) { const d = Math.abs(u - cu) - w, a = sst(aa, -aa, d) * on, e = sst(ed + aa, ed - aa, d) * on; wh = Math.max(wh, a); bl = Math.max(bl, e - a); }
+    if (vr === 'snow') { const s = sst(0.1, 0.25, pn(u * 9 + K.sy, yb * 9 + K.sx)) * sst(0.3, 0.45, u) * sst(0.85, 0.7, u); wh = Math.max(wh, s); }
+    if (bl > 0) mixc(o, [16, 12, 12], bl * 0.92);
+    if (wh > 0) { mixc(o, [246, 244, 238], wh); o.metal = lerp(o.metal, 0.2, wh); }
+  },
+  chromis(o, P, K) {
+    const u = o.u, v = o.v;
+    const k = sst(-0.85, 0.2, v), k2 = sst(0.2, 0.95, v);
+    o.r = lerp(lerp(K.back[0], K.side[0], k), K.belly[0], k2); o.g = lerp(lerp(K.back[1], K.side[1], k), K.belly[1], k2); o.b = lerp(lerp(K.back[2], K.side[2], k), K.belly[2], k2);
+    o.metal = 0.5; o.mel = 0.1;
+    // 光のあたり方で青にも緑にも見える（光る層）
+    const ir = sst(0.95, -0.4, v) * sst(0.05, 0.2, u) * K.irK;
+    if (ir > 0) { o.irid = ir; o.ir = K.iri[0]; o.ig = K.iri[1]; o.ib = K.iri[2]; }
+  },
+  butterfly(o, P, K) {
+    const f = P.f, g = f.gen, u = o.u, yb = o.yb, v = o.v, E = P.S.eye, aa = 1.4 / P.ppu;
+    const k = sst(-0.9, 0.95, v);
+    o.r = lerp(K.back[0], K.belly[0], k); o.g = lerp(K.back[1], K.belly[1], k); o.b = lerp(K.back[2], K.belly[2], k);
+    o.metal = 0.12; o.mel = 0.12;
+    // うろこの列にそった細い茶色の線（尾のほうへ少しせばまる）
+    const ph = (yb + 0.05 * (u - 0.45)) / 0.04 + pn(u * 5 + K.sx, yb * 8 + K.sy) * 0.15, dl = Math.abs(ph - Math.round(ph));
+    const ln = sst(0.16 * g.lines + 0.05, 0.04, dl) * sst(0.24, 0.34, u) * sst(0.98, 0.88, Math.abs(v));
+    if (ln > 0) mixc(o, K.line, ln * 0.5);
+    // 目を通る黒い帯（うしろに白いふち）
+    const bc = E.u + (yb - E.v) * 0.12, w = E.r * 1.45, d = Math.abs(u - bc);
+    const blk = sst(w + aa, w - aa, d), wht = sst(0, aa, u - bc - w) * sst(0.016 + aa, 0.016, u - bc - w);
+    if (wht > 0) mixc(o, [248, 244, 226], wht * 0.85);
+    if (blk > 0) { mixc(o, [18, 14, 12], blk * 0.94); o.metal *= 1 - blk; }
+    // 口のまわりは少し暗い
+    if (u < 0.05) mixc(o, [70, 52, 34], sst(0.05, 0.0, u) * 0.4);
+  },
+  hepatus(o, P, K) {
+    const f = P.f, g = f.gen, u = o.u, v = o.v, E = P.S.eye, hh = Math.max(0.01, (o.yl - o.yu) / 2), av = 1.6 / P.ppu / hh;
+    const k = sst(0.1, 1.0, v);
+    o.r = lerp(K.blue[0], K.belly[0], k * 0.5); o.g = lerp(K.blue[1], K.belly[1], k * 0.5); o.b = lerp(K.blue[2], K.belly[2], k * 0.5);
+    o.metal = 0.18; o.mel = 0;
+    if (g.v === 'yellow') { const yk = sst(0.35, 0.7, v) * sst(0.1, 0.2, u) * sst(0.8, 0.6, u); if (yk > 0) mixc(o, K.yel, yk); }
+    // 黒い「パレット」模様：目からうしろへ背中ぞいに尾のつけ根まで・その下に青い窓をかこむ輪
+    const cu = u < 0.4 ? lerp(-0.25, -0.5, sst(E.u, 0.4, u)) : lerp(-0.5, -0.05, sst(0.55, 0.98, u));
+    const wu = 0.22 * (1 + 0.15 * (g.pal - 0.5)) * sst(E.u - 0.02, E.u + 0.05, u);
+    const bu = sst(wu + av, wu - av, Math.abs(v - cu));
+    const ex = (u - 0.44) / (0.16 + 0.02 * g.pal), ey = (v - 0.02) / 0.5, er = Math.hypot(ex, ey), t = 0.16;
+    const rg = sst(t + 0.05, t - 0.05, Math.abs(er - 1)) * sst(0.24, 0.3, u);
+    const blk = Math.max(bu, rg);
+    if (blk > 0) { mixc(o, K.blk, blk * 0.96); o.metal *= 1 - blk; }
+  },
+  ytang(o, P, K) {
+    const u = o.u, yb = o.yb, v = o.v;
+    const k = sst(-0.9, 0.9, v);
+    o.r = lerp(K.back[0], K.belly[0], k); o.g = lerp(K.back[1], K.belly[1], k); o.b = lerp(K.back[2], K.belly[2], k);
+    o.metal = 0.08; o.mel = 0;
+    // うすい明るいたての線（ほとんど見えないくらい）
+    const ph = (v + 1) * 7 + pn(u * 4 + K.sx, 1 + K.sy) * 0.2, dl = Math.abs(ph - Math.round(ph));
+    mixc(o, K.pale, sst(0.12, 0.03, dl) * 0.16 * sst(0.25, 0.35, u));
+    // 尾のつけ根の白いトゲ
+    const mid = (o.yu + o.yl) / 2, sc = Math.hypot((u - 0.905) / 0.032, (yb - mid) / 0.009);
+    if (sc < 1.1) mixc(o, [246, 246, 236], sst(1.1, 0.7, sc));
   },
   ram(o, P, K) {
     const f = P.f, g = f.gen, u = o.u, yb = o.yb, E = P.S.eye;
@@ -3990,6 +4215,37 @@ const FIN = {
       if (black > 0) { mixc(o, [12, 12, 14], black * 0.92); o.a = Math.max(o.a, 0.82 * black); }
     }
   },
+  clown(o, P, K, fn, t, rn, u, yb) {
+    const c = K.finC, vr = P.f.gen.v; o.r = c[0]; o.g = c[1]; o.b = c[2]; o.a = 0.9 - rn * 0.1;
+    // まん中の白い帯は背びれの根もとにつづく
+    if (fn.k === 'dorsal' && vr !== 'platinum' && rn < 0.55) { const d = Math.abs(u - 0.5) - 0.04 * K.bw; if (d < 0) mixc(o, [246, 244, 238], sst(0, -0.01, d) * sst(0.55, 0.3, rn)); }
+    // ふちは黒い
+    const e = sst(0.8, 0.88, rn); if (e > 0 && vr !== 'black') { mixc(o, vr === 'platinum' ? [120, 110, 100] : [14, 12, 12], e * 0.95); o.a = Math.max(o.a, 0.9); }
+  },
+  chromis(o, P, K, fn, t, rn) {
+    o.r = K.finC[0]; o.g = K.finC[1]; o.b = K.finC[2]; o.a = 0.3 * (1 - rn * 0.3) + (o.ray || 0) * 0.12;
+    if (fn.k === 'pelvic') o.a = 0.45;
+  },
+  butterfly(o, P, K, fn, t, rn) {
+    o.r = K.finC[0]; o.g = K.finC[1]; o.b = K.finC[2]; o.a = 0.86;
+    if (fn.k === 'pelvic') { o.r = 246; o.g = 226; o.b = 150; o.a = 0.8; return; }
+    if (fn.k === 'caudal') { const b = sst(0.6, 0.68, rn) * sst(0.8, 0.72, rn); mixc(o, [40, 28, 18], b * 0.85); if (rn > 0.82) { mixc(o, [250, 250, 240], 0.5); o.a = 0.35; } return; }
+    // 背びれ・しりびれ：ふちの内側に暗い線・ふちはうすい黄色ですける
+    const b = sst(0.72, 0.78, rn) * sst(0.87, 0.81, rn); mixc(o, [36, 26, 16], b * 0.85);
+    if (rn > 0.87) { mixc(o, [250, 240, 200], 0.6); o.a = 0.55; }
+  },
+  hepatus(o, P, K, fn, t, rn, u, yb) {
+    if (fn.k === 'caudal') {   // 黄色い三角・上と下のふちは黒
+      const core = sst(0.012, -0.012, Math.abs(yb) - (u - 1) * 0.62 - 0.012);
+      o.r = lerp(K.blk[0], K.yel[0], core); o.g = lerp(K.blk[1], K.yel[1], core); o.b = lerp(K.blk[2], K.yel[2], core); o.a = 0.95 - rn * 0.1; return;
+    }
+    o.r = K.blue[0] * 0.9; o.g = K.blue[1] * 0.9; o.b = K.blue[2] * 0.9; o.a = 0.9;
+    const e = sst(fn.k === 'pelvic' ? 0.35 : 0.62, fn.k === 'pelvic' ? 0.6 : 0.74, rn); mixc(o, K.blk, e * 0.95);
+  },
+  ytang(o, P, K, fn, t, rn) {
+    o.r = K.finC[0]; o.g = K.finC[1]; o.b = K.finC[2]; o.a = 0.93 - rn * 0.12;
+    if (rn > 0.9) mixc(o, [255, 250, 200], 0.3);
+  },
   ram(o, P, K, fn, t, rn, u, yb) {
     o.r = K.finC[0]; o.g = K.finC[1]; o.b = K.finC[2]; o.a = 0.45 * (1 - rn * 0.4);
     if (fn.k === 'pelvic') { o.r = 232; o.g = 92; o.b = 50; o.a = 0.78; if (rn > 0.55) mixc(o, [70, 130, 235], sst(0.55, 0.9, rn) * 0.9); return; }
@@ -4262,7 +4518,7 @@ function* bodyPixels(img, iriImg, P, K) {
 function* paintFishPixels(g, P) {
   const K = skinSetup(P);
   const img = g.createImageData(P.w, P.h);
-  const hasIri = !P.st.dead && ['neon', 'betta', 'discus', 'guppy', 'angel', 'cardinal', 'rummy', 'ram', 'pearl', 'altum', 'arowana'].includes(P.f.sp);
+  const hasIri = !P.st.dead && ['neon', 'betta', 'discus', 'guppy', 'angel', 'cardinal', 'rummy', 'ram', 'pearl', 'altum', 'arowana', 'chromis'].includes(P.f.sp);
   const iri = hasIri ? g.createImageData(P.w, P.h) : null;
   const fins = P.S.fins;
   const front = fn => fn.k === 'pelvic' || fn.k === 'gono' || fn.k === 'pect';
@@ -4282,7 +4538,7 @@ function* paintFishPixels(g, P) {
 // えらぶた・口・鼻の穴・側線（細い線は線で描く）
 function headDetails(g, P) {
   const S0 = P.S, ppu = P.ppu;
-  const op = { cory: 0.27, pleco: 0.27, angel: 0.25, altum: 0.25, discus: 0.25, ram: 0.25, pearl: 0.24, arowana: 0.21 }[P.f.sp] || 0.22;
+  const op = { cory: 0.27, pleco: 0.27, angel: 0.25, altum: 0.25, discus: 0.25, ram: 0.25, pearl: 0.24, arowana: 0.21, clown: 0.26, chromis: 0.25, butterfly: 0.28, hepatus: 0.25, ytang: 0.3 }[P.f.sp] || 0.22;
   g.save();
   bodyPath(g, P); g.clip();
   // えらぶたのふち：暗い線と、その後ろの明るい線
@@ -4391,6 +4647,12 @@ const SWIM = {
   altum: { cruise: 1.8, max: 8, turn: 1.0, zone: [0.35, 0.8], beat: 1.4 },
   pleco: { cruise: 0.9, max: 7, turn: 1.6, zone: [0, 0.04], bottom: true, beat: 3.2 },
   arowana: { cruise: 7.0, max: 22, turn: 0.9, zone: [0.78, 0.97], beat: 1.4 },
+  // 海の魚
+  clown: { cruise: 1.6, max: 10, turn: 2.6, zone: [0.2, 0.7], beat: 3.4 },
+  chromis: { cruise: 2.6, max: 14, turn: 2.6, zone: [0.35, 0.85], school: true, beat: 4.2 },
+  butterfly: { cruise: 1.8, max: 10, turn: 1.6, zone: [0.2, 0.8], beat: 2.2 },
+  hepatus: { cruise: 3.0, max: 14, turn: 1.6, zone: [0.25, 0.85], beat: 2.4 },
+  ytang: { cruise: 2.6, max: 12, turn: 1.6, zone: [0.2, 0.8], beat: 2.2 },
   // エビ・貝は updateCrit で動かす（cruise：歩く・はう速さ cm/秒）
   yamato: { cruise: 1.1, max: 9, turn: 2.6, zone: [0, 0.05], beat: 0 },
   cherry: { cruise: 0.7, max: 7, turn: 2.6, zone: [0, 0.05], beat: 0 },
@@ -4750,7 +5012,7 @@ function decoObs(L) {
 //   飾りは1つの奥行きで描くので、中を通るあいだ魚が飾りのうしろにかくれて「消えた」
 // 魚の体の点（x, y, z, 太さ）：頭・まん中・尾と、背の高い魚は上下も（2026-12-15、「魚が木を突き破って動いている」と言われて）。
 //   前は体のまん中の1点だけを見ていたので、体のうしろ半分・尾・背の高い体が流木の枝に重なっていた
-const BODY_H = { discus: 0.85, angel: 0.55, altum: 0.6, pearl: 0.32, ram: 0.4, betta: 0.3, platy: 0.3, guppy: 0.25 };
+const BODY_H = { discus: 0.85, angel: 0.55, altum: 0.6, pearl: 0.32, ram: 0.4, betta: 0.3, platy: 0.3, guppy: 0.25, clown: 0.38, chromis: 0.36, butterfly: 0.6, hepatus: 0.4, ytang: 0.62 };
 function fishBodyPts(A, f) {
   const fr = clamp(f.L * 0.07, 0.3, 1.6);
   if (A.yaw == null) return [[A.x, A.y, A.z, fr]];
@@ -6412,8 +6674,8 @@ function facetMin(x, y, s, dome, pxs, tilt) {
 function paintRock(g, G, R, t) {
   // 青龍石：凹凸（高さ）をノイズで作り、1ピクセルずつ光を計算する。白い方解石のすじ入り
   //   溶岩石：赤黒く、小さな穴だらけ。川石：まるくなめらかで、ぬれたつや
-  const kind = R.k === 'lava' ? 'lava' : R.k === 'river' ? 'river' : 'seiryu';
-  if (typeof P3 !== 'undefined' && P3.on) { P3.need('stone'); P3.need('grain'); if (P3.stone && p3rock(g, G, R, t, kind)) return; }   // 本物の石の写真をはった立体
+  const kind = R.k === 'lava' || R.k === 'live' ? 'lava' : R.k === 'river' ? 'river' : 'seiryu';   // ライブロックは、前の絵では溶岩石の形でピンクがかった色
+  if (typeof P3 !== 'undefined' && P3.on) { P3.need('stone'); P3.need('grain'); if (P3.stone && p3rock(g, G, R, t, R.k === 'live' ? 'live' : kind)) return; }   // 本物の石の写真をはった立体
   const res = g.getTransform().a;
   const r = rng32(R.seed);
   const base = G.proj(R.x, G.subAt(R.x, R.z), R.z);
@@ -6491,7 +6753,7 @@ function paintRock(g, G, R, t) {
       if (kind === 'seiryu') { dif = 0.22 + 1.0 * Math.max(0, nx * LXr + ny * LYr + nz * LZr) + 0.12 * Math.max(0, -ny); spec = Math.pow(Math.max(0, nx * -0.18 + ny * -0.5 + nz * 0.85), 22) * 26; }
       const ao = 1 - sst(ch * 0.7, ch * 0.98, y) * 0.55;
       if (kind === 'lava') {
-        cr = 74 + tone * 34; cgg = 42 + tone * 18; cb = 36 + tone * 14;
+        if (R.k === 'live') { cr = 184 + tone * 34; cgg = 140 + tone * 30; cb = 150 + tone * 28; } else { cr = 74 + tone * 34; cgg = 42 + tone * 18; cb = 36 + tone * 14; }
         const pit = pn(x * sc * 5 + so, y * sc * 5);                  // 小さな穴
         if (pit > 0.32) { const k2 = sst(0.32, 0.5, pit); cr *= 1 - k2 * 0.7; cgg *= 1 - k2 * 0.7; cb *= 1 - k2 * 0.7; }
       } else if (kind === 'river') {
@@ -7313,10 +7575,10 @@ function drawIntake(g, t) {
     return;
   }
   if (t.filter === 'sump') { drawOverflow(g, t); return; }
-  const x = t.filter === 'canister' ? G.w - 5 : G.outX + 5.5, z = G.d - 1.3;
+  const x = filterLook(t.filter) === 'canister' ? G.w - 5 : G.outX + 5.5, z = G.d - 1.3;
   const yb = G.subAt(x, z) + 3, a = G.proj(x, yb, z), c = G.proj(x, G.h + 1, z, true);
   const R = 0.7 * G.ppc * a.s, sh = 3.2 * G.ppc * a.s;
-  if (t.filter === 'canister') {
+  if (filterLook(t.filter) === 'canister') {
     // 外部フィルター：ガラスのパイプ（リリィパイプ）。すいこみは下にたてのすき間のあるガラスのかご
     glassTube(g, a.X, c.Y, a.Y - sh, R * 0.55, false);
     g.strokeStyle = 'rgba(220,240,240,0.4)'; g.lineWidth = R * 1.1; g.lineCap = 'butt';
@@ -7397,7 +7659,7 @@ function drawAirStone(g, t) {
 }
 // 外掛けフィルターの水が落ちるところ（水面の上）
 function drawOutflow(g, t, now) {
-  if (t.filter === 'sponge' || t.filter === 'canister' || t.filter === 'sump') return;
+  if (t.filter === 'sponge' || filterLook(t.filter) === 'canister' || t.filter === 'sump') return;
   const x = G.outX, z = G.outZ;
   const lip = G.proj(x, G.h + 0.2, z + 0.8, true), surf = G.proj(x, G.yW, z);
   const W = (t.filter === 'top' ? 6 : 4.5) * G.ppc * lip.s, U = G.ppc * lip.s;
@@ -8267,7 +8529,7 @@ function dzPlace(g0, M, items, DF, sw, zSplit, dof, bands, hazeA, hzc, setLast, 
   DZ.ready = true; DZ.frame++; DZ.n = n; DZ.ms = performance.now() - T0;
   return sw;
 }
-const DSIDE = new Map(), FHH = { angel: 0.52, altum: 0.62, discus: 0.42, pearl: 0.27, ram: 0.28, betta: 0.3, arowana: 0.15 };
+const DSIDE = new Map(), FHH = { angel: 0.52, altum: 0.62, discus: 0.42, pearl: 0.27, ram: 0.28, betta: 0.3, arowana: 0.15, clown: 0.3, chromis: 0.28, butterfly: 0.38, hepatus: 0.3, ytang: 0.45 };
 let DFR = 0, DDT = 0, DLAST = 0, FISH_ORD = new Map();
 function sideBegin(now) { DDT = clamp((now - DLAST) / 1000, 0, 0.1); DLAST = now; DFR++; if (DFR % 120 === 0) for (const [k, m] of DSIDE) { for (const [id, q] of m) if (q.fr < DFR - 3) m.delete(id); if (!m.size) DSIDE.delete(k); } }
 function sideMem(key) { let m = DSIDE.get(key); if (!m) DSIDE.set(key, m = new Map()); return m; }
@@ -9936,7 +10198,9 @@ const F3B = {   // w 太さの形・k 太さの倍・e 断面・gl つや・met 
   cory: { w: 'cat', k: 1.0, e: [1.05, 0.55], spl: 0.9 }, oto: { w: 'cat', k: 1.0, e: [0.9, 0.5], spl: 1.0 }, pleco: { w: 'pleco', k: 1.0, e: [0.85, 0.42], spl: 1.15 },
   betta: { w: 'def', k: 1.15, e: [0.85, 0.85], spl: 0.25 }, angel: { w: 'flat', k: 1.15, e: [1.15, 1.15], spl: 0.22 }, altum: { w: 'flat', k: 1.1, e: [1.15, 1.15], spl: 0.22 },
   discus: { w: 'flat', k: 1.1, e: [1.2, 1.2], spl: 0.3 }, ram: { w: 'def', k: 1.0, e: [1.0, 1.0], spl: 0.4 }, pearl: { w: 'def', k: 1.05, e: [1.1, 1.1], spl: 0.35 },
-  arowana: { w: 'aro', k: 1.08, e: [0.55, 0.85], spl: 0.5 }
+  arowana: { w: 'aro', k: 1.08, e: [0.55, 0.85], spl: 0.5 },
+  clown: { w: 'def', k: 1.1, e: [1.0, 1.0], spl: 0.4 }, chromis: { w: 'def', k: 1.0, e: [1.0, 1.0], spl: 0.4 }, butterfly: { w: 'flat', k: 1.0, e: [1.15, 1.15], spl: 0.3 },
+  hepatus: { w: 'def', k: 1.0, e: [1.05, 1.05], spl: 0.35 }, ytang: { w: 'flat', k: 1.0, e: [1.15, 1.15], spl: 0.3 }
 };
 // ---------------------------------------------------------------------------
 // 地の絵：光を入れない体の色・金属の光り方・うろこのでこぼこ・見る向きで光る色・ヒレ
@@ -9963,7 +10227,12 @@ const F3H = {
   ram: { us: 0.036, m: [0.042, 0.018], mt: 0.5, lip: 0.011, op: 0.262, sn: 28, rk: 1.0, se: 0.22, ti: 0.16, g0: 0.3, q: 0.2 },
   pearl: { us: 0.034, m: [0.032, 0.006], mt: 0.2, lip: 0.009, op: 0.245, sn: 40, rk: 1.0, se: 0.12, ti: 0.10, g0: 0.35, q: 0.15 },
   pleco: { us: 0.080, m: [0.0, 0], mt: 0.9, lip: 0, op: 0.26, sn: 0, g0: 0, se: 0.16, ti: 0.10, pl: { p: 0.030, u0: 0.28, r: [0.22, 0.44, 0.66, 0.86], ch: 0 } },
-  arowana: { us: 0.016, m: [0.105, 0.066], mt: 0.5, lip: 0.006, op: 0.212, sn: 0, g0: 0.55 }
+  arowana: { us: 0.016, m: [0.105, 0.066], mt: 0.5, lip: 0.006, op: 0.212, sn: 0, g0: 0.55 },
+  clown: { us: 0.036, m: [0.04, 0.016], mt: 0.45, lip: 0.011, op: 0.26, sn: 30, rk: 1.0, se: 0.2, ti: 0.14, g0: 0.3, q: 0.2 },
+  chromis: { us: 0.036, m: [0.034, 0.012], mt: 0.35, lip: 0.009, op: 0.25, sn: 28, rk: 1.0, se: 0.2, ti: 0.14, g0: 0.4, q: 0.25 },
+  butterfly: { us: 0.03, m: [0.018, 0.008], mt: 0.35, lip: 0.008, op: 0.28, sn: 36, rk: 0.9, se: 0.16, ti: 0.14, g0: 0.3, q: 0.2 },
+  hepatus: { us: 0.032, m: [0.026, 0.01], mt: 0.4, lip: 0.009, op: 0.25, sn: 0, rk: 1.0, se: 0.16, ti: 0.12, g0: 0.3, q: 0.15 },
+  ytang: { us: 0.03, m: [0.02, 0.008], mt: 0.35, lip: 0.008, op: 0.3, sn: 0, rk: 0.9, se: 0.14, ti: 0.12, g0: 0.25, q: 0.15 }
 };
 // 体の上下の形：口先を丸く（前は、くちばしのようにとがって見えた）
 function f3shape(S0, sp) {
@@ -10243,7 +10512,12 @@ const F3F = {
   ram: { n: [24, 12, 16, 6], w: 1, mem: 0.75, ray: 1.4, add: 0.1, lk: -0.12, pl: 0.35, sc: 0.025 },
   pearl: { n: [12, 36, 16, 1], w: 0.9, mem: 0.72, ray: 1.35, add: 0.1, lk: -0.12, pl: 0.35, sc: 0.02 },
   pleco: { n: [8, 5, 16, 6], w: 1.5, mem: 0.80, ray: 1.1, add: 0.06, lk: 0.05, pl: 0.5, sc: 0.03 },
-  arowana: { n: [18, 26, 17, 6], w: 1.35, mem: 0.80, ray: 1.25, add: 0.08, lk: -0.30, pl: 0.5, sc: 0.012 }
+  arowana: { n: [18, 26, 17, 6], w: 1.35, mem: 0.80, ray: 1.25, add: 0.08, lk: -0.30, pl: 0.5, sc: 0.012 },
+  clown: { n: [25, 14, 16, 6], w: 1, mem: 0.88, ray: 1.3, add: 0.08, lk: -0.1, pl: 0.35, sc: 0.025 },
+  chromis: { n: [22, 12, 18, 6], w: 0.9, mem: 0.45, ray: 1.3, add: 0.12, lk: 0.1, pl: 0.3, sc: 0.02 },
+  butterfly: { n: [36, 22, 16, 6], w: 0.9, mem: 0.82, ray: 1.3, add: 0.08, lk: -0.1, pl: 0.35, sc: 0.02 },
+  hepatus: { n: [29, 24, 16, 4], w: 1, mem: 0.88, ray: 1.3, add: 0.06, lk: -0.1, pl: 0.35, sc: 0.02 },
+  ytang: { n: [29, 25, 16, 4], w: 1, mem: 0.9, ray: 1.3, add: 0.06, lk: -0.1, pl: 0.35, sc: 0.02 }
 };
 F3F.cardinal = F3F.neon; F3F.altum = F3F.angel;
 // なめらかな線（Catmull-Rom）で n+1 点
@@ -10899,9 +11173,15 @@ const F3M = {
   discus: { g: 'row', cv: 1.8, env: [0.05, -0.34, 1.29], f: 2.2, amp: 0.06, tau: 1.5, yr: 0.75, bk: 0.28, lag: 0.10, flex: 0.9, und: 0.015, foldK: 0.25, pf: 1.6, pst: 'row', alt: 1, rv: 2.8, vy: 0.8, hover: 0.04, act: { go: 4, hang: 4.4, peck: 0.6 } },
   ram: { g: 'row', env: [0.12, -0.55, 1.43], f: 4.5, amp: 0.085, tau: 0.7, yr: 2.2, bk: 0.16, lag: 0.08, flex: 1.5, und: 0.03, foldK: 0.9, pf: 3.2, pst: 'row', alt: 1, rv: 2.2, vy: 1.4, hover: 0.10, dart: 0.5, act: { go: 4, hang: 3.4, peck: 2.2 } },
   pearl: { g: 'row', cv: 1.6, env: [0.12, -0.55, 1.43], f: 2.8, amp: 0.08, tau: 1.2, yr: 1.1, bk: 0.26, lag: 0.16, flex: 2.0, und: 0.03, stream: 0.05, foldK: 0.5, pf: 2.2, pst: 'row', alt: 0.5, rv: 2.6, vy: 1.0, hover: 0.06, act: { go: 4, hang: 3.4, peck: 1.2 } },
-  arowana: { g: 'und', env: [0.16, -0.22, 1.06], f: 0.75, amp: 0.085, tau: 2.6, yr: 0.62, bk: 0.95, lag: 0.16, flex: 1.2, und: 0.02, foldK: 0.4, pf: 0.5, pst: 'hold', pl: 1.1, vy: 1.6 }
+  arowana: { g: 'und', env: [0.16, -0.22, 1.06], f: 0.75, amp: 0.085, tau: 2.6, yr: 0.62, bk: 0.95, lag: 0.16, flex: 1.2, und: 0.02, foldK: 0.4, pf: 0.5, pst: 'hold', pl: 1.1, vy: 1.6 },
+  // 海の魚：クマノミは胸びれでこぎながらその場でゆれる・デバスズメは群れ・チョウチョウウオとハギは胸びれでゆっくり、急ぐときは尾
+  clown: { g: 'row', cv: 1.0, env: [0.12, -0.55, 1.43], f: 4.2, amp: 0.09, tau: 0.6, yr: 2.4, bk: 0.16, lag: 0.08, flex: 1.5, und: 0.03, foldK: 0.9, pf: 4.0, pst: 'row', alt: 1, rv: 2.2, vy: 1.4, hover: 0.12, dart: 0.3, act: { go: 3, hang: 4, peck: 1.2 } },
+  chromis: { g: 'kick', env: [0.18, -0.75, 1.57], f: 6.5, amp: 0.10, tau: 0.50, ki: [0.14, 0.40], tm: 1.4, bk: 0.09, lag: 0.05, flex: 2.0, und: 0.02, pf: 6, act: { go: 4, hang: 2, peck: 0.6 }, school: 1.2 },
+  butterfly: { g: 'row', cv: 1.4, env: [0.06, -0.38, 1.32], f: 2.6, amp: 0.07, tau: 1.3, yr: 1.2, bk: 0.26, lag: 0.12, flex: 1.2, und: 0.02, foldK: 0.3, pf: 2.4, pst: 'row', alt: 1, rv: 2.8, vy: 1.0, hover: 0.06, act: { go: 4, hang: 3, peck: 2.4 } },
+  hepatus: { g: 'row', cv: 1.6, env: [0.08, -0.45, 1.37], f: 2.8, amp: 0.075, tau: 1.0, yr: 1.4, bk: 0.24, lag: 0.12, flex: 1.3, und: 0.02, foldK: 0.4, pf: 3.0, pst: 'row', alt: 1, rv: 3.0, vy: 1.0, hover: 0.05, act: { go: 5, hang: 2.4, peck: 1.4 } },
+  ytang: { g: 'row', cv: 1.5, env: [0.06, -0.4, 1.34], f: 2.6, amp: 0.07, tau: 1.1, yr: 1.3, bk: 0.26, lag: 0.12, flex: 1.2, und: 0.02, foldK: 0.35, pf: 2.8, pst: 'row', alt: 1, rv: 3.0, vy: 1.0, hover: 0.05, act: { go: 4, hang: 2.4, peck: 2.8 } }
 };
-const F3TOP = { angel: 0.30, altum: 0.32, discus: 0.36, pearl: 0.20, ram: 0.20, betta: 0.12, arowana: 0.12 };   // 体のまん中から背中まで（全長に対して）
+const F3TOP = { angel: 0.30, altum: 0.32, discus: 0.36, pearl: 0.20, ram: 0.20, betta: 0.12, arowana: 0.12, clown: 0.18, chromis: 0.18, butterfly: 0.26, hepatus: 0.2, ytang: 0.28 };   // 体のまん中から背中まで（全長に対して）
 F3.move = true; F3.sch = new Map();
 // --- 尾を振る：dyaw 曲がる角度・v 振ったあとの速さ・pw 強さ・n 何回（半分の往復を1と数える）---
 function f3kick(A, M, f, dyaw, v, pw, n) {
@@ -11536,6 +11816,8 @@ function p3n3(x, y, z) {   // 立体のなめらかなノイズ（-1〜1）
 const P3SK = {
   seiryu: { cell: ['seiryu', 'lime'], cm: [11, 14], bump: 0.8, ct: 0.72, col: [[126, 132, 136], [138, 140, 139], [112, 118, 123], [146, 149, 148], [130, 130, 125], [104, 109, 112]], sat: 0.5, gain: 1.1, spec: 1.5, gl: 16 },
   lava: { cell: ['lava', 'scoria'], cm: [6, 8], bump: 1.15, ct: 0.95, col: [[98, 74, 66], [84, 64, 59], [112, 88, 78], [70, 60, 58], [94, 68, 58]], sat: 0.6, gain: 1, spec: 5, gl: 16 },
+  // ライブロック（海水の水槽）：穴だらけのサンゴの岩。白っぽいベージュに、ピンク・むらさきの石灰藻がつく
+  live: { cell: ['lava', 'scoria'], cm: [7, 9], bump: 1.2, ct: 0.9, col: [[214, 186, 180], [206, 176, 182], [220, 196, 184], [200, 172, 178], [212, 188, 172]], sat: 0.12, gain: 1.1, spec: 4, gl: 16 },
   river: { cell: null, cm: [1, 1], bump: 0.35, ct: 0.9, col: [[134, 124, 108], [112, 110, 104], [148, 136, 118], [98, 96, 92], [140, 116, 92], [120, 122, 122]], sat: 0.5, gain: 1.04, spec: 18, gl: 24 }
 };
 // 形：[まん中 x, y, z, 長さの関数(向き) → 点（cm）, くぼみ] の並び
@@ -11557,8 +11839,8 @@ function p3form(kind, W, H, Dz, r) {
         o[3] = 1 - c1 * 0.55 - c2 * 0.25 - Math.min(0.35, bite * 1.1) - (fr < 0.14 ? (0.14 - fr) * 2 * m : 0);
         return R * (1 + pk * Math.max(0, y) * Math.max(0, y) * 0.28);
       };
-    } else if (kind === 'lava') {
-      const q = 1.2 + r() * 0.9;
+    } else if (kind === 'lava' || kind === 'live') {
+      const q = (kind === 'live' ? 1.5 : 1.2) + r() * 0.9;
       f = (x, y, z, o) => {
         const a = p3n3(x * q + so, y * q + o1, z * q), b = p3n3(x * q * 2.3 + 7 + so, y * q * 2.3, z * q * 2.3 + o1), c = p3n3(x * 9 + so, y * 9 + o1, z * 9), p = Math.max(0, p3n3(x * 5.5 + o1, y * 5.5, z * 5.5 + so) - 0.3);
         o[3] = 1 - Math.min(0.5, p * 1.6) + Math.min(0, b) * 0.22; return 0.86 + a * 0.2 + b * 0.11 + c * 0.035 - p * 0.3;
@@ -11649,6 +11931,10 @@ function p3rock(g, G, R, t, kind) {
     }
     nx -= gx * K.bump; ny -= gy * K.bump; nz -= gz2 * K.bump; l = 1 / Math.hypot(nx, ny, nz); nx *= l; ny *= l; nz *= l;
     const pk = Math.max(cr, cg, cb); if (pk > 1.45) { const e = (1.45 + (pk - 1.45) * 0.25) / pk; cr *= e; cg *= e; cb *= e; } cr = Math.pow(cr, K.ct); cg = Math.pow(cg, K.ct); cb = Math.pow(cb, K.ct); const tn = 1 + p3n3(px / W * 2 + 11 + vn, py / W * 2, pz / W * 2) * 0.12, gm = (cr + cg + cb) / 3; let R1 = B[0] * (gm + (cr - gm) * sat) * tn, G1 = B[1] * (gm + (cg - gm) * sat) * tn, B1 = B[2] * (gm + (cb - gm) * sat) * tn;
+    if (kind === 'live') {   // 石灰藻：上を向いた面ほど多い。ピンク〜むらさきのまだら
+      const n1 = p3n3(px / W * 3.2 + vn, py / W * 3.2, pz / W * 3.2), n2 = p3n3(px / W * 7 + 20, py / W * 7 + vn, pz / W * 7), e = sst(-0.12, 0.2, n1 + Math.max(0, ny) * 0.25) * 0.6, pc = n2 > 0 ? [196, 112, 146] : [146, 100, 168];
+      R1 += (pc[0] - R1) * e; G1 += (pc[1] - G1) * e; B1 += (pc[2] - B1) * e;
+    }
     if (vk > 0.35) {   // 白い方解石のすじ（石ごとに、あるものとないもの）
       const Q = (px * ca + py * sa) / W * 5, V = (-px * sa + py * ca) / W * 5, w = Math.abs(p3n3(V * 1.5 + Q * 0.16 + vn, pz / W * 4, 3.3) + p3n3(Q * 1.4, V * 1.4, 8.1) * 0.16), e = sst(0.045, 0.012, w) * sst(0, 0.35, p3n3(Q * 0.6, V * 0.6 + vn, 5)) * (vk - 0.2); R1 += (212 - R1) * e; G1 += (214 - G1) * e; B1 += (208 - B1) * e;
     }
@@ -11960,14 +12246,14 @@ function p3rhizome(B, len, rad, c, h, nr) {
 // 水の流れ（横の速さ。だいたい -1〜1.5）：ろ過器の出口から水面にそって流れ、むこうのガラスで下りて、底をもどる。
 //   強さは、むら（流れの波）が流れにのって通りすぎるように変わる → となりの水草へ順にゆれが伝わる。エアーの泡の柱は水面で左右へ押し分ける
 function p3cur(t, x, y, z, T) {
-  const F = FILTERS[t.filter] || {}, fl = (F.flow || 0) * (1 - (t.dirt || 0) / 220), x0 = t.filter === 'canister' || t.filter === 'sump' ? G.w - 5 : G.outX, dir = x0 < G.w / 2 ? 1 : -1;
+  const F = FILTERS[t.filter] || {}, fl = (F.flow || 0) * (1 - (t.dirt || 0) / 220), x0 = filterLook(t.filter) === 'canister' || t.filter === 'sump' ? G.w - 5 : G.outX, dir = x0 < G.w / 2 ? 1 : -1;
   const ds = Math.abs(x - x0) / G.w, top = Math.exp(-Math.max(0, G.yW - y) / (0.42 * G.h)), near = Math.tanh((x - x0) * dir / 3) * dir;
   const gu = 0.72 + 0.42 * Math.sin(0.52 * T - dir * x * 0.13 + z * 0.16) + 0.27 * Math.sin(1.17 * T - dir * x * 0.26 + 1.7) + 0.16 * Math.sin(2.3 * T - dir * x * 0.43 + z * 0.3);
   let u = fl * (near * top * Math.exp(-ds * 1.0) - dir * (1 - top) * 0.3) * gu;
   if (typeof S !== 'undefined' && S && S.gear && S.gear.air && t.airOn) { const d = x - G.airX; u += Math.tanh(d / 2) * Math.exp(-Math.abs(d) / 9) * top * 0.7 * (0.8 + 0.3 * Math.sin(T * 1.9 + x)); }
   return u;
 }
-const P3HR = { angel: 0.52, altum: 0.62, discus: 0.42, pearl: 0.26, ram: 0.26, betta: 0.27, arowana: 0.15 };   // 体の高さの半分（全長に対して。ヒレも少し）
+const P3HR = { angel: 0.52, altum: 0.62, discus: 0.42, pearl: 0.26, ram: 0.26, betta: 0.27, arowana: 0.15, clown: 0.28, chromis: 0.27, butterfly: 0.37, hepatus: 0.29, ytang: 0.44 };   // 体の高さの半分（全長に対して。ヒレも少し）
 P3.T = 0;
 // 1コマ分：葉1枚ずつのしなり。ばね（もどる力）＋水の流れに押される力＋近くを泳ぐ魚（体が葉をよけさせ、まわりの水が葉を引っぱる）
 function p3dyn(t, G1, dt, live) {
@@ -12505,7 +12791,7 @@ function build(t) {
     }
     // 石
     for (const R of L.rocks) {
-      const kind = R.k === 'lava' ? 'lava' : R.k === 'river' ? 'river' : 'seiryu', K = P3SK[kind], ck = K.cell ? K.cell[0] : 'peb' + (R.seed % 16), c = P3.ST[ck]; if (!c) continue;
+      const kind = R.k === 'lava' ? 'lava' : R.k === 'river' ? 'river' : R.k === 'live' ? 'live' : 'seiryu', K = P3SK[kind], ck = K.cell ? K.cell[0] : 'peb' + (R.seed % 16), c = P3.ST[ck]; if (!c) continue;
       const q = sim.naturalWidth / 2048, rect = [c[0] * q / sim.naturalWidth, c[1] * q / sim.naturalHeight, c[2] * q / sim.naturalWidth, c[3] * q / sim.naturalHeight];
       const col = K.col[R.seed % K.col.length].map(v => v / 255 * 1.05), mean = meanOf(sim, c[0] * q, c[1] * q, c[2] * q, c[3] * q);
       add(rockMesh(G, R, kind), { k: 2, col, rect, mean, cm: K.cm[0] * (kind === 'river' ? 1 : clamp(R.w / 11, 0.8, 1.35)), box: 1 });
@@ -12516,8 +12802,8 @@ function build(t) {
     if (t.filter === 'sump') { const m = Mesh(); boxMesh(m, G.w - 11, G.subAt(G.w - 6, G.d - 4), G.d - 9, G.w - 0.3, G.h - 0.5, G.d - 0.3); add(m, { k: 3, col: [0.06, 0.06, 0.07] }); }
     else if (t.filter === 'sponge') { const m = Mesh(), x = G.spongeX, z = G.d - 3.2, y0 = G.subAt(x, z); cylMesh(m, x, z, y0, y0 + 9, 2.6); add(m, { k: 3, col: [0.16, 0.16, 0.15] }); const m2 = Mesh(); cylMesh(m2, x, z, y0 + 9, G.yW + 1, 0.5); add(m2, { k: 3, col: [0.7, 0.75, 0.75] }); }
     else {
-      const x = t.filter === 'canister' ? G.w - 5 : G.outX + 5.5, z = G.d - 1.3, yb = G.subAt(x, z) + 3, m = Mesh();
-      cylMesh(m, x, z, yb, G.h + 1, t.filter === 'canister' ? 0.45 : 0.7); add(m, { k: 3, col: t.filter === 'canister' ? [0.72, 0.8, 0.8] : [0.1, 0.1, 0.1] });
+      const x = filterLook(t.filter) === 'canister' ? G.w - 5 : G.outX + 5.5, z = G.d - 1.3, yb = G.subAt(x, z) + 3, m = Mesh();
+      const cn = filterLook(t.filter) === 'canister'; cylMesh(m, x, z, yb, G.h + 1, cn ? 0.45 : 0.7); add(m, { k: 3, col: cn ? [0.72, 0.8, 0.8] : [0.1, 0.1, 0.1] });
       if (t.filter === 'hang') { const b = Mesh(); boxMesh(b, G.outX - 6, G.h - 13, G.d + 0.4, G.outX + 8, G.h + 2, G.d + 7); add(b, { k: 3, col: [0.22, 0.22, 0.23] }); const q = Mesh(); boxMesh(q, G.outX - 5, G.h - 1.2, G.d - 2.6, G.outX + 5, G.h + 1.6, G.d + 0.4); add(q, { k: 3, col: [0.22, 0.22, 0.23] }); }
       if (t.filter === 'top') { const b = Mesh(); boxMesh(b, 1, G.h + 0.3, 1, G.w - 1, G.h + 7, G.d - 1); add(b, { k: 3, col: [0.15, 0.15, 0.16] }); }
     }
@@ -12865,7 +13151,7 @@ window.v360auto = function () { V360.cam.auto = !V360.cam.auto; V360.cam.idle = 
 // ============================================================================
 // game.html：セーブ・時計・天気・画面・手入れ・お店・魚の一覧・図鑑・設定・コイン連携・起動
 // ============================================================================
-const GAME_VERSION = 'v0.10.1';
+const GAME_VERSION = 'v0.11.0';
 const GAME_TITLE = 'おてんきアクアリウム';
 const SAVE_KEY = 'aqua_save';
 const ID_KEY = 'aqua_id';
@@ -13153,6 +13439,7 @@ function tankMark(t) {
   if (t.T < lo || t.T > hi) return '🌡️';
   if (t.o2 < 3.6) return '😮';
   if (live.reduce((n, f) => n + f.full, 0) / live.length < 25) return '🍤';
+  if (t.salt && (sgOf(salOf(t)) > 1.0265 || sgOf(salOf(t)) < 1.0185)) return '🧂';
   return '';
 }
 function renderTankTabs() {
@@ -13208,6 +13495,7 @@ function moveFishTo(id, i) {
   const f = S.tank.fish.find(x => x.id === id);
   const to = tankAt(i);
   if (!f || f.dead || !to || to === S.tank) return;
+  if (!waterOk(to, f.sp)) { toast(to.salt ? '🌊 その水槽は海水です。淡水の魚はうつせません' : '💧 その水槽は淡水です。海の魚はうつせません', 4000); return; }
   S.tank.fish = S.tank.fish.filter(x => x !== f); ANIM.delete(id);
   f.stress = Math.max(f.stress || 0, 35);
   addFish(to, f);
@@ -13587,7 +13875,7 @@ function renderStatus() {
   };
   document.getElementById('status').innerHTML = `
     <div id="st-head">
-      <span>${S.tankN > 1 ? `${S.cur + 1}番 ` : ''}${tk.name}</span><span class="sub">${days}日目 ・ 🐟${live.length}匹${dead.length ? ` ・ <b style="color:#ff8b7a">🪦${dead.length}</b>` : ''}</span>
+      <span>${S.tankN > 1 ? `${S.cur + 1}番 ` : ''}${tk.name}</span><span class="sub">${t.salt ? '🌊海水 ・ ' : ''}${days}日目 ・ 🐟${live.length}匹${dead.length ? ` ・ <b style="color:#ff8b7a">🪦${dead.length}</b>` : ''}</span>
       <span id="st-lv">Lv.${level()}</span>
     </div>
     <div class="gauges">
@@ -13600,7 +13888,7 @@ function renderStatus() {
       ${chip('NH₃', lt && lt.nh, 0, v => v >= 1 ? 2 : v >= 0.25 ? 1 : 0, v => v.toFixed(v < 1 ? 2 : 1))}
       ${chip('NO₂', lt && lt.no2, 0, v => v >= 1 ? 2 : v >= 0.3 ? 1 : 0, v => v.toFixed(v < 1 ? 2 : 1))}
       ${chip('NO₃', lt && lt.no3, 0, v => v >= 80 ? 2 : v >= 40 ? 1 : 0, v => Math.round(v))}
-      ${chip('pH', lt && lt.ph, 0, v => v < 6 || v > 7.9 ? 2 : v < 6.4 || v > 7.6 ? 1 : 0, v => v.toFixed(1))}
+      ${chip('pH', lt && lt.ph, 0, t.salt ? v => v < 7.6 || v > 8.7 ? 2 : v < 7.9 || v > 8.4 ? 1 : 0 : v => v < 6 || v > 7.9 ? 2 : v < 6.4 || v > 7.6 ? 1 : 0, v => v.toFixed(1))}
       ${elecChip()}
     </div>`;
 }
@@ -13659,7 +13947,7 @@ function renderAdvice() {
   if (live.length) { lo = Math.max(...live.map(f => SPECIES[f.sp].tOk[0])); hi = Math.min(...live.map(f => SPECIES[f.sp].tOk[1])); }
   if (dead.length) msg = `🪦 ${fishName(dead[0])}が死んでいます。🥅 あみですくってあげてください`;
   else if (S.elec && S.elec.bal <= 0 && t.T < t.set - 0.3) msg = '⚡ 電気代が切れて、ヒーターが止まっています！（下の ⚡ からチャージ）';
-  else if (live.length && t.o2 < 3.6) msg = '😮 魚が水面で口をパクパクしています（酸素が足りない）';
+  else if (live.length && t.o2 < 3.6) msg = '😮 魚が水面で口をパクパクしています（酸素が足りない。エアーポンプが効きます）';
   else if (live.length && t.T < lo) msg = `🥶 水温が低すぎます（${t.T.toFixed(1)}℃）`;
   else if (live.length && t.T > hi) msg = `🥵 水温が高すぎます（${t.T.toFixed(1)}℃）`;
   else if (S.elec && S.elec.bal > 0 && elecStat().days < 1.5) msg = `⚡ ヒーターの電気代が残りわずか（あと${elecLeftText(elecStat().days)}）`;
@@ -13667,8 +13955,11 @@ function renderAdvice() {
   else if (live.some(f => f.ich > 10)) msg = '⚪ 体に白い点がついている魚がいます（白点病かも）';
   else if (live.some(f => f.rot > 15)) msg = '🩹 ヒレがとけている魚がいます（尾ぐされ病かも）';
   else if (tankUse(t) > 1.05) msg = '🐟 魚が多すぎます。売るか、大きな水槽に';
+  else if (live.length && S.lastTest && (S.lastTest.cur == null || S.lastTest.cur === S.cur) && nowH() - S.lastTest.H < 72 && S.lastTest.no3 > (live.some(f => SPECIES[f.sp].nitrateSens) ? 50 : 70)) msg = `🧪 硝酸塩がたまっています（NO₃ ${Math.round(S.lastTest.no3)}）。💧 水かえを多めに（大きな魚はフンが多い）`;
   else if (live.length && live.reduce((s, f) => s + f.full, 0) / live.length < 25) msg = '🍤 魚がおなかをすかせています';
   else if (boxableFry(t).length && live.some(f => !isFry(f) && f.L > 2.5 && !SPECIES[f.sp].crit)) msg = S.gear.box && t.boxOn !== false ? `📦 稚魚${boxableFry(t).length}匹が水槽にいます（🐟 魚 の一覧から産卵箱へ）` : '🐣 稚魚が親に食べられるかも（お店の「器具」の 📦 産卵箱で守れます）';
+  else if (t.salt && sgOf(salOf(t)) > 1.0255) msg = `🧂 水がこくなっています（比重 ${sgOf(salOf(t)).toFixed(3)}）。💧 水かえで真水を足しましょう`;
+  else if (t.salt && sgOf(salOf(t)) < 1.0195) msg = `🧂 水がうすくなっています（比重 ${sgOf(salOf(t)).toFixed(3)}）。人工海水で水かえを`;
   else if (t.lvl < 0.85) msg = '💧 水がだいぶ減っています（水かえで足せます）';
   else if (t.dirt > 75) msg = '🧹 フィルターがつまってきました（用品→ろ過そうじ）';
   else if (t.alg.glass > 45) msg = '🧽 ガラスにコケがついてきました';
@@ -13712,11 +14003,14 @@ function openWater() {
   const t = S.tank;
   const has = (S.inv.dechlor || 0) > 0;
   const tap = tapTemp(nowH());
+  const sea = !!t.salt, sg = sea ? sgOf(salOf(t)) : 0, gone = Math.round((1 - t.lvl) * TANKS[t.size].L);
   openModal(`<h2>💧 水かえ</h2>
     <div class="note">古い水をぬいて、新しい水を入れます。よごれ（硝酸塩など）が減り、減った水も元にもどります。いちどに半分以上かえると、魚がびっくりします。</div>
-    <div class="row"><label>かえる量</label><select id="wc-amt"><option value="0.1">1/10（足し水）</option><option value="0.25">1/4</option><option value="0.33" selected>1/3</option><option value="0.5">1/2</option></select></div>
+    ${sea ? `<div class="note">🌊 海水の水槽：ぬいた水のぶんは<b>人工海水</b>を入れます。蒸発で減った水（今 ${gone}L）は<b>真水</b>で足します（塩は蒸発しないので）。<br>今の比重 <b>${sg.toFixed(3)}</b>（めやす 1.020〜1.025）${sg > 1.0255 ? '　⚠️ こすぎます。真水を足しましょう' : sg < 1.0195 ? '　⚠️ うすすぎます。人工海水で水かえを' : ''}</div>` : ''}
+    <div class="row"><label>かえる量</label><select id="wc-amt">${sea ? '<option value="0">減った水を真水で足すだけ</option>' : ''}<option value="0.1">1/10（足し水）</option><option value="0.25">1/4</option><option value="0.33" selected>1/3</option><option value="0.5">1/2</option></select></div>
     <label class="chk"><input type="checkbox" id="wc-dc" ${has ? 'checked' : 'disabled'}> カルキ抜きを入れる（のこり${S.inv.dechlor || 0}回）</label>
     <label class="chk"><input type="checkbox" id="wc-tm" checked> お湯をまぜて温度を合わせる（水道水は今${tap.toFixed(0)}℃）</label>
+    ${sea ? `<label class="chk"><input type="checkbox" id="wc-ss" ${(S.inv.salt || 0) > 0 ? 'checked' : 'disabled'}> 🧂 人工海水の素を使う（のこり${S.inv.salt || 0}L分・水槽は${TANKS[t.size].L}L）</label>` : ''}
     ${S.gear.vacuum ? '<label class="chk"><input type="checkbox" id="wc-vc" checked> 底砂クリーナーで底のよごれもすう</label>' : ''}
     ${has ? '' : '<div class="note" style="color:#ffb4a0">⚠️ カルキ抜きがありません。水道水の塩素で魚とバクテリアが傷つきます。</div>'}
     <button class="big" onclick="doWaterUI()">💧 水をかえる</button>
@@ -13729,13 +14023,20 @@ function doWaterUI() {
   const tm = document.getElementById('wc-tm').checked;
   const vc = !!(document.getElementById('wc-vc') && document.getElementById('wc-vc').checked);
   if (dc) S.inv.dechlor--;
-  const r = doWaterChange(t, p, { dechlor: dc, match: tm, vacuum: vc }, nowH());
+  // 海水：入れかえる水の量だけ人工海水の素を使う（足りないぶんは真水になる）
+  let ssK = 0;
+  if (t.salt && p > 0 && document.getElementById('wc-ss') && document.getElementById('wc-ss').checked) {
+    const need = Math.ceil(TANKS[t.size].L * p), use = Math.min(need, S.inv.salt || 0);
+    S.inv.salt = (S.inv.salt || 0) - use; ssK = use / need;
+  }
+  const r = doWaterChange(t, p, { dechlor: dc, match: tm, vacuum: vc, seaSalt: ssK }, nowH());
   S.xp = (S.xp || 0) + 3;
   FOOD = FOOD.filter(f => f.state !== 'bottom' || Math.random() > p);
   closeModal(); save(); renderAll();
   let msg = '💧 水をかえました';
   if (r.chlorine) msg = '⚠️ カルキの入った水で、魚のエラが傷つきました';
   else if (r.shock > 2) msg = `⚠️ 水温が${r.shock.toFixed(1)}℃も変わり、魚がびっくりしています`;
+  if (t.salt) msg += `（比重 ${sgOf(salOf(t)).toFixed(3)}）` + (p > 0 && ssK < 1 ? '　⚠️ 人工海水の素が足りず、水がうすくなりました' : '');
   toast(msg, 4000);
   tick(); renderAll();
 }
@@ -13763,6 +14064,7 @@ function testTable(lt) {
     <div class="trow"><b>NO₂</b>${sw(lt.no2, TEST_STEPS.no2, ['#f6f4f0', '#f6dce6', '#f0c0d4', '#e898bc', '#d86aa0', '#c04888'])}</div>
     <div class="trow"><b>NO₃</b>${sw(lt.no3, TEST_STEPS.no3, ['#f6f2ea', '#f6dcd4', '#f0bcb4', '#e89090', '#d86070', '#b83c58'])}</div>
     <div class="trow"><b>pH</b>${sw(lt.ph, TEST_STEPS.ph, ['#f0c040', '#e8b030', '#d8a838', '#b0a840', '#80a050', '#508c70'])}</div>
+    ${lt.sg ? `<div class="trow"><b>比重</b><span style="font-weight:900; ${lt.sg > 1.0255 || lt.sg < 1.0195 ? 'color:#ffb4a0;' : ''}">${lt.sg.toFixed(3)}</span><small style="margin-left:6px; color:var(--sub);">（海の水のこさ。めやす 1.020〜1.025・pH ${lt.ph.toFixed(1)}）</small></div>` : ''}
   </div>`;
 }
 function doTestUI() {
@@ -13770,7 +14072,7 @@ function doTestUI() {
   S.inv.test--;
   const v = testValues(S.tank);
   // 試験紙はおおよそ：少しだけぶれる
-  S.lastTest = { H: nowH(), nh: v.nh * (0.9 + Math.random() * 0.2), no2: v.no2 * (0.9 + Math.random() * 0.2), no3: v.no3 * (0.9 + Math.random() * 0.2), ph: v.ph + (Math.random() - 0.5) * 0.1, T: v.T };
+  S.lastTest = { H: nowH(), cur: S.cur, nh: v.nh * (0.9 + Math.random() * 0.2), no2: v.no2 * (0.9 + Math.random() * 0.2), no3: v.no3 * (0.9 + Math.random() * 0.2), ph: v.ph + (Math.random() - 0.5) * 0.1, T: v.T, sg: v.sg ? v.sg + (Math.random() - 0.5) * 0.0006 : null };
   S.xp = (S.xp || 0) + 1;
   save(); renderAll(); openTest();
 }
@@ -13910,7 +14212,7 @@ function openFish(id, fromNet) {
     </div>
     <div class="note">${fishCondition(f)}</div>
     <div class="row"><label>名前</label><input id="fc-name" maxlength="10" value="${esc(f.name || '')}" placeholder="${esc(fishName(f))}"><button class="mini" onclick="renameFish(${f.id})">つける</button></div>
-    ${S.tankN > 1 && !f.dead ? `<div class="row" style="flex-wrap:wrap; gap:4px;"><label>🫙 うつす</label>${allTanks().filter(x => x.t !== S.tank).map(x => `<button class="mini" onclick="moveFishTo(${f.id}, ${x.i})">${x.i + 1}番（${TANKS[x.t.size].name}）</button>`).join('')}</div>` : ''}
+    ${S.tankN > 1 && !f.dead ? `<div class="row" style="flex-wrap:wrap; gap:4px;"><label>🫙 うつす</label>${allTanks().filter(x => x.t !== S.tank).map(x => `<button class="mini" ${waterOk(x.t, f.sp) ? '' : 'disabled'} onclick="moveFishTo(${f.id}, ${x.i})">${x.i + 1}番（${x.t.salt ? '🌊' : ''}${TANKS[x.t.size].name}）</button>`).join('')}</div>` : ''}
     ${!SPECIES[f.sp].crit && (f.boxed || f.L < 1.4) ? (S.gear.box && t.boxOn !== false ? `<button class="big sub" onclick="boxToggle(${f.id})">${f.boxed ? '🐟 産卵箱から水槽に出す' : '📦 産卵箱に入れる'}</button>` : `<div class="note">🐣 稚魚は大人の魚に食べられたり、フィルターにすいこまれたりします。お店の「器具」の 📦 産卵箱（🪙${GEAR.box.price}）で守れます。</div>`) : ''}
     ${val > 0 ? `<button class="big sub" onclick="askSell(${f.id})">🏪 お店に引き取ってもらう（🪙${val.toLocaleString()}）</button>` : '<div class="note">まだ小さいので、お店に引き取ってもらえません（大人の半分の大きさから）。</div>'}
     <button class="close" onclick="closeModal()">閉じる</button>`);
@@ -13963,7 +14265,7 @@ function openFishList() {
   const fry = aliveFish(t).filter(f => isFry(f)).length;
   const use = tankUse(t);
   openModal(`<h2>🐟 魚たち（${aliveFish(t).length}匹）</h2>
-    <div class="note">定員 ${Math.round(use * 100)}%（${TANKS[t.size].name}・水${TANKS[t.size].L}L）。魚は育つと場所をとります。${use > 1 ? '<b style="color:#ffb4a0">定員オーバーです。</b>' : ''}${fry ? ` 稚魚 ${fry}匹（育つと売れます）。` : ''}</div>
+    <div class="note">定員 ${Math.round(use * 100)}%（${TANKS[t.size].name}・水${TANKS[t.size].L}L）。魚は育つと場所をとります。体の大きな魚（エンゼル・ディスカス・アロワナなど）はフンが多いので、定員を多く使います。${use > 1 ? '<b style="color:#ffb4a0">定員オーバーです。</b>' : ''}${fry ? ` 稚魚 ${fry}匹（育つと売れます）。` : ''}</div>
     ${boxableFry(t).length ? (S.gear.box && t.boxOn !== false ? `<button class="big sub" onclick="boxAll()">📦 稚魚${boxableFry(t).length}匹を産卵箱に入れる</button>` : `<div class="note">🐣 稚魚は親に食べられることがあります。お店の「器具」の 📦 産卵箱（🪙${GEAR.box.price}）で守れます。</div>`) : ''}
     ${bornSell.length ? `<button class="big sub" onclick="sellBorn()">🏪 この水槽で生まれた魚をまとめて引き取ってもらう（${bornSell.length}匹・🪙${bornSum.toLocaleString()}）</button><div class="note">名前をつけた魚は残ります。</div>` : ''}
     <div id="fl-list">${list.map(f => `<div class="item fish ${f.dead ? 'deadf' : ''}" onclick="${f.dead ? `showFarewell(S.tank.fish.find(x=>x.id===${f.id}))` : `openFish(${f.id})`}">
@@ -14019,20 +14321,23 @@ function openShop(tab) {
   const tabs = [['fish', '🐟 魚'], ['plant', '🌿 水草'], ['deco', '🪵 飾り'], ['gear', '🔧 器具'], ['item', '🧴 用品']];
   let body = '';
   if (shopTab === 'fish') {
-    const stock = shopStock();
     const t = S.tank;
+    // この水槽の水（淡水・海水）で飼える魚を先に。飼えない魚はうしろにまとめる
+    const stock = shopStock().map((f, i) => [f, i]).sort((a, b) => (waterOk(t, b[0].sp) - waterOk(t, a[0].sp)) || a[1] - b[1]).map(x => x[0]);
+    const ngAt = stock.findIndex(f => !waterOk(t, f.sp));
     body = `<div class="note">きょうの入荷です（毎日かわります）。1匹ずつ模様がちがいます。定員：今${Math.round(tankUse(t) * 100)}%。<br>新しい魚は病気を持っていることもあります。</div>
-      ${stock.map(f => {
-        const after = Math.round(tankUse(t, fishSpace(f) * f.Lmax / f.L) * 100);
+      ${stock.map((f, i) => {
+        const after = Math.round(tankUse(t, fishSpace(f, f.Lmax, t)) * 100);
         const vName = (SPECIES[f.sp].varieties.find(v => v[0] === f.v) || [, ''])[1];
-        return `<div class="item fish"><canvas width="150" height="84" data-shop="${f.shopKey}"></canvas>
-        <div class="tx"><b>${SPECIES[f.sp].name}${SPECIES[f.sp].sexed ? (f.sex === 'f' ? ' ♀' : ' ♂') : ''}</b>${vName}・${f.L.toFixed(1)}cm・評価${grade(f)}<br>大人になると定員${after}%</div>
-        <button ${S.coins >= f.price ? '' : 'disabled'} onclick="buyFish('${f.shopKey}')">🪙${f.price.toLocaleString()}</button></div>`;
+        const ok = waterOk(t, f.sp), sea = SPECIES[f.sp].sea;
+        return `${i === ngAt ? `<h3 style="margin:14px 0 4px; font-size:14px;">${t.salt ? '💧 淡水の魚（この海水の水槽では飼えません）' : '🌊 海の魚（海水の水槽で飼えます）'}</h3>` : ''}<div class="item fish"><canvas width="150" height="84" data-shop="${f.shopKey}"></canvas>
+        <div class="tx"><b>${sea ? '🌊 ' : ''}${SPECIES[f.sp].name}${SPECIES[f.sp].sexed ? (f.sex === 'f' ? ' ♀' : ' ♂') : ''}</b>${vName}・${f.L.toFixed(1)}cm・評価${grade(f)}<br>${ok ? `大人になると定員${after}%` : `<span style="color:#ffb4a0;">${sea ? '海の魚です。海水の水槽で飼えます（🔧 器具の「🌊 水」）' : '淡水の魚です（この水槽は海水）'}</span>`}</div>
+        <button ${S.coins >= f.price && ok ? '' : 'disabled'} onclick="buyFish('${f.shopKey}')">🪙${f.price.toLocaleString()}</button></div>`;
       }).join('')}
       ${SPECIES_ORDER.some(k => SPECIES[k].unlock > level()) ? `<div class="note">🔒 Lv が上がると入荷します：${SPECIES_ORDER.filter(k => SPECIES[k].unlock > level()).map(k => `${SPECIES[k].name.replace('（オス）', '')}（Lv${SPECIES[k].unlock}）`).join('・')}。Lv は魚と過ごした日・赤ちゃん・売った数で上がります。</div>` : ''}
       <div class="note">高い魚（アルタムエンゼル・インペリアルゼブラプレコ・アジアアロワナ）は、入荷しない日もあります。</div>`;
   } else if (shopTab === 'plant') {
-    body = PLANT_ORDER.map(k => { const p = PLANTS[k]; return `<div class="item"><div class="ic">🌿</div><div class="tx"><b>${p.name}</b>${p.desc}</div><button ${S.coins >= p.price ? '' : 'disabled'} onclick="buyPlant('${k}')">🪙${p.price}</button></div>`; }).join('');
+    body = (S.tank.salt ? '<div class="note" style="color:#ffb4a0">🌊 この水槽は海水です。海の水では水草はとけてしまうので、淡水の水槽で育てましょう。</div>' : '') + PLANT_ORDER.map(k => { const p = PLANTS[k]; return `<div class="item"><div class="ic">🌿</div><div class="tx"><b>${p.name}</b>${p.desc}</div><button ${S.coins >= p.price && !S.tank.salt ? '' : 'disabled'} onclick="buyPlant('${k}')">🪙${p.price}</button></div>`; }).join('');
     // 売れる水草があるときは、いちばん上に
     body = S.tank.plants.some(plantReady) ? plantSellHtml() + body : body + plantSellHtml();
   } else if (shopTab === 'deco') {
@@ -14049,7 +14354,7 @@ function openShop(tab) {
     body += TANK_ORDER.filter(k => k !== 't30').map(k => { const d = TANKS[k], n = ownCount('tanks', k); return `<div class="item"><div class="ic">🫙</div><div class="tx"><b>${d.name}${n ? `（${n}つ持っている）` : ''}</b>${d.w}×${d.d}×${d.h}cm・水${d.L}L・ヒーター${d.heater}W${d.note ? '・' + d.note : ''}</div><button ${S.coins < d.price ? 'disabled' : ''} onclick="buyOwned('tanks','${k}',${d.price})">🪙${d.price.toLocaleString()}</button></div>`; }).join('');
     body += Object.keys(FILTERS).filter(k => k !== 'hang').map(k => { const d = FILTERS[k], n = ownCount('filters', k); return `<div class="item"><div class="ic">🌀</div><div class="tx"><b>${d.name}${n ? `（${n}つ持っている）` : ''}</b>${d.desc}</div><button ${S.coins < d.price ? 'disabled' : ''} onclick="buyOwned('filters','${k}',${d.price})">🪙${d.price.toLocaleString()}</button></div>`; }).join('');
     body += `<div class="item"><div class="ic">🌡️</div><div class="tx"><b>${HEATERS.adj.name}${ownCount('heaters', 'adj') ? `（${ownCount('heaters', 'adj')}つ持っている）` : ''}</b>${HEATERS.adj.desc}</div><button ${S.coins < HEATERS.adj.price ? 'disabled' : ''} onclick="buyOwned('heaters','adj',${HEATERS.adj.price})">🪙${HEATERS.adj.price.toLocaleString()}</button></div>`;
-    body += GEAR_ORDER.map(k => { const d = GEAR[k], own = S.gear[k]; return `<div class="item"><div class="ic">${{ box: '📦', air: '🫧', fan: '🌬️', lid: '🪟', led2: '💡', feeder: '⏲️', vacuum: '🧹' }[k]}</div><div class="tx"><b>${d.name}</b>${d.desc}</div><button ${own || S.coins < d.price ? 'disabled' : ''} onclick="buyGear('${k}')">${own ? '持っている' : '🪙' + d.price.toLocaleString()}</button></div>`; }).join('');
+    body += GEAR_ORDER.map(k => { const d = GEAR[k], own = S.gear[k]; return `<div class="item"><div class="ic">${{ box: '📦', air: '🫧', fan: '🌬️', lid: '🪟', led2: '💡', feeder: '⏲️', vacuum: '🧹', skimmer: '🌊' }[k]}</div><div class="tx"><b>${d.name}</b>${d.desc}</div><button ${own || S.coins < d.price ? 'disabled' : ''} onclick="buyGear('${k}')">${own ? '持っている' : '🪙' + d.price.toLocaleString()}</button></div>`; }).join('');
     body += Object.keys(BACKS).filter(k => k !== 'black').map(k => { const d = BACKS[k], own = S.owned.backs[k]; return `<div class="item"><div class="ic">🖼️</div><div class="tx"><b>${d.name}</b>水槽のうしろの色</div><button ${own || S.coins < d.price ? 'disabled' : ''} onclick="buyOwned('backs','${k}',${d.price})">${own ? '持っている' : '🪙' + d.price.toLocaleString()}</button></div>`; }).join('');
   } else {
     body = ITEM_ORDER.map(k => { const d = ITEMS[k]; return `<div class="item"><div class="ic">${d.icon}</div><div class="tx"><b>${d.name}（${d.n}回分）・のこり${S.inv[k] || 0}</b>${d.desc}</div><button ${S.coins >= d.price ? '' : 'disabled'} onclick="buyItem('${k}')">🪙${d.price}</button></div>`; }).join('');
@@ -14068,8 +14373,9 @@ function buyFish(key) {
   if (!f || S.coins < f.price) return;
   const t = S.tank;
   const d = SPECIES[f.sp];
+  if (!waterOk(t, f.sp)) { toast(d.sea ? '🌊 海の魚は、海水の水槽で飼えます（🔧 器具の「🌊 水」）' : '💧 淡水の魚は、海水の水槽では飼えません', 4000); return; }
   const warn = [];
-  const after = tankUse(t, fishSpace(f));
+  const after = tankUse(t, fishSpace(f, 0, t));
   if (after > 1) warn.push('定員オーバーになります');
   if (d.oneMale && aliveFish(t).some(x => x.sp === f.sp)) warn.push(`${d.name.replace('（オス）', '')}どうしは、はげしくけんかします`);
   if (d.jumper && !S.gear.lid) warn.push('ジャンプがとくいです。ガラスぶたがないと飛び出してしまいます');
@@ -14384,6 +14690,7 @@ function drawDecoSel(g, ts) {
   g.restore();
 }
 function buyPlant(k) {
+  if (S.tank.salt) { toast('🌊 海の水では、水草はとけてしまいます（淡水の水槽で育てましょう）', 4000); return; }
   const d = PLANTS[k];
   if (S.coins < d.price) return;
   S.coins -= d.price;
@@ -14464,12 +14771,47 @@ function openGear() {
     <div class="note">ろ過を入れかえると、新しいろ材にはバクテリアがいません（しばらく水がよごれやすい）。</div>
     <div class="row"><label>🫙 水槽</label>${sel('gr-tank', TANK_ORDER.filter(k => k === t.size || freeCount('tanks', k, t) > 0), t.size, k => TANKS[k].name + spare('tanks', k))}</div>
     <div class="row"><label>🖼️ 背景</label>${sel('gr-back', Object.keys(own.backs), t.back, k => BACKS[k].name)}</div>
+    ${SEA_ON || t.salt ? `<div class="row"><label>🌊 水</label><b style="flex:1;">${t.salt ? `海水（比重 ${sgOf(salOf(t)).toFixed(3)}）` : '淡水'}</b><button class="mini" onclick="openSeaSwitch()">${t.salt ? '淡水にもどす' : '海水にする'}</button></div>` : ''}
     ${S.gear.air ? `<label class="chk"><input type="checkbox" id="gr-air" ${t.airOn ? 'checked' : ''}> 🫧 エアーポンプ</label>` : ''}
     ${S.gear.fan ? `<label class="chk"><input type="checkbox" id="gr-fan" ${t.fanOn ? 'checked' : ''}> 🌬️ 冷却ファン</label>` : ''}
     ${S.gear.feeder ? `<label class="chk"><input type="checkbox" id="gr-feed" ${t.feederOn ? 'checked' : ''}> ⏲️ 自動えさやり（朝8時・夕方6時）</label>` : ''}
     ${S.gear.box ? `<label class="chk"><input type="checkbox" id="gr-box" ${t.boxOn !== false ? 'checked' : ''}> 📦 産卵箱をつける（右手前の水面。稚魚が入ります）</label>` : ''}
     <button class="big" onclick="saveGear()">決める</button>
     <button class="close" onclick="closeModal()">閉じる</button>`);
+}
+// 🌊 海水の水槽にする・淡水にもどす（生きものがいないときだけ）。海水は人工海水の素を水槽の水の量だけ使う
+function seaNeed(t) { return Math.ceil(TANKS[t.size].L); }
+function openSeaSwitch() {
+  const t = S.tank, live = aliveFish(t), toSea = !t.salt, need = seaNeed(t), has = S.inv.salt || 0;
+  const bad = [];
+  if (t.fish.some(f => f.dead)) bad.push('死んだ魚がいます。🥅 あみですくってからにしましょう');
+  if (live.length) bad.push(`生きものが${live.length}匹います。ほかの水槽にうつすか、お店に引き取ってもらってからにしましょう（水の塩分が急に変わると死んでしまいます）`);
+  if (toSea && has < need) bad.push(`人工海水の素が ${need}L分 いります（のこり${has}L分）。お店の「🧴 用品」で買えます`);
+  if (!toSea && (S.inv.dechlor || 0) <= 0) bad.push('カルキ抜きがいります');
+  openModal(`<h2>🌊 ${toSea ? '海水の水槽にする' : '淡水にもどす'}</h2>
+    <div class="note">${toSea ? '水をぜんぶぬいて、人工海水の素で作った海の水（比重 1.023）を入れます。' : '海の水をぜんぶぬいて、カルキ抜きをした水道水を入れます。'}</div>
+    <ul class="rep">
+      ${toSea ? `<li>🧂 人工海水の素を ${need}L分 使います（のこり${has}L分）</li>
+      <li>🦠 淡水のバクテリアは、海の水では働きません。立ち上げからやりなおし（バクテリア剤を入れて、魚は少しずつ）</li>
+      ${t.plants.length ? `<li>🌿 水草${t.plants.length}株は、海の水ではとけてしまうので、ぬきます</li>` : ''}
+      <li>🪸 ライブロック（ろ過の主役）・🏖️ サンゴ砂・🌊 プロテインスキマーがあると、海の魚が元気にくらせます（お店の「🪵 飾り」「🔧 器具」）</li>
+      <li>💧 水が蒸発しても塩は残るので、水がこくなります。減った水は<b>真水</b>で足しましょう（💧 水かえ）</li>` : `<li>🦠 海のバクテリアは、淡水では働きません。立ち上げからやりなおし</li>`}
+    </ul>
+    ${bad.length ? `<div class="note" style="color:#ffb4a0">${bad.map(b => '⚠️ ' + b).join('<br>')}</div>` : ''}
+    <button class="big" ${bad.length ? 'disabled' : ''} onclick="seaSwitch()">${toSea ? '🌊 海水にする' : '💧 淡水にもどす'}</button>
+    <button class="close" onclick="openGear()">もどる</button>`);
+}
+function seaSwitch() {
+  const t = S.tank, toSea = !t.salt;
+  if (t.fish.length) return;
+  if (toSea) { const need = seaNeed(t); if ((S.inv.salt || 0) < need) return; S.inv.salt -= need; }
+  else { if ((S.inv.dechlor || 0) <= 0) return; S.inv.dechlor--; }
+  tick();
+  setSea(t, toSea, nowH());
+  t.decoV = (t.decoV || 0) + 1;
+  G = null; LAYERS.clear(); ALG.c = null; ANIM.clear(); FOOD = []; BUBBLES = [];
+  closeModal(); save(); renderAll();
+  toast(toSea ? '🌊 海水の水槽になりました。バクテリア剤を入れて、魚は少しずつ入れましょう' : '💧 淡水の水槽にもどしました', 4500);
 }
 function saveGear() {
   const t = S.tank;
@@ -15445,7 +15787,7 @@ function sndPan(N, node, pan) {
 
 // 今の水槽から、鳴らす音の強さを決める
 function sndSource(t, gear) {
-  const f = t.filter, tk = TANKS[t.size], clean = clamp(1 - (t.dirt || 0) / 250, 0.2, 1);
+  const f = filterLook(t.filter), tk = TANKS[t.size], clean = clamp(1 - (t.dirt || 0) / 250, 0.2, 1);
   const fallCm = Math.max(0.3, tk.h - 0.2 - (tk.h - 1.8) * t.lvl);   // 受け皿から水面までの高さ（draw.html と同じ）
   const air = !!(gear && gear.air && t.airOn);
   return {
@@ -15705,7 +16047,7 @@ function openAdmin() {
     ${TEST.on ? `
     <div class="adm-sec"><h3>⏩ 時間</h3><div class="btns">${[1, 3, 6, 12, 24, 72, 168].map(h => `<button onclick="testAdvance(${h})">+${h < 24 ? h + '時間' : h / 24 + '日'}</button>`).join('')}</div></div>
     <div class="adm-sec"><h3>🌡️ 外の気温</h3><div class="btns"><button class="gray" onclick="testTemp(-1)">本物</button>${TEST_TEMPS.map((x, i) => `<button onclick="testTemp(${i})" ${TEST.wx && TEST.wx.t === x[1] ? 'style="outline:2px solid #fff"' : ''}>${x[0]}</button>`).join('')}</div></div>
-    <div class="adm-sec"><h3>💧 水</h3><div class="note">水温${t.T.toFixed(1)}℃ 部屋${(t._room || 0).toFixed(1)}℃ ・ NH₃ ${v.nh.toFixed(2)}（遊離${(t.tan * nh3Frac(t.ph, t.T)).toFixed(3)}）・ NO₂ ${v.no2.toFixed(2)} ・ NO₃ ${v.no3.toFixed(0)} ・ pH ${v.ph.toFixed(2)} ・ KH ${t.kh.toFixed(1)} ・ O₂ ${t.o2.toFixed(1)}/${o2Sat(t.T).toFixed(1)}<br>
+    <div class="adm-sec"><h3>💧 水</h3><div class="note">水温${t.T.toFixed(1)}℃ 部屋${(t._room || 0).toFixed(1)}℃ ・ NH₃ ${v.nh.toFixed(2)}（遊離${(t.tan * nh3Frac(t.ph, t.T, salOf(t))).toFixed(3)}）・ NO₂ ${v.no2.toFixed(2)} ・ NO₃ ${v.no3.toFixed(0)} ・ pH ${v.ph.toFixed(2)} ・ KH ${t.kh.toFixed(1)} ・ O₂ ${t.o2.toFixed(1)}/${o2Sat(t.T).toFixed(1)}<br>
       バクテリア A ${t.bacA.toFixed(3)} N ${t.bacN.toFixed(3)} / ${filterBioCap(t).toFixed(3)} ・ 食べ残し ${t.left.toFixed(0)}mg ・ 底のよごれ ${t.mulm.toFixed(0)} ・ にごり ${t.cloud.toFixed(2)} ・ コケ ${t.alg.glass.toFixed(0)}/${t.alg.diatom.toFixed(0)} ・ 定員 ${Math.round(tankUse(t) * 100)}%</div>
       <div class="btns"><button onclick="testWater('amm')">アンモニア＋</button><button onclick="testWater('no2')">亜硝酸＋</button><button onclick="testWater('no3')">硝酸塩＋</button><button onclick="testWater('o2')">酸欠</button><button onclick="testWater('cold')">水温−6</button><button onclick="testWater('hot')">水温＋6</button><button onclick="testWater('alg')">コケ＋</button><button onclick="testWater('cloud')">にごり＋</button><button onclick="testWater('lvl')">水が減る</button><button onclick="testWater('cycle')">バクテリア満タン</button><button class="gray" onclick="testWater('clean')">きれいにする</button></div>
       <div class="note">⚡ ヒーターの電気代：残り 🪙${S.elec ? Math.floor(S.elec.bal) : '-'}${S.elec && S.elec.auto ? '（自動チャージ）' : ''}</div><div class="btns"><button onclick="testElec(0)">電気代を0に</button><button onclick="testElec(20)">電気代を🪙20に</button></div></div>
