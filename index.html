@@ -10704,7 +10704,7 @@ uniform vec3 uP0, uP1, uP2; uniform vec2 uRd;   // ひげ
 uniform vec3 uRt, uAx, uCh; uniform vec4 uPc;   // 胸びれ：つけ根（u・高さ・左右）・向き・はばの向き（前後・上下・左右）／長さ・広がり・曲がり・形
 uniform vec4 uEy;                          // 目：u・高さ・大きさ・左右
 uniform int uPart;
-out vec3 vN, vT, vD, vW; out vec2 vR, vS;
+out vec3 vN, vT, vD, vW; out vec2 vR, vS, vI;
 vec4 PF(float u) { float x = sqrt(clamp(u, 0.0, 1.0)) * 255.0; int i = int(min(x, 254.0)); return mix(texelFetch(uPf, ivec2(i, 0), 0), texelFetch(uPf, ivec2(i + 1, 0), 0), x - float(i)); }
 vec4 SP(float u) { float x = clamp((u - uSr.x) * uSr.y, 0.0, ${F3N - 1}.0 - 0.001); int i = int(x); return mix(uSp[i], uSp[i + 1], x - float(i)); }
 vec4 SQ(float u) { float x = clamp((u - uSr.x) * uSr.y, 0.0, ${F3N - 1}.0 - 0.001); int i = int(x); return mix(uSq[i], uSq[i + 1], x - float(i)); }
@@ -10773,12 +10773,15 @@ void main() {
   vec3 n = uPart == 5 ? Pu : cross(Pu, Pv);
   vN = n / max(length(n), 1e-9); vT = normalize(Pu + 1e-9); vD = -uU; vW = P; if (uPart == 4) vN *= uEy.w;
   if (uPart == 0) { vec4 s = SP(a.x); vec2 m = normalize(s.wz); vec3 ax = (uF * s.x + uS * s.y - uU * (PF(a.x).x + PF(a.x).y) * 0.5) * uSL; if (dot(vN, P - ax) < 0.0) vN = -vN; }
+  // 写真を読む場所を、背と腹のふちから少し内がわへ（vI）：写真のふちは丸い体が横へ回りこむので暗い。正面・上から見ると、そこがまん中の線に見えた
+  vI = vR; if (uPart == 0) { vec4 pf = PF(vR.x); float c0 = (pf.x + pf.y) * 0.5; vI.y = c0 + (vR.y - c0) * 0.93; }
   vec2 q = vec2(dot(uMx, P), dot(uMy, P));
   gl_Position = vec4((q.x - uCell.x) / uCell.z, -(q.y - uCell.y) / uCell.w, clamp(-dot(P, uE) / (uSL * 4.0), -0.99, 0.99), 1.0);
 }`;
 const F3FS = `#version 300 es
 precision highp float; precision highp int; precision highp sampler2DArray;
-in vec3 vN, vT, vD, vW; in vec2 vR, vS;
+in vec3 vN, vT, vD, vW; in vec2 vR, vS, vI;
+vec2 RR;
 uniform sampler2DArray uTex; uniform sampler2D uEt; uniform vec4 uMap;   // ox, oy, ppu
 uniform vec2 uWh; uniform vec3 uE; uniform vec4 uBr; uniform int uPart;
 uniform vec4 uSk;      // かげの明るさ・つや・ふちの暗さ・年（金属の光のへり）
@@ -10792,18 +10795,21 @@ float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
 const vec3 L = vec3(0.06, 0.78, -0.62);
 float caus() { vec2 p = (uPos.xz + vW.xz) * 0.5 + vec2(uMd.z * 0.10, uMd.z * -0.07); float a = vn(p * 1.7 + vec2(0.0, uMd.z * 0.2)), b = vn(p * 1.9 + 17.0 - vec2(uMd.z * 0.17, 0.0)); return pow(1.0 - abs(a - b), 8.0); }
 vec4 txa(vec2 r, float l) { vec4 c = texture(uTex, vec3((uMap.xy + r * uMap.z) / uWh, l)); if (c.a > 0.004) c.rgb /= c.a; return c; }
-vec4 tx(float l) { return txa(vR, l); }
+vec4 tx(float l) { return txa(RR, l); }
 // 写真の魚：写真には、上からの光のあたり方がもう写っている。なので「写真を撮ったときの向きの明るさ」と「今の向きの明るさ」のちがいだけをかける
 float lit(vec3 n) { float u = n.y * 0.5 + 0.5; return 0.50 * mix(0.62, 1.16, ss(0.05, 0.95, u)) + 0.50 * max(0.0, (dot(n, normalize(L)) + 0.30) / 1.30) * 1.16; }
 vec3 refN(vec3 n) { return normalize(vec3(dot(n, uF), dot(n, uU), -abs(dot(n, uS)) - 0.02)); }
 float relit(vec3 n, float k) { return mix(1.0, clamp(lit(n) / max(lit(refN(n)), 0.12), 0.45, 1.7), k); }
 void main0() {
-  vec3 E = normalize(uE), N = normalize(vN); float fc = dot(N, E);
+  vec3 E = normalize(uE), N = normalize(vN); float fc = dot(N, E); RR = vR;
   if (uPart == 0) {                                        // 体
     if (fc < -0.02) discard;
+    RR = mix(vR, vI, ss(0.10, 0.50, fc) * ss(0.80, 0.40, abs(dot(N, uS))));   // こちらを向いた背・腹のまん中だけ（横から見たふちは、写真のまま）
     vec4 c = tx(0.0); if (c.a < 0.02) discard; vec4 m = tx(1.0);
     vec3 T = normalize(vT - N * dot(vT, N)), D = normalize(cross(N, T)); if (dot(D, vD) < 0.0) D = -D;
-    { float ve = sign(vS.y) * pow(min(abs(vS.y), 0.999), uFl); vec3 h = normalize(N - D * dot(N, D) + 1e-5); N = normalize(mix(N, h * sqrt(1.0 - ve * ve) + D * ve, 0.62)); T = normalize(vT - N * dot(vT, N)); D = normalize(D - N * dot(D, N)); }
+    // 体の光をならす：上のほうは上向き・下のほうは下向きに。上下の向きは魚の下向き（vD）で決める
+    //   （前は面にそった「下」D を使ったので、背中とあごのまん中では D が横向きになり、左右の半分で光の向きが逆になって、正面から見ると顔のまん中が割れて見えた。2026-12-16）
+    { float ve = sign(vS.y) * pow(min(abs(vS.y), 0.999), uFl); vec3 dn = normalize(vD), h = normalize(N - dn * dot(N, dn) + 1e-5); N = normalize(mix(N, h * sqrt(1.0 - ve * ve) + dn * ve, 0.62)); T = normalize(vT - N * dot(vT, N)); D = normalize(D - N * dot(D, N)); }
     vec3 Ng = N; vec2 b = (m.gb - 0.5) * 2.0; N = normalize(N + T * b.x + D * b.y);
     if (uPh > 0.5) {
       vec3 col = c.rgb * relit(Ng, 0.85 * (1.0 - pow(abs(dot(E, uS)), 3.0))) * (1.0 + 0.12 * caus() * ss(0.0, 0.8, Ng.y) * ss(1.0, 0.8, abs(vS.y))); float nv = max(dot(Ng, E), 0.02);
@@ -13163,7 +13169,7 @@ window.v360auto = function () { V360.cam.auto = !V360.cam.auto; V360.cam.idle = 
 // ============================================================================
 // game.html：セーブ・時計・天気・画面・手入れ・お店・魚の一覧・図鑑・設定・コイン連携・起動
 // ============================================================================
-const GAME_VERSION = 'v0.11.1';
+const GAME_VERSION = 'v0.11.2';
 const GAME_TITLE = 'おてんきアクアリウム';
 const SAVE_KEY = 'aqua_save';
 const ID_KEY = 'aqua_id';
