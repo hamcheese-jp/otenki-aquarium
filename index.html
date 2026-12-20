@@ -6055,7 +6055,7 @@ function tankDim(light, RL) {
 // ---------------------------------------------------------------------------
 const TANKTEX = {
   im: {}, ld: {}, base: 'tank/',
-  ver: { wall_plaster: '83794f', wood_walnut: 'b63e8b', light_alu: 'ac5175', back_frost: '0a1a23' },
+  ver: { wall_plaster: 'c533a3', wood_walnut: '9849ef', light_alu: '0c4449', back_frost: 'c4e2b0' },
   get(k) {
     if (this.im[k]) return this.im[k];
     if (this.ld[k]) return null;
@@ -6087,7 +6087,7 @@ function paintRoom(g, G, RL, th) {
   const k = RL.uv ? 0.3 : 0.22 + 0.78 * RL.k;   // 深夜でもかべと台が少し見える（前は RL.k そのままで、ほとんど黒かった）。ブラックライトは暗い部屋
   const base = RL.uv ? [150, 140, 190] : RL.warm ? [228, 212, 190] : [220, 220, 216];
   const col = (m, a) => `rgba(${Math.round(base[0] * m * k)},${Math.round(base[1] * m * k)},${Math.round(base[2] * m * k * (RL.warm ? 0.96 : 1.01))},${a == null ? 1 : a})`;
-  const wp = TANKTEX.pat(g, 'wall_plaster', 56, ppc);
+  const wp = TANKTEX.pat(g, 'wall_plaster', 38, ppc);
   if (wp) {
     g.fillStyle = wp; g.fillRect(0, 0, LW, sy);
     g.globalCompositeOperation = 'multiply';
@@ -6222,11 +6222,11 @@ function paintBack(g, G, t) {
     g.fillStyle = rg; g.fillRect(-Rr * 2, -Rr * 2, Rr * 4, Rr * 4);
     g.restore();
   }
-  // すりガラス風の細かい写真質感（web/tank/back_frost.webp）
-  const bf = (B.glow || t.back === 'frost') ? TANKTEX.get('back_frost') : null;
+  // バックスクリーンの細かい実写写真質感（web/tank/back_frost.webp）
+  const bf = TANKTEX.get('back_frost');
   if (bf) {
     g.save(); g.beginPath(); g.rect(x0, yTop, x1 - x0, yBot - yTop); g.clip();
-    g.globalCompositeOperation = 'multiply'; g.globalAlpha = 0.72;
+    g.globalCompositeOperation = 'multiply'; g.globalAlpha = (B.glow || t.back === 'frost') ? 0.72 : 0.35;
     g.drawImage(bf, x0, yTop, x1 - x0, yBot - yTop);
     g.restore();
   } else {
@@ -12961,13 +12961,70 @@ ROOM3D.layers = {
   cafe: ['walnut', 'brick', 'plaster', 'leather', 'wood', 'pothos', 'artCafe', 'fabric', 'leaf'],
   tower: ['marble', 'plaster', 'fabric', 'wood', 'leaf', 'artTower', 'oakDark', 'rug']
 };
+// ---------------------------------------------------------------------------
+// 部屋・背景の実写写真素材（web/room/*.webp。CC0・パブリックドメインのみ。合計約196KB。sw.js が取りおく）
+// ---------------------------------------------------------------------------
+const ROOMTEX = {
+  im: {}, ld: {}, base: 'room/',
+  ver: { oak: '582b79', oakDark: 'ebfdd2', walnut: '323bed', wood: '8a1f79', plaster: 'c533a3', juraku: '9a8437', brick: '19f14a', tatami: '9972d2', marble: '225e4b', fabric: '520b5c' },
+  credits: [
+    ['WoodFloor061 8K-PNG Color.png', 'ambientCG / Lennart Demes', 'CC0', 'https://commons.wikimedia.org/wiki/File%3AWoodFloor061_8K-PNG_Color.png'],
+    ['WoodFloor062 8K-PNG Color.png', 'ambientCG / Lennart Demes', 'CC0', 'https://commons.wikimedia.org/wiki/File%3AWoodFloor062_8K-PNG_Color.png'],
+    ['WoodFloor064 8K-PNG Color.png', 'ambientCG / Lennart Demes', 'CC0', 'https://commons.wikimedia.org/wiki/File%3AWoodFloor064_8K-PNG_Color.png'],
+    ['Gotelé.JPG', '3coma14', 'Public domain', 'https://commons.wikimedia.org/wiki/File%3AGotel%C3%A9.JPG'],
+    ['Clay plaster diff 16k.png', 'Amal Kumar (Poly Haven)', 'CC0', 'https://commons.wikimedia.org/wiki/File%3AClay_plaster_diff_16k_(Amal_Kumar_via_Poly_Haven).png'],
+    ['Red brick texture wall.jpg', 'Titus Tscharntke', 'Public domain', 'https://commons.wikimedia.org/wiki/File%3ARed_brick_texture_wall.jpg'],
+    ['Tatami001 8K-PNG Color.png', 'ambientCG / Lennart Demes', 'CC0', 'https://commons.wikimedia.org/wiki/File%3ATatami001_8K-PNG_Color.png'],
+    ['Marble blocks.jpg', 'Titus Tscharntke', 'Public domain', 'https://commons.wikimedia.org/wiki/File%3AMarble_blocks.jpg'],
+    ['Tatami002 8K-PNG AmbientOcclusion.png', 'ambientCG / Lennart Demes', 'CC0', 'https://commons.wikimedia.org/wiki/File%3ATatami002_8K-PNG_AmbientOcclusion.png'],
+    ['Metal051B 8K-PNG Color.png', 'ambientCG / Lennart Demes', 'CC0', 'https://commons.wikimedia.org/wiki/File%3AMetal051B_8K-PNG_Color.png']
+  ],
+  get(k) {
+    if (this.im[k]) return this.im[k];
+    if (this.ld[k] || !this.ver[k]) return null;
+    this.ld[k] = 1;
+    const img = new Image();
+    img.onload = () => {
+      this.im[k] = img;
+      ROOM2D.clear();
+      if (typeof ROOM3D !== 'undefined') ROOM3D.cache.clear();
+      for (const n of [...LAYERS.keys()]) if (String(n).startsWith('room#')) LAYERS.delete(n);
+    };
+    img.onerror = () => { this.ld[k] = 2; };
+    img.src = this.base + k + '.webp?v=' + this.ver[k];
+    return null;
+  },
+  canvas(k, S, fn) {
+    const im = this.get(k); if (!im) return null;
+    const c = makeCanvas(S, S), g = c.getContext('2d');
+    if (fn) fn(g, im, S); else g.drawImage(im, 0, 0, S, S);
+    return c;
+  }
+};
+try { if (typeof SERVER_BOOT !== 'undefined' && SERVER_BOOT.web) ROOMTEX.base = SERVER_BOOT.web + 'room/'; } catch (e) {}
 // 絵を作る（1回に30ミリ秒まで。できるまで null。部屋ごとに取りおく：2つまで）
 ROOM3D.mk = {
-  oak: S => RTEX.planks(S, [205, 168, 124], 11), walnut: S => RTEX.planks(S, [118, 82, 58], 23, 8), oakDark: S => RTEX.planks(S, [150, 118, 88], 31),
-  plaster: S => RTEX.plaster(S, 3), fabric: S => RTEX.fabric(S, 5), wood: S => RTEX.wood(S, 7), leaf: S => RTEX.leaf(S, 13), pothos: S => RTEX.leaf(S, 17, 'pothos'),
-  rug: S => RTEX.rug(S, 19), artStd: S => RTEX.artStd(S, 21), linen: S => RTEX.fabric(S, 29, 60), tatami: S => RTEX.tatami(S, 37), juraku: S => RTEX.juraku(S, 41),
-  artWa: S => RTEX.artWa(S, 43), fusuma: S => RTEX.fusuma(S), brick: S => RTEX.brick(S, 47), leather: S => RTEX.leather(S, 53), artCafe: S => RTEX.artCafe(S),
-  marble: S => RTEX.marble(S, 59), artTower: S => RTEX.artTower(S, 61)
+  oak: S => ROOMTEX.canvas('oak', S) || RTEX.planks(S, [205, 168, 124], 11),
+  walnut: S => ROOMTEX.canvas('walnut', S) || RTEX.planks(S, [118, 82, 58], 23, 8),
+  oakDark: S => ROOMTEX.canvas('oakDark', S) || RTEX.planks(S, [150, 118, 88], 31),
+  plaster: S => ROOMTEX.canvas('plaster', S) || RTEX.plaster(S, 3),
+  fabric: S => ROOMTEX.canvas('fabric', S) || RTEX.fabric(S, 5),
+  wood: S => ROOMTEX.canvas('wood', S) || RTEX.wood(S, 7),
+  leaf: S => RTEX.leaf(S, 13), pothos: S => RTEX.leaf(S, 17, 'pothos'),
+  rug: S => RTEX.rug(S, 19), artStd: S => RTEX.artStd(S, 21),
+  linen: S => ROOMTEX.canvas('fabric', S) || RTEX.fabric(S, 29, 60),
+  tatami: S => ROOMTEX.canvas('tatami', S, (g, im, sz) => {
+    g.drawImage(im, 0, 0, sz, sz);
+    // 2枚のたたみのふち（濃い緑のへり）
+    const hw = Math.max(2, Math.round(sz * 0.032));
+    g.fillStyle = '#243022'; g.fillRect(0, 0, hw, sz); g.fillRect(sz / 2 - hw, 0, hw * 2, sz); g.fillRect(sz - hw, 0, hw, sz);
+    g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(sz / 2 - 1, 0, 2, sz);
+  }) || RTEX.tatami(S, 37),
+  juraku: S => ROOMTEX.canvas('juraku', S) || RTEX.juraku(S, 41),
+  artWa: S => RTEX.artWa(S, 43), fusuma: S => RTEX.fusuma(S),
+  brick: S => ROOMTEX.canvas('brick', S) || RTEX.brick(S, 47),
+  leather: S => RTEX.leather(S, 53), artCafe: S => RTEX.artCafe(S),
+  marble: S => ROOMTEX.canvas('marble', S) || RTEX.marble(S, 59), artTower: S => RTEX.artTower(S, 61)
 };
 ROOM3D.prep = function (th, S) {
   const key = th + S; let o = ROOM3D.cache.get(key);
@@ -13536,37 +13593,56 @@ const ROOM2D = new Map();
 function room2d(g, G, RL, th) {
   const { LW, LH } = G, sy = G.standY, k = RL.uv ? 0.3 : 0.22 + 0.78 * RL.k, ppc = G.ppc;
   const dim = (c, m) => `rgb(${Math.round(c[0] * k * (m || 1))},${Math.round(c[1] * k * (m || 1))},${Math.round(c[2] * k * (m || 1) * (RL.uv ? 1.3 : 1))})`;
-  const tex = (name, cm) => {   // かべの絵（canvas のくりかえし。水槽の cm に合わせた大きさ）
+  const tex = (name, cm) => {   // かべ・台の実写写真（まだ読めていなければ前の手描きで）
+    const pName = { brick: 'brick', juraku: 'juraku', plaster: 'plaster', slat: 'oakDark', walnut: 'walnut', wood: 'wood' }[name];
+    const im = pName && ROOMTEX.get(pName);
+    if (im) { const p = g.createPattern(im, 'repeat'), sc = cm * ppc / im.width; p.setTransform(new DOMMatrix([sc, 0, 0, sc, 0, 0])); return p; }
     const key = name + '|' + Math.round(cm * ppc * 4); let c = ROOM2D.get(key);
-    if (!c) { const S = 256, src = { brick: () => RTEX.brick(S, 47), juraku: () => RTEX.juraku(S, 41), plaster: () => RTEX.plaster(S, 3), slat: () => RTEX.planks(S, [150, 118, 88], 31) }[name](); c = src; ROOM2D.set(key, c); }
+    if (!c) { const S = 256, src = { brick: () => RTEX.brick(S, 47), juraku: () => RTEX.juraku(S, 41), plaster: () => RTEX.plaster(S, 3), slat: () => RTEX.planks(S, [150, 118, 88], 31), walnut: () => RTEX.planks(S, [118, 82, 58], 23, 8), wood: () => RTEX.wood(S, 7) }[name](); c = src; ROOM2D.set(key, c); }
     const p = g.createPattern(c, 'repeat'), sc = cm * ppc / c.width; p.setTransform(new DOMMatrix([sc, 0, 0, sc, 0, 0])); return p;
   };
   // かべ
   const wallTop = { wa: [1, 1, 1], cafe: [1, 1, 1], tower: [0.86, 0.85, 0.83] }[th];
-  g.fillStyle = tex({ wa: 'juraku', cafe: 'brick', tower: 'plaster' }[th], { wa: 80, cafe: 46, tower: 120 }[th]); g.fillRect(0, 0, LW, sy);
+  g.fillStyle = tex({ wa: 'juraku', cafe: 'brick', tower: 'plaster' }[th], { wa: 68, cafe: 64, tower: 44 }[th]); g.fillRect(0, 0, LW, sy);
   g.globalCompositeOperation = 'multiply';
-  const wg = g.createLinearGradient(0, 0, 0, sy); wg.addColorStop(0, dim(wallTop.map(v => v * 255), 1.02)); wg.addColorStop(1, dim(wallTop.map(v => v * 255), 0.8));
+  const wg = g.createLinearGradient(0, 0, 0, sy); wg.addColorStop(0, dim(wallTop.map(v => v * 255), 1.02)); wg.addColorStop(1, dim(wallTop.map(v => v * 255), 0.78));
   g.fillStyle = wg; g.fillRect(0, 0, LW, sy);
   g.globalCompositeOperation = 'source-over';
-  if (th === 'tower') {   // 木のたて板と間接照明
-    for (let x = (LW / 2) % (9 * ppc); x < LW; x += 9 * ppc) { g.fillStyle = dim([150, 118, 88], 0.9); g.fillRect(x, 0, 5 * ppc, sy); g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(x + 5 * ppc, 0, 0.6 * ppc, sy); }
-    if (!RL.uv) { const cg2 = g.createLinearGradient(0, 0, 0, sy * 0.35); cg2.addColorStop(0, `rgba(255,220,170,${0.35 * (1 - RL.day * 0.6)})`); cg2.addColorStop(1, 'rgba(255,220,170,0)'); g.fillStyle = cg2; g.fillRect(0, 0, LW, sy * 0.35); }
+  if (th === 'tower') {   // 木のたて板（実写 oakDark）と間接照明
+    const sp = tex('slat', 42);
+    for (let x = (LW / 2) % (9 * ppc); x < LW; x += 9 * ppc) {
+      g.fillStyle = sp; g.fillRect(x, 0, 5 * ppc, sy);
+      g.globalCompositeOperation = 'multiply'; g.fillStyle = dim([205, 190, 175], 0.92); g.fillRect(x, 0, 5 * ppc, sy); g.globalCompositeOperation = 'source-over';
+      g.fillStyle = 'rgba(0,0,0,0.32)'; g.fillRect(x + 5 * ppc, 0, 0.7 * ppc, sy);
+    }
+    if (!RL.uv) { const cg2 = g.createLinearGradient(0, 0, 0, sy * 0.38); cg2.addColorStop(0, `rgba(255,220,170,${0.36 * (1 - RL.day * 0.6)})`); cg2.addColorStop(1, 'rgba(255,220,170,0)'); g.fillStyle = cg2; g.fillRect(0, 0, LW, sy * 0.38); }
   }
-  if (th === 'wa') {   // 柱（左右）と長押
-    g.fillStyle = dim([128, 92, 62]); const pw = 10 * ppc; g.fillRect(LW * 0.06, 0, pw, sy); g.fillRect(LW * 0.94 - pw, 0, pw, sy);
-    g.fillStyle = 'rgba(0,0,0,0.2)'; g.fillRect(LW * 0.06 + pw - 1, 0, 1.5, sy); g.fillRect(LW * 0.94 - 1, 0, 1.5, sy);
+  if (th === 'wa') {   // 柱（左右：実写 wood）
+    const pw = 10 * ppc, wp = tex('wood', 30);
+    for (const px of [LW * 0.06, LW * 0.94 - pw]) {
+      g.fillStyle = wp; g.fillRect(px, 0, pw, sy);
+      g.globalCompositeOperation = 'multiply'; g.fillStyle = dim([158, 118, 84], 0.95); g.fillRect(px, 0, pw, sy); g.globalCompositeOperation = 'source-over';
+    }
+    g.fillStyle = 'rgba(0,0,0,0.28)'; g.fillRect(LW * 0.06 + pw - 1, 0, 2.0, sy); g.fillRect(LW * 0.94 - 1, 0, 2.0, sy);
   }
-  // 窓からの光（左から）
-  if (RL.day > 0.1 && !RL.uv) { const wl = g.createLinearGradient(0, 0, LW, 0); wl.addColorStop(0, `rgba(255,250,235,${0.18 * RL.day})`); wl.addColorStop(0.5, 'rgba(255,250,235,0)'); g.fillStyle = wl; g.fillRect(0, 0, LW, sy); }
-  // 台
-  const top = { wa: [108, 72, 46], cafe: [128, 88, 56], tower: [22, 22, 24] }[th], body = { wa: [92, 62, 40], cafe: [26, 26, 26], tower: [16, 16, 18] }[th];
-  const tg = g.createLinearGradient(0, sy, 0, sy + 10); tg.addColorStop(0, dim(top, 1.1)); tg.addColorStop(1, dim(top, 0.75)); g.fillStyle = tg; g.fillRect(0, sy, LW, 10);
-  const bg = g.createLinearGradient(0, sy + 10, 0, LH); bg.addColorStop(0, dim(body)); bg.addColorStop(1, dim(body, 0.55)); g.fillStyle = bg; g.fillRect(0, sy + 10, LW, LH - sy - 10);
-  if (th === 'wa') { g.strokeStyle = 'rgba(0,0,0,0.35)'; g.lineWidth = 0.8; for (let x = 6; x < LW; x += 9) { g.beginPath(); g.moveTo(x, sy + 16); g.lineTo(x, LH); g.stroke(); } for (let y = sy + 24; y < LH; y += 12) { g.beginPath(); g.moveTo(0, y); g.lineTo(LW, y); g.stroke(); } }
-  if (th === 'tower' && !RL.uv) { const lg = g.createLinearGradient(0, LH - 8, 0, LH); lg.addColorStop(0, 'rgba(140,200,255,0)'); lg.addColorStop(1, 'rgba(140,200,255,0.55)'); g.fillStyle = lg; g.fillRect(0, LH - 8, LW, 8); g.fillStyle = 'rgba(255,255,255,0.08)'; g.fillRect(0, sy + 10, LW, 2); }
-  g.fillStyle = 'rgba(0,0,0,0.45)'; g.fillRect(LW / 2 - 0.6, sy + 16, 1.2, LH - sy - 16); g.fillRect(0, sy + 14, LW, 1.2);
-  g.fillStyle = th === 'cafe' ? 'rgba(170,140,90,0.7)' : 'rgba(200,190,170,0.4)'; g.fillRect(LW / 2 - 12, sy + 34, 6, 1.6); g.fillRect(LW / 2 + 6, sy + 34, 6, 1.6);
-  g.fillStyle = 'rgba(20,20,20,0.85)'; g.fillRect(G.TX0 - 2, sy - 1.5, G.TW + 4, 2.5);
+  // 窓からの光（左から）と水槽のうしろのかげ
+  if (RL.day > 0.1 && !RL.uv) { const wl = g.createLinearGradient(0, 0, LW, 0); wl.addColorStop(0, `rgba(255,250,235,${0.2 * RL.day})`); wl.addColorStop(0.5, 'rgba(255,250,235,0)'); g.fillStyle = wl; g.fillRect(0, 0, LW, sy); }
+  { const aoW = Math.max(8, G.TW * 0.045); const lS = g.createLinearGradient(G.TX0 - aoW, 0, G.TX0 + 4, 0); lS.addColorStop(0, 'rgba(0,0,0,0)'); lS.addColorStop(1, 'rgba(0,0,0,0.22)'); g.fillStyle = lS; g.fillRect(G.TX0 - aoW, G.TY0, aoW + 4, sy - G.TY0); const rS = g.createLinearGradient(G.TX0 + G.TW - 4, 0, G.TX0 + G.TW + aoW, 0); rS.addColorStop(0, 'rgba(0,0,0,0.26)'); rS.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = rS; g.fillRect(G.TX0 + G.TW - 4, G.TY0, aoW + 4, sy - G.TY0); }
+  // 台（実写の木目＋影＋取っ手）
+  const top = { wa: [188, 152, 118], cafe: [196, 162, 128], tower: [48, 48, 52] }[th], body = { wa: [160, 126, 94], cafe: [56, 54, 52], tower: [30, 32, 36] }[th];
+  const stPat = tex('walnut', 44);
+  g.fillStyle = stPat; g.fillRect(0, sy, LW, LH - sy);
+  g.globalCompositeOperation = 'multiply';
+  const tg = g.createLinearGradient(0, sy, 0, sy + 10); tg.addColorStop(0, dim(top, 1.15)); tg.addColorStop(1, dim(top, 0.72)); g.fillStyle = tg; g.fillRect(0, sy, LW, 10);
+  const bg = g.createLinearGradient(0, sy + 10, 0, LH); bg.addColorStop(0, dim(body, 0.96)); bg.addColorStop(1, dim(body, 0.48)); g.fillStyle = bg; g.fillRect(0, sy + 10, LW, LH - sy - 10);
+  g.globalCompositeOperation = 'source-over';
+  g.fillStyle = `rgba(255,245,232,${0.14 * k})`; g.fillRect(0, sy, LW, 1.1);
+  const sh = g.createLinearGradient(0, sy + 10, 0, sy + 17); sh.addColorStop(0, 'rgba(0,0,0,0.5)'); sh.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = sh; g.fillRect(0, sy + 10, LW, 7);
+  if (th === 'wa') { g.strokeStyle = 'rgba(0,0,0,0.38)'; g.lineWidth = 0.9; for (let x = 6; x < LW; x += 9) { g.beginPath(); g.moveTo(x, sy + 16); g.lineTo(x, LH); g.stroke(); } for (let y = sy + 24; y < LH; y += 12) { g.beginPath(); g.moveTo(0, y); g.lineTo(LW, y); g.stroke(); } }
+  if (th === 'tower' && !RL.uv) { const lg = g.createLinearGradient(0, LH - 8, 0, LH); lg.addColorStop(0, 'rgba(140,200,255,0)'); lg.addColorStop(1, 'rgba(140,200,255,0.55)'); g.fillStyle = lg; g.fillRect(0, LH - 8, LW, 8); g.fillStyle = 'rgba(255,255,255,0.10)'; g.fillRect(0, sy + 10, LW, 1.8); }
+  g.fillStyle = 'rgba(0,0,0,0.5)'; g.fillRect(LW / 2 - 0.6, sy + 14, 1.2, LH - sy - 14); g.fillRect(0, sy + 13, LW, 1.2);
+  g.fillStyle = th === 'cafe' ? 'rgba(190,158,104,0.82)' : 'rgba(215,205,190,0.52)'; g.fillRect(LW / 2 - 13, sy + 32, 6.5, 1.8); g.fillRect(LW / 2 + 6.5, sy + 32, 6.5, 1.8);
+  g.fillStyle = 'rgba(18,19,20,0.92)'; g.fillRect(G.TX0 - 2.2, sy - 1.6, G.TW + 4.4, 2.8);
   return true;
 }
 </script>
@@ -14343,7 +14419,7 @@ window.v360auto = function () { V360.cam.auto = !V360.cam.auto; V360.cam.idle = 
 // ============================================================================
 // game.html：セーブ・時計・天気・画面・手入れ・お店・魚の一覧・図鑑・設定・コイン連携・起動
 // ============================================================================
-const GAME_VERSION = 'v0.12.0';
+const GAME_VERSION = 'v0.12.1';
 const GAME_TITLE = 'おてんきアクアリウム';
 const SAVE_KEY = 'aqua_save';
 const ID_KEY = 'aqua_id';
@@ -16244,7 +16320,7 @@ function openSettings() {
     <div class="card in"><b>🐠 魚・水草・石の絵</b>
       <div class="note">${F3.bad ? 'この端末では「写真の魚」が使えないので、魚は前の絵で出しています。' : '「写真の絵」は、本物の魚・水草・流木・石の写真をはった立体の絵です。動きが重いときは「前の絵」にしてください（この端末だけの設定）。'}</div>
       ${F3.bad ? '' : `<button class="mini ${F3.on ? '' : 'gray'}" onclick="fish3dSet(true); openSettings()">写真の絵（新しい）</button> <button class="mini ${F3.on ? 'gray' : ''}" onclick="fish3dSet(false); openSettings()">前の絵</button>`}
-      <details class="photo-by"><summary class="note">📷 写真を撮った人（ウィキメディア・コモンズ）</summary><div class="note">次の写真を、切りぬき・色の調整・模様の変化などの加工をして使っています。<br>${F3P.credits.concat(P3.credits || []).map(c => `・<a href="${esc(c[3])}" target="_blank" rel="noopener">${esc(c[0].replace(/\.\w+$/, ''))}</a>${c[1] ? ' / ' + esc(c[1]) : ''} / ${licLink(c[2])}`).join('<br>')}<br>※ 一部の魚（チョウチョウウオ・オトシンクルス・オトシンネグロ・グッピーのメス・グッピーとプラティの稚魚）と水槽まわりの質感（かべ・台・ライト・すりガラス）は、生成AI（Gemini／Nano Banana）で作った画像をもとに加工しています。</div></details>
+      <details class="photo-by"><summary class="note">📷 写真を撮った人（ウィキメディア・コモンズ）</summary><div class="note">次の写真を、切りぬき・色の調整・模様の変化などの加工をして使っています。<br>${F3P.credits.concat(P3.credits || [], typeof ROOMTEX !== 'undefined' ? ROOMTEX.credits : []).map(c => `・<a href="${esc(c[3])}" target="_blank" rel="noopener">${esc(c[0].replace(/\.\w+$/, ''))}</a>${c[1] ? ' / ' + esc(c[1]) : ''} / ${licLink(c[2])}`).join('<br>')}<br>※ 一部の魚（チョウチョウウオ・オトシンクルス・オトシンネグロ・グッピーのメス・グッピーとプラティの稚魚）の絵は、生成AI（Gemini／Nano Banana）で作った画像をもとに加工しています。</div></details>
     </div>
     ${appSection() ? `<div class="card in">${appSection()}</div>` : ''}
     <div class="card in">${coinLinkHtml()}</div>
