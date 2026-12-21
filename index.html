@@ -11193,7 +11193,7 @@ void main0() {
     vec3 n = fc < 0.0 ? -N : N, T = normalize(vT - n * dot(vT, n)), D = normalize(cross(n, T)); if (dot(D, vD) < 0.0) D = -D;
     vec4 pn = tx(7.0); if (pn.a > 0.01) { vec2 pb = (pn.rg - 0.5) * 2.0; n = normalize(n + T * pb.x + D * pb.y); }
     // うすい膜：手前からの光と、うしろからすけてくる光。骨は少しつやがある
-    if (uPh > 0.5) { vec3 col = c.rgb * (0.885 + 0.14 * ss(-0.35, 0.85, dot(n, normalize(L)))) * (1.0 - uMd.x); float a2 = 1.0 - pow(1.0 - min(c.a, 0.995), 0.80 + 0.20 / f); oC = vec4(clamp(col, 0.0, 1.0) * a2, a2); return; }
+    if (uPh > 0.5) { vec3 col = c.rgb * (0.885 + 0.14 * ss(-0.35, 0.85, dot(n, normalize(L)))) * (1.0 - uMd.x); float a2 = 1.0 - pow(1.0 - min(c.a, 0.995), 1.05 + 0.20 / f); oC = vec4(clamp(col, 0.0, 1.0) * a2, a2); return; }
     float NL = dot(n, normalize(L)), cs = caus(), thr = ss(0.95, 0.25, c.a);
     vec3 col = c.rgb * (0.62 + 0.46 * ss(-0.35, 0.85, NL) + 0.20 * thr + 0.14 * cs) + vec3(1.0) * pow(max(dot(n, normalize(normalize(L) + E)), 0.0), 22.0) * (0.04 + 0.16 * pn.b) * uSk.y;
     vec4 ir = tx(5.0); if (ir.a > 0.01) col += ir.rgb * ir.a * uMd.y * (0.18 + 1.0 * pow(abs(dot(n, normalize(E + vec3(0.0, 0.55, 0.0)))), 4.0));
@@ -11222,16 +11222,36 @@ void main0() {
   float k = max(0.0, dot(N, normalize(L))); vec3 col = mix(uCo.rgb * 0.8, uCo.rgb * 1.1, vS.x) * (0.55 + 0.6 * k) * (1.0 - uMd.x); oC = vec4(clamp(col, 0.0, 1.0), 1.0) * uCo.a;
 }
 // 1点ずつの前後：この点が、物（水草・流木・石）のその点の奥行きより奥なら描かない（さかいの前後 0.5cm で少しずつ）
+//   ★ uDz を LINEAR で読むと、背景の水草（奥）と透明（0）が混ざって奥行きが半分になり、手前の魚の体に線が透けて出てしまうため、
+//     2×2 の各点を texelFetch でそのまま読んでから奥行き判定し、最後に可視率を補間する（2026-12-21）
+float dzVis(vec2 uv, float fz) {
+  ivec2 sz = textureSize(uDz, 0);
+  vec2 p = uv * vec2(sz) - 0.5;
+  ivec2 i0 = ivec2(floor(p));
+  vec2 f = fract(p);
+  float v = 0.0;
+  for (int j = 0; j < 2; j++) {
+    for (int i = 0; i < 2; i++) {
+      ivec2 c = clamp(i0 + ivec2(i, j), ivec2(0), sz - 1);
+      vec4 d = texelFetch(uDz, c, 0);
+      float w = (i == 0 ? 1.0 - f.x : f.x) * (j == 0 ? 1.0 - f.y : f.y);
+      float tv = 1.0;
+      if (d.a > 0.04) {
+        float oz = (d.r * 255.0 + d.g) * 0.25, hd = ss(oz - 0.15, oz + 0.35, fz), id = floor(d.b * 255.0 + 0.5);
+        // この魚がふれている流木・石（uOv：番号×前は＋・奥は－）：魚ぜんぶが手前か奥（枝が魚をつき破って見えないように）
+        if (id > 0.5) for (int k = 0; k < 4; k++) { float o = uOv[k]; if (abs(abs(o) - id) < 0.5) hd = o > 0.0 ? 0.0 : 1.0; }
+        tv = 1.0 - min(1.0, d.a * 1.25) * hd;
+      }
+      v += tv * w;
+    }
+  }
+  return v;
+}
 void main() {
   float vis = 1.0;
   if (uDc.z > 0.0) {
-    vec4 d = texture(uDz, vec2((gl_FragCoord.x + uDc.x) * uDc.z, (uDc.y - gl_FragCoord.y) * uDc.w));
-    if (d.a > 0.01) {
-      float oz = (d.r * 255.0 + d.g) * 0.25, hd = ss(oz - 0.15, oz + 0.35, uPos.z + vW.z), id = floor(d.b * 255.0 + 0.5);
-      // この魚がふれている流木・石（uOv：番号×前は＋・奥は－）：魚ぜんぶが手前か奥（枝が魚をつき破って見えないように）
-      if (id > 0.5) for (int i = 0; i < 4; i++) { float o = uOv[i]; if (abs(abs(o) - id) < 0.5) hd = o > 0.0 ? 0.0 : 1.0; }
-      vis = 1.0 - min(1.0, d.a * 1.25) * hd; if (vis < 0.004) discard;
-    }
+    vis = dzVis(vec2((gl_FragCoord.x + uDc.x) * uDc.z, (uDc.y - gl_FragCoord.y) * uDc.w), uPos.z + vW.z);
+    if (vis < 0.004) discard;
   }
   main0();
   oC.rgb = mix(oC.rgb, uFog.rgb * oC.a, uFog.a); oC *= vis;
@@ -11382,7 +11402,7 @@ function f3render(list) {
   // 物の奥行きの絵（draw.html の DZ。配信の1点ずつの前後）を、このコマに1回だけ送る
   const dz = F3.dzUse && F3.dzOk && typeof DZ !== 'undefined' && DZ.ready && DZ.c;
   if (dz) {
-    if (!F3.dzt || F3.dztGl !== gl) { F3.dzt = gl.createTexture(); F3.dztGl = gl; gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, F3.dzt); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); F3.dzF = -1; }
+    if (!F3.dzt || F3.dztGl !== gl) { F3.dzt = gl.createTexture(); F3.dztGl = gl; gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, F3.dzt); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); F3.dzF = -1; }
     gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, F3.dzt);
     if (F3.dzF !== DZ.frame) { gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, DZ.c); F3.dzF = DZ.frame; }
   }
@@ -12092,7 +12112,7 @@ try { F3P.small = Math.min(screen.width, screen.height) < 700 || (navigator.devi
 if (F3P.small) { F3.TEX_PX = 2.2e6; F3.maxPx = 0.45e6; F3.maxTier = TIERS.length - 2; }
 F3P.pick = { cardinal: () => 'cardinal', ram: () => 'ram', discus: () => 'discus', neon: () => 'neon', rummy: () => 'rummy', cory: () => 'cory', oto: v => v === 'negro' ? 'oto_b' : 'oto', angel: () => 'angel', altum: () => 'altum', pearl: () => 'pearl', arowana: () => 'arowana', pleco: () => 'pleco', clown: () => 'clown', hepatus: () => 'hepatus', ytang: () => 'ytang', chromis: () => 'chromis', butterfly: () => 'butterfly',
   guppy: (v, f) => f.L / f.Lmax < 0.35 ? 'guppy_fry' : f.sex !== 'm' ? (v === 'albino' ? 'guppy_f' : v === 'tuxedo' ? 'guppy_f_c' : v === 'mosaic' || v === 'grass' || v === 'dragon' ? (Math.abs(f.seed || 0) % 3 === 0 ? 'guppy_f' : 'guppy_f_b') : (['guppy_f', 'guppy_f_b', 'guppy_f_c'][Math.abs(f.seed || 0) % 3])) : v === 'grass' || v === 'dragon' ? 'guppy_b' : v === 'albino' ? 'guppy' : v === 'mosaic' ? (f.seed % 2 ? 'guppy_b' : 'guppy') : 'guppy', platy: (v, f) => f.L / f.Lmax < 0.35 ? 'platy_fry' : v === 'tuxedo' || v === 'mickey' || v === 'wag' ? 'platy_b' : 'platy', betta: (v, f) => f.sex !== 'm' ? 'betta_b' : v === 'plakat' || v === 'dumbo' || v === 'koi' ? 'betta_b' : 'betta' };
-F3P.ver = {"altum":"28d544c8","angel":"2799f1e6","arowana":"2f596481","betta":"cf5ebf91","betta_b":"b8b6a62e","butterfly":"40193876","cardinal":"a9812ee3","chromis":"740863df","clown":"e0e3849e","cory":"441af1d4","discus":"04536106","guppy":"9c472b70","guppy_b":"e429ef44","guppy_f":"2eb87fff","guppy_f_b":"4251c5e4","guppy_f_c":"c7ff3f8d","guppy_fry":"a21b8991","hepatus":"7a3fd710","neon":"957e5cb0","oto":"2cc7f85d","oto_b":"2b0e2c19","pearl":"2e9162f0","platy":"0ff6f34a","platy_b":"456ba88f","platy_fry":"e270afc8","pleco":"fced3b88","ram":"a7db2cde","rummy":"71c3257a","ytang":"d93b559a"};   // 写真の版（中身が変わると変わる）
+F3P.ver = {"altum":"ecb6eeea","angel":"c9293b52","arowana":"b1035669","betta":"0575675b","betta_b":"9cd25b62","butterfly":"3fada853","cardinal":"ebc8e222","chromis":"740863df","clown":"e0e3849e","cory":"55ffd7b8","discus":"090327e0","guppy":"be7791e4","guppy_b":"5030f9b2","guppy_f":"e7192dc2","guppy_f_b":"b7a74b41","guppy_f_c":"f100503b","guppy_fry":"328e8730","hepatus":"7a3fd710","neon":"ebc14583","oto":"9f858147","oto_b":"31229065","pearl":"b4fff0fc","platy":"31a3111b","platy_b":"d80ef780","platy_fry":"3239b415","pleco":"e6f8cc0d","ram":"66c51fd2","rummy":"62715e78","ytang":"d93b559a"};   // 写真の版（中身が変わると変わる）
 // 写真の出どころ（切りぬき・色・模様を変えている）
 F3P.credits = [["Neonsalmler Paracheirodon innesi.jpg","Holger Krisp","CC BY 3.0","https://commons.wikimedia.org/wiki/File%3ANeonsalmler_Paracheirodon_innesi.jpg"],["The guppy (51713178218).jpg","Carlos Eduardo Joos","CC BY 2.0","https://commons.wikimedia.org/wiki/File%3AThe_guppy_(51713178218).jpg"],["Poecilia reticulata - Guppy, male, cobra-green morph (cropped 2).jpg","5snake5","CC0","https://commons.wikimedia.org/wiki/File%3APoecilia_reticulata_-_Guppy%2C_male%2C_cobra-green_morph_(cropped_2).jpg"],["Papagaienplaty.jpg","Dunkelfalke at German Wikipedia","CC BY 2.0 de","https://commons.wikimedia.org/wiki/File%3APapagaienplaty.jpg"],["Male Betta -34245661920.jpg","ivabalk","CC0","https://commons.wikimedia.org/wiki/File%3AMale_Betta_-34245661920.jpg"],["Grodno Zoo - peartl guorami.jpg","Александр Сигачёв","CC0","https://commons.wikimedia.org/wiki/File%3AGrodno_Zoo_-_peartl_guorami.jpg"],["Scleropages Formosus.jpg","A2zphotography","CC BY 4.0","https://commons.wikimedia.org/wiki/File%3AScleropages_Formosus.jpg"],["Hypancistrus margaritatus sp. n.jpg","MH Sabaj Pérez","CC BY 4.0","https://commons.wikimedia.org/wiki/File%3AHypancistrus_margaritatus_sp._n.jpg"],["Neontetra-vis.jpg","","Public Domain","https://commons.wikimedia.org/wiki/File:Neontetra-vis.jpg"],["Mikrogeophagus ramirezi (cropped), 2017.jpg","","Public Domain","https://commons.wikimedia.org/wiki/File:Mikrogeophagus_ramirezi_(cropped),_2017.jpg"],["Blue Discus.jpg","","Public Domain","https://commons.wikimedia.org/wiki/File:Blue_Discus.jpg"],["Falsche Clownfisch Amphiprion ocellaris.jpg","Holger Krisp","CC BY 3.0","https://commons.wikimedia.org/wiki/File%3AFalsche%20Clownfisch%20Amphiprion%20ocellaris.jpg"],["Paracanthurus-hepatus-paletten-doktorfisch.jpg","Holger Krisp","CC BY 3.0","https://commons.wikimedia.org/wiki/File%3AParacanthurus-hepatus-paletten-doktorfisch.jpg"],["Zebrasoma flavescens 2589.jpg","Amada44","CC BY 4.0","https://commons.wikimedia.org/wiki/File%3AZebrasoma%20flavescens%202589.jpg"],["Green.chromis.arp.jpg","Adrian Pingstone","Public Domain","https://commons.wikimedia.org/wiki/File%3AGreen.chromis.arp.jpg"]];
 F3P.opt = {   // 絵の明るさ・あざやかさ（水槽の絵は、最後に色を少しあざやかにするので、そのぶん引く）・胸びれの色
@@ -14708,7 +14728,7 @@ window.v360auto = function () { V360.cam.auto = !V360.cam.auto; V360.cam.idle = 
 // ============================================================================
 // game.html：セーブ・時計・天気・画面・手入れ・お店・魚の一覧・図鑑・設定・コイン連携・起動
 // ============================================================================
-const GAME_VERSION = 'v0.12.3';
+const GAME_VERSION = 'v0.12.4';
 const GAME_TITLE = 'おてんきアクアリウム';
 const SAVE_KEY = 'aqua_save';
 const ID_KEY = 'aqua_id';
