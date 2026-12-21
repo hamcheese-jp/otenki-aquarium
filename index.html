@@ -4748,22 +4748,29 @@ function updateSwim(t, G, dt, now, light) {
         }
       } else if (f.hp < 35 || f.stress > 70) {
         // 弱っている：すみの底でじっとする
-        if (A.tT <= 0) { A.tx = Math.random() < 0.5 ? 2.5 : G.w - 2.5; A.tz = G.d - 2; A.tT = 20; }
+        if (A.tT <= 0) {
+          A.tx = Math.random() < 0.5 ? 2.5 : G.w - 2.5; A.tz = G.d - 2; A.tT = 20;
+          if (decoBlocked(t, A.tx, yBot + span * 0.12, A.tz, f)) { A.tx = G.w * (0.25 + Math.random() * 0.5); A.tz = G.d * 0.5; }
+        }
         want = [A.tx, yBot + span * 0.12, A.tz]; wantV = cruise * 0.4;
       } else if (d.bottom) {
-        // コリドラス：底をさがす。ときどき水面へ空気をすいに行く
+        // コリドラス（airGulp）：底をさがす。ときどき水面へ空気をすいに行く。プレコは空気を吸いにダッシュしない
         A.dashT -= dt;
-        if (A.mode === 'dash') {
+        if (d.airGulp && A.mode === 'dash') {
           want = [A.x, yTop - 0.3, A.z]; wantV = maxV * 0.8;
           if (A.y > yTop - 1.2) { A.mode = 'down'; A.gulpT = 0.3; if (Math.random() < 0.35) { A.puffN = 1; A.puffT = 0.35; } }
-        } else if (A.mode === 'down') {
+        } else if (d.airGulp && A.mode === 'down') {
           want = [A.x + Math.cos(A.yaw) * 3, yBot, A.z]; wantV = maxV * 0.5;
           if (A.y < yBot + 1) A.mode = 'swim';
         } else {
-          if (A.dashT <= 0 && !night) { A.mode = 'dash'; A.dashT = 400 + Math.random() * 900; }
+          if (d.airGulp && A.dashT <= 0 && !night) { A.mode = 'dash'; A.dashT = 400 + Math.random() * 900; }
           if (A.tT <= 0) {
-            if (Math.random() < 0.45) { A.rest = 1.5 + Math.random() * 4; }
-            A.tx = clamp(A.x + (Math.random() - 0.5) * 12, 2, G.w - 2); A.tz = clamp(A.z + (Math.random() - 0.5) * 8, 1.5, G.d - 1.5); A.tT = 3 + Math.random() * 5;
+            if (Math.random() < (f.sp === 'pleco' ? 0.65 : 0.45)) { A.rest = (f.sp === 'pleco' ? 4 : 1.5) + Math.random() * (f.sp === 'pleco' ? 12 : 4); }
+            for (let k = 0; k < 8; k++) {
+              const tx = clamp(A.x + (Math.random() - 0.5) * 12, 2, G.w - 2), tz = clamp(A.z + (Math.random() - 0.5) * 8, 1.5, G.d - 1.5);
+              if (!decoBlocked(t, tx, G.subAt(tx, tz) + 0.4 + f.L * 0.08, tz, f) || k === 7) { A.tx = tx; A.tz = tz; break; }
+            }
+            A.tT = 3 + Math.random() * 5;
           }
           want = [A.tx, G.subAt(A.tx, A.tz) + 0.4, A.tz];
         }
@@ -4771,19 +4778,27 @@ function updateSwim(t, G, dt, now, light) {
         // オトシンクルス：ガラスや葉にはりついて、少しずつ動く
         if (A.tT <= 0) {
           if (Math.random() < 0.65) A.rest = 8 + Math.random() * 30;
-          const onBack = Math.random() < 0.55;
-          A.tx = clamp(A.x + (Math.random() - 0.5) * 10, 2, G.w - 2);
-          A.tz = onBack ? G.d - 0.9 : clamp(A.z + (Math.random() - 0.5) * 6, 1.5, G.d - 1.5);
-          A.ty = onBack ? lerp(yBot + 2, yTop - 2, Math.random()) : yBot + 0.5;
+          for (let k = 0; k < 8; k++) {
+            const onBack = Math.random() < 0.7;
+            const tx = clamp(A.x + (Math.random() - 0.5) * 10, 2, G.w - 2);
+            const tz = onBack ? G.d - 0.9 : clamp(A.z + (Math.random() - 0.5) * 6, 1.5, G.d - 1.5);
+            const ty = onBack ? lerp(yBot + 2, yTop - 2, Math.random()) : yBot + 0.5;
+            if (!decoBlocked(t, tx, ty, tz, f) || k === 7) { A.tx = tx; A.tz = tz; A.ty = ty; break; }
+          }
           A.tT = 6 + Math.random() * 10;
         }
         want = [A.tx, A.ty, A.tz];
       } else if (fry) {
-        // 稚魚：水草のかげの近く
+        // 稚魚：水草のかげの近く（流木・石の中は選ばない）
         if (A.tT <= 0) {
-          const p = t.plants.length ? t.plants[Math.floor(Math.random() * t.plants.length)] : null;
-          A.tx = p ? p.x * G.w + (Math.random() - 0.5) * 4 : Math.random() * G.w; A.tz = p ? p.z * G.d + (Math.random() - 0.5) * 3 : G.d * 0.7;
-          A.ty = Math.random() < 0.3 ? yTop - 1 : yBot + span * (0.1 + Math.random() * 0.35); A.tT = 2 + Math.random() * 4;
+          for (let k = 0; k < 8; k++) {
+            const p = t.plants.length ? t.plants[Math.floor(Math.random() * t.plants.length)] : null;
+            const tx = clamp(p ? p.x * G.w + (Math.random() - 0.5) * 4 : Math.random() * G.w, 1.5, G.w - 1.5);
+            const tz = clamp(p ? p.z * G.d + (Math.random() - 0.5) * 3 : G.d * 0.7, 1.2, G.d - 1.2);
+            const ty = Math.random() < 0.3 ? yTop - 1 : yBot + span * (0.1 + Math.random() * 0.35);
+            if (!decoBlocked(t, tx, ty, tz, f) || k === 7) { A.tx = tx; A.tz = tz; A.ty = ty; break; }
+          }
+          A.tT = 2 + Math.random() * 4;
         }
         want = [A.tx, A.ty, A.tz]; wantV = cruise * 0.8;
       } else {
@@ -4823,9 +4838,10 @@ function updateSwim(t, G, dt, now, light) {
         want = [A.tx, A.ty, A.tz];
         // 大きな魚：行き先の近くまで来たら、止まらずに次の行き先へ（前は行き先で止まり、その場でくるっと回っていた）
         if (f.L >= 6 && A.tT > 0 && Math.hypot(A.tx - A.x, A.tz - A.z) < f.L * 0.6) A.tT = 0;
-        // グッピーのオス：メスを追いかけて、体をS字に曲げてアピール
+        // グッピーのオス：メスを追いかけて、体をS字に曲げてアピール（近くのメスや個体ごとに別のメスをえらぶ）
         if (f.sp === 'guppy' && f.sex === 'm' && isMature(f) && !night) {
-          const fem = (bySp.guppy || []).find(x => x.sex === 'f' && isMature(x));
+          const fems = (bySp.guppy || []).filter(x => x.sex === 'f' && isMature(x));
+          const fem = fems.length ? fems[(f.id + Math.floor(now / 15000)) % fems.length] : null;
           if (fem && (Math.floor(now / 7000 + f.id) % 3 === 0)) {
             const B = ANIM.get(fem.id);
             if (B) { want = [B.x - Math.cos(B.yaw) * 1.5, B.y + 0.3, B.z - Math.sin(B.yaw) * 1.5]; wantV = cruise * 1.6; A.display = 1; }
@@ -4899,15 +4915,11 @@ function updateSwim(t, G, dt, now, light) {
       if (nz < margin * 0.6 + 0.6) dz += 1.5; if (nz > G.d - margin * 0.6 - 0.6) dz -= 1.5;
     }
     if (A.y < yBot + margin * 0.5) dy += 1; if (A.y > yTop - margin * 0.4) dy -= 1;
-    // 流木・石：頭の少し先が飾りに入りそうなら、よける向きに曲がる（大きな魚ほど先を見る）
-    const DL = typeof SCENE_LAYOUT !== 'undefined' && SCENE_LAYOUT && SCENE_LAYOUT.t === t && !(A.decoGhost > 0) ? SCENE_LAYOUT : null;
+    // 流木・石：頭から少し先まで線で見渡し、入りそうなら空いた方向へなめらかによける
+    const DL = typeof SCENE_LAYOUT !== 'undefined' && SCENE_LAYOUT && SCENE_LAYOUT.t === t ? SCENE_LAYOUT : null;
     if (DL) {
-      const lk = look + f.L * 0.35, py = A.y + Math.sin(A.pitch) * lk;
-      const Q = { x: A.x + Math.cos(A.yaw) * lk, y: py, z: A.z + Math.sin(A.yaw) * lk }, qx = Q.x, qz = Q.z;
-      if (decoAvoid(Q, f, DL)) {
-        const ex = Q.x - qx, ey = Q.y - py, ez = Q.z - qz, el = Math.hypot(ex, ey, ez) || 1;
-        dx += ex / el * 1.5; dy += ey / el; dz += ez / el * 1.5;
-      }
+      const sv = decoSteer(A, f, DL, look + f.L * 0.38, dx, dy, dz, G);
+      if (sv) { dx += sv[0] * 2.2; dy += sv[1] * 1.6; dz += sv[2] * 2.2; }
     }
     // 向きを変える（頭から進む）
     //   大きな魚（6cm 以上）：行きたい向きをならす（大きいほどゆっくり。アロワナで約1秒）・曲がる半径は全長の35%より小さくしない
@@ -4939,24 +4951,26 @@ function updateSwim(t, G, dt, now, light) {
     A.z += Math.sin(A.yaw) * cpch * A.v * dt;
     A.y += Math.sin(A.pitch) * A.v * dt;
     if (d.bottom && A.mode === 'swim') A.y = lerp(A.y, G.subAt(A.x, A.z) + 0.35 + f.L * 0.08, clamp(dt * 3, 0, 1));
-    // 流木・石の中は泳がない（当たったら外へ出す）
-    //   前は当たるたびに行き先を決めなおしていたので、アロワナのようにゆっくり曲がる大きな魚は、
-    //   新しい行き先へ向く前にまた決めなおし、流木のあいだで止まって動けなくなった（2026-12-12）
-    //   今は：当たりつづけて0.8秒で、来たほうへもどる行き先に（2.5秒に1回まで）、3秒ぬけられなければ3秒だけ通りぬける
-    A.decoRT = (A.decoRT || 0) - dt; A.decoGhost = (A.decoGhost || 0) - dt;
-    if (DL && decoAvoid(A, f, DL)) {
+    // 流木・石の中は泳がない（通りぬけモードは廃止。当たったら必ず外へ出し、壁に押されても再チェックする）
+    A.decoRT = (A.decoRT || 0) - dt; A.decoGhost = 0;
+    const hitW = DL && decoAvoid(A, f, DL);
+    if (hitW) {
       A.decoStk = (A.decoStk || 0) + dt;
-      if (A.decoStk > 0.8 && A.decoRT <= 0) {   // 来たほうへもどる行き先にする
-        A.tx = clamp(A.x - Math.cos(A.yaw) * 20, 2, G.w - 2); A.tz = clamp(A.z - Math.sin(A.yaw) * 12, 1.5, G.d - 1.5);
-        A.tT = 2.5; A.decoRT = 2.5;
+      if (A.decoStk > 0.45 && A.decoRT <= 0) {
+        const esc = decoClearSpot(t, f, A, G, DL);
+        A.tx = esc[0]; A.ty = esc[1]; A.tz = esc[2]; A.tT = 2.8; A.decoRT = 1.6;
+        A.sdx = null;
       }
-      if (A.decoStk > 3) { A.decoGhost = 3; A.decoStk = 0; }
-    } else A.decoStk = Math.max(0, (A.decoStk || 0) - dt);
-    // 水槽の中におさめる
-    A.x = clamp(A.x, margin * 0.6, G.w - margin * 0.6);
-    A.z = clamp(A.z, 0.5, G.d - 0.5);
-    A.y = clamp(A.y, G.subAt(A.x, A.z) + 0.25, yTop - 0.15);
+    } else A.decoStk = Math.max(0, (A.decoStk || 0) - dt * 2);
+    // 水槽の中におさめる（壁や産卵箱で押されて流木に入った場合も、もう一度外へ出す）
+    const clampTank = () => {
+      A.x = clamp(A.x, margin * 0.6, G.w - margin * 0.6);
+      A.z = clamp(A.z, 0.5, G.d - 0.5);
+      A.y = clamp(A.y, G.subAt(A.x, A.z) + 0.25, yTop - 0.15);
+    };
+    clampTank();
     boxKeepOut(t, f, A, G, dt);   // 産卵箱の中には入らない
+    if (DL) { decoAvoid(A, f, DL); clampTank(); }
     // 尾の振り・胸びれ
     const vk = clamp(A.v / maxV, 0, 1);
     const beatF = sp.beat * (0.35 + vk * 1.5) / Math.sqrt(sizeK) * (f.hp < 30 ? 0.6 : 1);
@@ -4994,81 +5008,159 @@ function updateSwim(t, G, dt, now, light) {
 // ===========================================================================
 // 魚と水草・飾り（2026-12-12、「魚が水草に当たったときに水草がちゃんと動くように」「魚が装飾に当たると消える」と言われて）
 // ===========================================================================
-// 流木・石の形（cm）。流木は枝の点（x, y, z, 太さ）、石は丸い山（よこ rx・おく rz・高さ h）
+// 流木・石の形（cm）。流木は絵（paintWood・woodMesh）と同じなめらかな曲線とこぶつきの細い管（カプセル）で持つ
 function decoObs(L) {
   if (L.obs) return L.obs;
-  const woods = [], rocks = [];
+  const woods = [], rocks = [], hasPn = typeof pn === 'function';
   for (const W of L.woods) {
-    const pts = []; let x0 = 1e9, x1 = -1e9, y1 = -1e9, z0 = 1e9, z1 = -1e9;
-    for (const br of W.br) for (const q of br) {
-      const r = q[3] || 0.5; pts.push(q);
-      x0 = Math.min(x0, q[0] - r); x1 = Math.max(x1, q[0] + r); y1 = Math.max(y1, q[1] + r); z0 = Math.min(z0, q[2] - r); z1 = Math.max(z1, q[2] + r);
-    }
-    woods.push({ W, pts, x0, x1, y1, z0, z1 });
+    const tex = (W.it && (W.it.tex || W.it.seed)) || 0, so = ((tex >>> 0) % 500) * 0.37;
+    const pts = [], brs = []; let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, z0 = 1e9, z1 = -1e9;
+    W.br.forEach((br, bi) => {
+      if (!br || !br.length) return;
+      for (const q of br) pts.push(q);
+      // Catmull-Rom 2倍細分化＋こぶ（paintWood / woodMesh と同じ太さ）
+      const sm = [];
+      for (let i = 0; i < br.length - 1; i++) {
+        const p0 = br[Math.max(0, i - 1)], p1 = br[i], p2 = br[i + 1], p3 = br[Math.min(br.length - 1, i + 2)];
+        sm.push([p1[0], p1[1], p1[2], p1[3] || 0.5]);
+        const tt = 0.5, t2 = 0.25, t3 = 0.125;
+        const cr = j => 0.5 * (2 * p1[j] + (p2[j] - p0[j]) * tt + (2 * p0[j] - 5 * p1[j] + 4 * p2[j] - p3[j]) * t2 + (3 * p1[j] - p0[j] - 3 * p2[j] + p3[j]) * t3);
+        sm.push([cr(0), cr(1), cr(2), ((p1[3] || 0.5) + (p2[3] || 0.5)) * 0.5]);
+      }
+      sm.push(br[br.length - 1]);
+      let acc = 0;
+      const sp = sm.map((p, i) => {
+        if (i) acc += Math.hypot(p[0] - sm[i - 1][0], p[1] - sm[i - 1][1], p[2] - sm[i - 1][2]);
+        const pr = p[3] || 0.5;
+        const knob = hasPn ? 1 + 0.12 * pn(acc * 0.32 + so + bi * 7.3, bi * 3.1) + 0.05 * Math.min(1, 1.2 / Math.max(0.1, pr)) * pn(acc * 1.3 + so, bi * 5.7 + 2) : 1;
+        return [p[0], p[1], p[2], Math.max(0.05, pr * knob * (i === sm.length - 1 ? 0.75 : 1))];
+      });
+      const caps = []; let bx0 = 1e9, bx1 = -1e9, by0 = 1e9, by1 = -1e9, bz0 = 1e9, bz1 = -1e9;
+      for (let i = 0; i < sp.length - 1; i++) {
+        const a = sp[i], b = sp[i + 1], vx = b[0] - a[0], vy = b[1] - a[1], vz = b[2] - a[2], vr = b[3] - a[3];
+        const l2 = vx * vx + vy * vy + vz * vz, invL2 = l2 > 1e-8 ? 1 / l2 : 0, mr = Math.max(a[3], b[3]);
+        const sx0 = Math.min(a[0], b[0]) - mr, sx1 = Math.max(a[0], b[0]) + mr;
+        const sy0 = Math.min(a[1], b[1]) - mr, sy1 = Math.max(a[1], b[1]) + mr;
+        const sz0 = Math.min(a[2], b[2]) - mr, sz1 = Math.max(a[2], b[2]) + mr;
+        caps.push([a[0], a[1], a[2], a[3], vx, vy, vz, vr, invL2, sx0, sx1, sy0, sy1, sz0, sz1]);
+        if (sx0 < bx0) bx0 = sx0; if (sx1 > bx1) bx1 = sx1;
+        if (sy0 < by0) by0 = sy0; if (sy1 > by1) by1 = sy1;
+        if (sz0 < bz0) bz0 = sz0; if (sz1 > bz1) bz1 = sz1;
+      }
+      if (caps.length) {
+        brs.push({ caps, x0: bx0, x1: bx1, y0: by0, y1: by1, z0: bz0, z1: bz1 });
+        if (bx0 < x0) x0 = bx0; if (bx1 > x1) x1 = bx1;
+        if (by0 < y0) y0 = by0; if (by1 > y1) y1 = by1;
+        if (bz0 < z0) z0 = bz0; if (bz1 > z1) z1 = bz1;
+      }
+    });
+    woods.push({ W, pts, brs, x0, x1, y0, y1, z0, z1 });
   }
   for (const Rk of L.rocks) rocks.push({ x: Rk.x, z: Rk.z, rx: Rk.w * 0.5, rz: Rk.w * 0.38, y0: L.G.subAt(Rk.x, Rk.z), h: Rk.h });
   return L.obs = { woods, rocks };
 }
-// 魚が流木・石の中に入っていたら、いちばん近い外へ出す。前は魚が流木・石の中を通りぬけ、
-//   飾りは1つの奥行きで描くので、中を通るあいだ魚が飾りのうしろにかくれて「消えた」
-// 魚の体の点（x, y, z, 太さ）：頭・まん中・尾と、背の高い魚は上下も（2026-12-15、「魚が木を突き破って動いている」と言われて）。
-//   前は体のまん中の1点だけを見ていたので、体のうしろ半分・尾・背の高い体が流木の枝に重なっていた
-const BODY_H = { discus: 0.85, angel: 0.55, altum: 0.6, pearl: 0.32, ram: 0.4, betta: 0.3, platy: 0.3, guppy: 0.25, clown: 0.38, chromis: 0.36, butterfly: 0.6, hepatus: 0.4, ytang: 0.62 };
+// 魚の体の点（x, y, z, 太さ）：体の傾き（pitch）も合わせ、頭・まん中・尾・上下のヒレまで見る
+const BODY_H = { discus: 0.85, angel: 0.55, altum: 0.6, pearl: 0.32, ram: 0.4, betta: 0.3, platy: 0.3, guppy: 0.25, clown: 0.38, chromis: 0.36, butterfly: 0.6, hepatus: 0.4, ytang: 0.62, cory: 0.24, oto: 0.16, pleco: 0.2, arowana: 0.16, neon: 0.2, cardinal: 0.2, rummy: 0.2 };
 function fishBodyPts(A, f) {
   const fr = clamp(f.L * 0.07, 0.3, 1.6);
   if (A.yaw == null) return [[A.x, A.y, A.z, fr]];
-  const cx = Math.cos(A.yaw), cz = Math.sin(A.yaw), P = [];
-  for (const [u, k] of [[-0.42, 0.6], [-0.2, 0.9], [0, 1], [0.2, 0.9], [0.4, 0.65]]) P.push([A.x + cx * u * f.L, A.y, A.z + cz * u * f.L, fr * k]);
-  const hv = (BODY_H[f.sp] || 0) * f.L * 0.38; if (hv > fr) { P.push([A.x, A.y + hv, A.z, fr * 0.8]); P.push([A.x, A.y - hv, A.z, fr * 0.8]); }
+  const pit = A.pitch || 0, cp = Math.cos(pit), sp = Math.sin(pit);
+  const fx = Math.cos(A.yaw) * cp, fy = sp, fz = Math.sin(A.yaw) * cp;
+  const ux = -Math.cos(A.yaw) * sp, uy = cp, uz = -Math.sin(A.yaw) * sp;
+  const P = [];
+  for (const [u, k] of [[-0.42, 0.6], [-0.2, 0.9], [0, 1], [0.2, 0.9], [0.4, 0.65]]) P.push([A.x + fx * u * f.L, A.y + fy * u * f.L, A.z + fz * u * f.L, fr * k]);
+  const hv = (BODY_H[f.sp] || 0) * f.L * 0.38;
+  if (hv > fr) { P.push([A.x + ux * hv, A.y + uy * hv, A.z + uz * hv, fr * 0.8]); P.push([A.x - ux * hv, A.y - uy * hv, A.z - uz * hv, fr * 0.8]); }
   return P;
 }
-// 体の点が流木・石に入っていたら、いちばん深く入った点が外に出るぶん、魚ごと動かす（体の向きは変えない）
+// 体の点が流木・石に入っていたら、いちばん深く入った点が外に出るぶん、魚ごと動かす（最大4回くりかえして完全に出す）
 function decoAvoid(A, f, L) {
   if (A.yaw == null) return decoAvoid1(A, f, L);
   let hit = false;
-  for (let it = 0; it < 2; it++) {
+  const G0 = L.G;
+  for (let it = 0; it < 4; it++) {
     let bx = 0, by = 0, bz = 0, bd = 0;
-    for (const q of fishBodyPts(A, f)) { const Q = { x: q[0], y: q[1], z: q[2] }; if (decoAvoid1(Q, f, L, q[3])) { const dx = Q.x - q[0], dy = Q.y - q[1], dz = Q.z - q[2], d = dx * dx + dy * dy + dz * dz; if (d > bd) { bd = d; bx = dx; by = dy; bz = dz; } } }
-    if (!bd) break; A.x += bx; A.y += by; A.z += bz; hit = true;
+    for (const q of fishBodyPts(A, f)) {
+      const Q = { x: q[0], y: q[1], z: q[2] };
+      if (decoAvoid1(Q, f, L, q[3])) {
+        const dx = Q.x - q[0], dy = Q.y - q[1], dz = Q.z - q[2], d = dx * dx + dy * dy + dz * dz;
+        if (d > bd) { bd = d; bx = dx; by = dy; bz = dz; }
+      }
+    }
+    if (!bd) break;
+    A.x += bx; A.y += by; A.z += bz;
+    if (G0) { const yb = G0.subAt(clamp(A.x, 0, G0.w), clamp(A.z, 0, G0.d)) + 0.2; if (A.y < yb) A.y = yb; }
+    hit = true;
   }
   return hit;
 }
-// 魚が流木・石にふれているか（動かさない）。返す：[飾りの番号, その飾りより手前なら 1・奥なら -1] のならび（1点ずつの前後の draw.html が使う）
+// 魚が流木・石に本当にふれているか（カプセルで判定。背景の枝を泳ぐだけの魚が前に飛び出さないよう、余裕は小さめ）
 function decoTouch(A, f, L) {
-  const O = decoObs(L), P = fishBodyPts(A, f), out = []; let ext = 0; for (const q of P) ext = Math.max(ext, Math.abs(q[0] - A.x) + q[3], Math.abs(q[2] - A.z) + q[3], Math.abs(q[1] - A.y) + q[3]);
+  const O = decoObs(L), P = fishBodyPts(A, f), out = []; let ext = 0;
+  for (const q of P) ext = Math.max(ext, Math.abs(q[0] - A.x) + q[3], Math.abs(q[2] - A.z) + q[3], Math.abs(q[1] - A.y) + q[3]);
   for (const w of O.woods) {
-    if (A.x < w.x0 - ext || A.x > w.x1 + ext || A.z < w.z0 - ext || A.z > w.z1 + ext || A.y > w.y1 + ext) continue;
+    if (A.x < w.x0 - ext || A.x > w.x1 + ext || A.z < w.z0 - ext || A.z > w.z1 + ext || A.y < w.y0 - ext || A.y > w.y1 + ext) continue;
     let best = 1e9, bz = 0;
-    for (const q of P) for (const b of w.pts) { const r = (b[3] || 0.5) + q[3] * 0.8, dx = q[0] - b[0], dy = q[1] - b[1], dz = q[2] - b[2], d2 = dx * dx + dy * dy + dz * dz; if (d2 < r * r && d2 < best) { best = d2; bz = b[2]; } }
+    for (const br of w.brs) {
+      if (A.x < br.x0 - ext || A.x > br.x1 + ext || A.z < br.z0 - ext || A.z > br.z1 + ext || A.y < br.y0 - ext || A.y > br.y1 + ext) continue;
+      for (const c of br.caps) {
+        if (A.x < c[9] - ext || A.x > c[10] + ext || A.y < c[11] - ext || A.y > c[12] + ext || A.z < c[13] - ext || A.z > c[14] + ext) continue;
+        for (const q of P) {
+          const u = c[8] ? clamp(((q[0] - c[0]) * c[4] + (q[1] - c[1]) * c[5] + (q[2] - c[2]) * c[6]) * c[8], 0, 1) : 0;
+          const cx = c[0] + c[4] * u, cy = c[1] + c[5] * u, cz = c[2] + c[6] * u, cr = c[3] + c[7] * u;
+          const r = cr + q[3] * 0.4, dx = q[0] - cx, dy = q[1] - cy, dz = q[2] - cz, d2 = dx * dx + dy * dy + dz * dz;
+          if (d2 < r * r && d2 < best) { best = d2; bz = cz; }
+        }
+      }
+    }
     if (best < 1e9) out.push([dzId(w.W), A.z < bz ? 1 : -1]);
   }
   for (let i = 0; i < O.rocks.length; i++) {
     const o = O.rocks[i]; let hit = false;
-    for (const q of P) { const ex = (q[0] - o.x) / (o.rx + q[3] * 0.8), ez = (q[2] - o.z) / (o.rz + q[3] * 0.8), ey = (q[1] - o.y0) / (o.h + q[3] * 0.8); if (ey <= 1 && ex * ex + ez * ez < 1 - Math.max(0, ey) ** 2) { hit = true; break; } }
+    for (const q of P) { const ex = (q[0] - o.x) / (o.rx + q[3] * 0.4), ez = (q[2] - o.z) / (o.rz + q[3] * 0.4), ey = (q[1] - o.y0) / (o.h + q[3] * 0.4); if (ey <= 1 && ex * ex + ez * ez < 1 - Math.max(0, ey) ** 2) { hit = true; break; } }
     if (hit) out.push([dzId(L.rocks[i]), A.z < o.z ? 1 : -1]);
   }
   return out;
 }
 function decoAvoid1(A, f, L, fr0) {
-  const O = decoObs(L), fr = fr0 || clamp(f.L * 0.07, 0.3, 1.6);   // 体の太さくらい（前は全長の2割：アロワナで半径10cm になり、流木のまわりがふさがった）
+  const O = decoObs(L), fr = fr0 || clamp(f.L * 0.075, 0.32, 1.65), G0 = L.G;
   let hit = false;
   for (const w of O.woods) {
-    if (A.x < w.x0 - fr || A.x > w.x1 + fr || A.z < w.z0 - fr || A.z > w.z1 + fr || A.y > w.y1 + fr) continue;
-    for (const q of w.pts) {
-      const r = (q[3] || 0.5) + fr, dx = A.x - q[0], dy = A.y - q[1], dz = A.z - q[2], d2 = dx * dx + dy * dy + dz * dz;
-      if (d2 >= r * r) continue;
-      const d = Math.sqrt(d2) || 0.01, m = (r - d) / d;
-      A.x += dx * m; A.y += dy * m; A.z += dz * m; hit = true;
+    if (A.x < w.x0 - fr || A.x > w.x1 + fr || A.z < w.z0 - fr || A.z > w.z1 + fr || A.y < w.y0 - fr || A.y > w.y1 + fr) continue;
+    for (const br of w.brs) {
+      if (A.x < br.x0 - fr || A.x > br.x1 + fr || A.z < br.z0 - fr || A.z > br.z1 + fr || A.y < br.y0 - fr || A.y > br.y1 + fr) continue;
+      for (const c of br.caps) {
+        if (A.x < c[9] - fr || A.x > c[10] + fr || A.y < c[11] - fr || A.y > c[12] + fr || A.z < c[13] - fr || A.z > c[14] + fr) continue;
+        const u = c[8] ? clamp(((A.x - c[0]) * c[4] + (A.y - c[1]) * c[5] + (A.z - c[2]) * c[6]) * c[8], 0, 1) : 0;
+        const cx = c[0] + c[4] * u, cy = c[1] + c[5] * u, cz = c[2] + c[6] * u, r = c[3] + c[7] * u + fr;
+        let dx = A.x - cx, dy = A.y - cy, dz = A.z - cz; const d2 = dx * dx + dy * dy + dz * dz;
+        if (d2 >= r * r) continue;
+        let d = Math.sqrt(d2);
+        if (d < 1e-4) {
+          // 枝のまん中にいたときは、枝に直角な向き（なるべく上か手前/奥）へ出す
+          const px = -c[6], pz = c[4], pl = Math.hypot(px, pz);
+          if (pl > 1e-4) { dx = px / pl; dy = 0.5; dz = pz / pl; } else { dx = 1; dy = 0.5; dz = 0; }
+          d = Math.hypot(dx, dy, dz);
+        }
+        const m = (r - d) / d;
+        A.x += dx * m; A.y += dy * m; A.z += dz * m;
+        // 下に押しすぎて砂にもぐりそうなときは、横へ逃がす
+        if (G0) { const yb = G0.subAt(clamp(A.x, 0, G0.w), clamp(A.z, 0, G0.d)) + 0.15; if (A.y < yb && dy < 0) A.y = yb; }
+        hit = true;
+      }
     }
   }
   for (const o of O.rocks) {
-    const ex = (A.x - o.x) / (o.rx + fr), ez = (A.z - o.z) / (o.rz + fr), ey = (A.y - o.y0) / (o.h + fr);
-    if (ey > 1) continue;
+    const rx = o.rx + fr, rz = o.rz + fr, h = o.h + fr;
+    const ex = (A.x - o.x) / rx, ez = (A.z - o.z) / rz, ey = (A.y - o.y0) / h;
+    if (ey > 1 || ey < -0.5) continue;
     const lim = 1 - Math.max(0, ey) ** 2, e2 = ex * ex + ez * ez;   // 上ほど細い山の形
     if (e2 >= lim) continue;
+    const topY = o.y0 + h * Math.sqrt(Math.max(0, 1 - e2)), upD = topY - A.y;
     const k = e2 > 1e-4 ? Math.sqrt(lim / e2) : 0;
-    if (k) { A.x = o.x + ex * k * (o.rx + fr); A.z = o.z + ez * k * (o.rz + fr); }
-    else A.x = o.x + (o.rx + fr) * Math.sqrt(lim);
+    const hx = k ? (ex * k - ex) * rx : rx * Math.sqrt(lim), hz = k ? (ez * k - ez) * rz : 0, hD = Math.hypot(hx, hz);
+    if (ey > 0.4 && upD < hD * 1.15) A.y = topY;
+    else { A.x += hx; A.z += hz; }
     hit = true;
   }
   return hit;
@@ -5076,7 +5168,68 @@ function decoAvoid1(A, f, L, fr0) {
 function decoBlocked(t, x, y, z, f) {
   const L = typeof SCENE_LAYOUT !== 'undefined' ? SCENE_LAYOUT : null;
   if (!L || L.t !== t) return false;
-  return decoAvoid({ x, y, z }, f, L);
+  const fr = clamp(f.L * 0.085, 0.35, 1.75);
+  if (decoAvoid1({ x, y, z }, f, L, fr)) return true;
+  const hv = (BODY_H[f.sp] || 0) * f.L * 0.36;
+  if (hv > fr) { if (decoAvoid1({ x, y: y + hv, z }, f, L, fr * 0.8) || decoAvoid1({ x, y: y - hv, z }, f, L, fr * 0.8)) return true; }
+  return false;
+}
+function decoPathClear(t, x0, y0, z0, x1, y1, z1, f, L) {
+  const LO = L || (typeof SCENE_LAYOUT !== 'undefined' ? SCENE_LAYOUT : null);
+  if (!LO || LO.t !== t) return true;
+  const fr = clamp(f.L * 0.08, 0.32, 1.65);
+  for (const s of [0.25, 0.5, 0.75, 1]) {
+    if (decoAvoid1({ x: x0 + (x1 - x0) * s, y: y0 + (y1 - y0) * s, z: z0 + (z1 - z0) * s }, f, LO, fr)) return false;
+  }
+  return true;
+}
+// 前方に流木・石があるとき、左右・上下に光線を伸ばして空いている向きをえらぶ
+function decoSteer(A, f, L, look, wdx, wdy, wdz, G0) {
+  if (!L || !L.obs && !(L.woods.length || L.rocks.length)) return null;
+  const pit = A.pitch || 0, cp = Math.cos(pit), sp = Math.sin(pit), fr = clamp(f.L * 0.08, 0.34, 1.7);
+  const hv = (BODY_H[f.sp] || 0) * f.L * 0.32;
+  const fx = Math.cos(A.yaw) * cp, fy = sp, fz = Math.sin(A.yaw) * cp;
+  const blockedPt = (x, y, z) => {
+    if (G0 && (x < 0.8 || x > G0.w - 0.8 || z < 0.8 || z > G0.d - 0.8 || y < G0.subAt(clamp(x, 0, G0.w), clamp(z, 0, G0.d)) + 0.3 || y > G0.yW - 0.3)) return true;
+    if (decoAvoid1({ x, y, z }, f, L, fr)) return true;
+    if (hv > fr && (decoAvoid1({ x, y: y + hv, z }, f, L, fr * 0.7) || decoAvoid1({ x, y: y - hv, z }, f, L, fr * 0.7))) return true;
+    return false;
+  };
+  let hitS = 0, firstQ = null, firstP = null;
+  for (const s of [0.2, 0.45, 0.72, 1]) {
+    const px = A.x + fx * look * s, py = A.y + fy * look * s, pz = A.z + fz * look * s;
+    const Q = { x: px, y: py, z: pz };
+    if (decoAvoid1(Q, f, L, fr) || (hv > fr && (decoAvoid1({ x: px, y: py + hv, z: pz }, f, L, fr * 0.7) || decoAvoid1({ x: px, y: py - hv, z: pz }, f, L, fr * 0.7)))) { hitS = s; firstQ = Q; firstP = [px, py, pz]; break; }
+  }
+  if (!hitS) return null;
+  const dirs = [];
+  for (const dyaw of [0.45, -0.45, 0.9, -0.9, 1.45, -1.45, 2.2, -2.2]) dirs.push([Math.cos(A.yaw + dyaw), fy * 0.4, Math.sin(A.yaw + dyaw)]);
+  dirs.push([fx * 0.7, 0.7, fz * 0.7], [Math.cos(A.yaw + 0.5) * 0.7, 0.55, Math.sin(A.yaw + 0.5) * 0.7], [Math.cos(A.yaw - 0.5) * 0.7, 0.55, Math.sin(A.yaw - 0.5) * 0.7], [fx * 0.7, -0.5, fz * 0.7]);
+  let best = null, bs = -1e9;
+  for (const d of dirs) {
+    const l = Math.hypot(d[0], d[1], d[2]) || 1, vx = d[0] / l, vy = d[1] / l, vz = d[2] / l;
+    let ok = true;
+    for (const s of [0.35, 0.7, 1]) if (blockedPt(A.x + vx * look * s, A.y + vy * look * s, A.z + vz * look * s)) { ok = false; break; }
+    if (!ok) continue;
+    const sc = vx * wdx + vy * wdy + vz * wdz + (vx * fx + vy * fy + vz * fz) * 0.25;
+    if (sc > bs) { bs = sc; best = [vx, vy, vz]; }
+  }
+  if (best) return best;
+  const ex = firstQ.x - firstP[0], ey = firstQ.y - firstP[1] + 0.15, ez = firstQ.z - firstP[2], el = Math.hypot(ex, ey, ez) || 1;
+  return [ex / el, ey / el, ez / el];
+}
+// 当たりつづけたときに、近くの空いている場所をさがす（通りぬけモードのかわり）
+function decoClearSpot(t, f, A, G0, L) {
+  const sw = SWIM[f.sp] || { zone: [0.3, 0.7] };
+  for (let i = 0; i < 14; i++) {
+    const a = i < 6 ? A.yaw + Math.PI + (Math.random() - 0.5) * 1.8 : Math.random() * 6.283;
+    const dist = 6 + Math.random() * (i < 6 ? 12 : Math.max(12, G0.w * 0.35));
+    const tx = clamp(A.x + Math.cos(a) * dist, 2, G0.w - 2), tz = clamp(A.z + Math.sin(a) * dist * 0.7, 1.5, G0.d - 1.5);
+    const yb = G0.subAt(tx, tz);
+    const ty = SPECIES[f.sp].bottom ? yb + 0.5 + f.L * 0.08 : clamp(lerp(yb, G0.yW, lerp(sw.zone[0], sw.zone[1], Math.random())), yb + 0.8, G0.yW - 0.8);
+    if (!decoBlocked(t, tx, ty, tz, f) && decoPathClear(t, A.x, A.y, A.z, tx, ty, tz, f, L)) return [tx, ty, tz];
+  }
+  return [clamp(G0.w * (0.2 + Math.random() * 0.6), 2, G0.w - 2), G0.yW - 1.2, clamp(G0.d * 0.3, 1.5, G0.d - 1.5)];
 }
 // 描く順番：流木と重なっている魚は、いちばん近い枝より手前か奥かで、流木の前か後ろに描く
 //   （流木は1枚の絵なので、魚が流木の根もとの奥行きをこえたとたんに前後が入れかわっていた）
@@ -5085,17 +5238,23 @@ function fishDecoZ(A, f, L) {
   const O = decoObs(L), fr = f.L * 0.5;
   let best = null, bd = 1e9;
   for (const w of O.woods) {
-    if (A.x < w.x0 - fr || A.x > w.x1 + fr || A.y > w.y1 + fr) continue;
-    for (const q of w.pts) {
-      const r = (q[3] || 0.5) + fr, dx = A.x - q[0], dy = A.y - q[1], d = dx * dx + dy * dy;
-      if (d < r * r && d < bd) { bd = d; best = [w, q]; }
+    if (A.x < w.x0 - fr || A.x > w.x1 + fr || A.y < w.y0 - fr || A.y > w.y1 + fr) continue;
+    for (const br of w.brs) {
+      if (A.x < br.x0 - fr || A.x > br.x1 + fr || A.y < br.y0 - fr || A.y > br.y1 + fr) continue;
+      for (const c of br.caps) {
+        const dx0 = c[4], dy0 = c[5], l2 = dx0 * dx0 + dy0 * dy0;
+        const u = l2 > 1e-6 ? clamp(((A.x - c[0]) * dx0 + (A.y - c[1]) * dy0) / l2, 0, 1) : 0;
+        const cx = c[0] + dx0 * u, cy = c[1] + dy0 * u, cz = c[2] + c[6] * u, cr = c[3] + c[7] * u;
+        const r = cr + fr, dx = A.x - cx, dy = A.y - cy, d = dx * dx + dy * dy;
+        if (d < r * r && d < bd) { bd = d; best = [w, cz]; }
+      }
     }
   }
   if (!best) return A.z;
   const sl = best[0].W.sl;
   if (sl) return A.z;   // 流木を奥行きで分けてあるとき（woodSlices）は、そのままの奥行きでよい
   const wz = best[0].W.z;
-  return A.z < best[1][2] ? Math.min(A.z, wz - 0.002) : Math.max(A.z, wz + 0.002);
+  return A.z < best[1] ? Math.min(A.z, wz - 0.002) : Math.max(A.z, wz + 0.002);
 }
 // 魚のえらぶた（u：口の先0〜尾のつけ根1）から泡を1つ。少しうしろ・上へ
 function fishPuff(A, f, u, r, back) {
@@ -11359,8 +11518,8 @@ const F3M = {
   guppy: { g: 'kick', env: [0.22, -0.70, 1.48], f: 6.0, amp: 0.10, tau: 0.40, ki: [0.06, 0.26], tm: 1.25, bk: 0.10, lag: 0.11, flex: 3.2, und: 0.05, pf: 8, act: { go: 4, hang: 1.2, peck: 2.2 } },
   platy: { g: 'kick', env: [0.18, -0.75, 1.57], f: 5.2, amp: 0.105, tau: 0.50, ki: [0.12, 0.45], tm: 1.4, bk: 0.10, lag: 0.06, flex: 2.0, und: 0.02, pf: 6, idle: 0.012, act: { go: 3, hang: 1.4, peck: 2.4 } },
   cory: { g: 'cory', env: [0.12, -0.70, 1.58], f: 6.5, amp: 0.12, tau: 0.28, ki: [0.15, 0.50], tm: 1.5, bk: 0.11, lag: 0.05, flex: 1.6, pf: 5, pl: 1 },
-  oto: { g: 'stick', env: [0.16, -0.80, 1.64], f: 8, amp: 0.13, tau: 0.22, ki: [0.1, 0.3], tm: 1.6, bk: 0.11, lag: 0.05, flex: 1.6, pf: 5, wall: 0.6 },
-  pleco: { g: 'stick', env: [0.14, -0.80, 1.66], f: 5, amp: 0.14, tau: 0.28, ki: [0.1, 0.3], tm: 1.3, bk: 0.16, lag: 0.07, flex: 1.5, pf: 2, wall: 0.12 },
+  oto: { g: 'stick', env: [0.16, -0.80, 1.64], f: 8, amp: 0.13, tau: 0.22, ki: [0.1, 0.3], tm: 1.6, bk: 0.11, lag: 0.05, flex: 1.6, pf: 5, wall: 0.72 },
+  pleco: { g: 'stick', env: [0.14, -0.80, 1.66], f: 5, amp: 0.14, tau: 0.28, ki: [0.1, 0.3], tm: 1.3, bk: 0.16, lag: 0.07, flex: 1.5, pf: 2, wall: 0.04 },
   betta: { g: 'row', cv: 1.3, env: [0.14, -0.60, 1.46], f: 2.8, amp: 0.10, tau: 0.9, yr: 1.7, bk: 0.26, lag: 0.30, flex: 4.2, und: 0.085, sag: 1, stream: 0.16, foldK: 0.45, pf: 5.2, pst: 'flut', alt: 0.5, rv: 2.2, vy: 1.4, hover: 0.10, act: { go: 3, hang: 3.6, peck: 0.5, rest: 0.8 } },
   angel: { g: 'row', cv: 1.8, env: [0.06, -0.38, 1.32], f: 2.2, amp: 0.075, tau: 1.6, yr: 0.85, bk: 0.30, lag: 0.20, flex: 1.5, und: 0.02, stream: 0.10, foldK: 0.25, pf: 1.7, pst: 'row', alt: 1, rv: 3.2, vy: 0.9, hover: 0.04, act: { go: 4, hang: 4, peck: 0.3 } },
   altum: { g: 'row', cv: 2.0, env: [0.06, -0.38, 1.32], f: 2.0, amp: 0.07, tau: 1.8, yr: 0.7, bk: 0.32, lag: 0.24, flex: 1.5, und: 0.02, stream: 0.10, foldK: 0.22, pf: 1.5, pst: 'row', alt: 1, rv: 3.0, vy: 0.8, hover: 0.03, act: { go: 4, hang: 4.6, peck: 0.2 } },
@@ -11376,6 +11535,7 @@ const F3M = {
   ytang: { g: 'row', cv: 1.5, env: [0.06, -0.4, 1.34], f: 2.6, amp: 0.07, tau: 1.1, yr: 1.3, bk: 0.26, lag: 0.12, flex: 1.2, und: 0.02, foldK: 0.35, pf: 2.8, pst: 'row', alt: 1, rv: 3.0, vy: 1.0, hover: 0.05, act: { go: 4, hang: 2.4, peck: 2.8 } }
 };
 const F3TOP = { angel: 0.30, altum: 0.32, discus: 0.36, pearl: 0.20, ram: 0.20, betta: 0.12, arowana: 0.12, clown: 0.18, chromis: 0.18, butterfly: 0.26, hepatus: 0.2, ytang: 0.28 };   // 体のまん中から背中まで（全長に対して）
+const F3BOT = { altum: 0.34, angel: 0.30, discus: 0.30, butterfly: 0.24, ytang: 0.24, hepatus: 0.16, pearl: 0.16 };   // 体のまん中から腹びれの下まで（底砂にもぐらないため）
 F3.move = true; F3.sch = new Map();
 // --- 尾を振る：dyaw 曲がる角度・v 振ったあとの速さ・pw 強さ・n 何回（半分の往復を1と数える）---
 function f3kick(A, M, f, dyaw, v, pw, n) {
@@ -11453,28 +11613,77 @@ function f3school(C, sp, L, dt) {
   const w = F3M[sp].act, r = Math.random() * (w.go + w.hang);
   if (!C.night && (r < w.go || s.act === 'hang' && Math.random() < 0.6)) {
     s.act = 'go'; s.T = s3exp(9, 4, 22);
-    for (let i = 0; i < 8; i++) { const x = s3rnd(4, G.w - 4), z = s3rnd(3, G.d - 3), y = lerp(G.subAt(x, z), G.yW, lerp(sw.zone[0], sw.zone[1], Math.random())); s.x = x; s.y = y; s.z = z; if (Math.abs(x - (s.cx || 0)) > G.w * 0.2 && !decoBlocked(C.t, x, y, z, L[0])) break; }
+    for (let i = 0; i < 12; i++) {
+      const x = s3rnd(4, G.w - 4), z = s3rnd(3, G.d - 3), y = lerp(G.subAt(x, z), G.yW, lerp(sw.zone[0], sw.zone[1], Math.random()));
+      s.x = x; s.y = y; s.z = z;
+      if (Math.abs(x - (s.cx || 0)) > G.w * 0.18 && !decoBlocked(C.t, x, y, z, L[0]) && decoPathClear(C.t, s.cx || x, s.cy || y, s.cz || z, x, y, z, L[0], C.L)) break;
+    }
     s.yaw = Math.atan2(s.z - (s.cz || s.z), s.x - (s.cx || s.x));
-  } else { s.act = 'hang'; s.T = s3exp(7, 2, 20); if (n) { s.x = clamp(s.cx, 4, G.w - 4); s.y = s.cy; s.z = clamp(s.cz, 3, G.d - 3); } if (Math.random() < 0.4) s.yaw += s3rnd(-1.6, 1.6); }
+  } else {
+    s.act = 'hang'; s.T = s3exp(7, 2, 20);
+    if (n) { s.x = clamp(s.cx, 4, G.w - 4); s.z = clamp(s.cz, 3, G.d - 3); s.y = C.night ? lerp(s.cy, lerp(G.subAt(s.x, s.z), G.yW, 0.32), 0.5) : s.cy; }
+    if (Math.random() < 0.4) s.yaw += s3rnd(-1.6, 1.6);
+  }
 }
 function f3spot(C, f, A, M, far) {   // 行き先：好きな場所のまわり。ほかの魚からはなれた、飾りの中でないところ
-  const G = C.G, sw = SWIM[f.sp];
-  if (A.home == null || Math.random() < 0.08) A.home = 0.08 + 0.84 * Math.random();
-  let b = null, bs = -1e9; const rx = far ? G.w : 9 + f.L * 1.5, beg = !C.night && f.full < 30 && Math.random() < 0.6;
-  for (let i = 0; i < 7; i++) {
-    const x = clamp(lerp(A.x, A.home * G.w, 0.35) + s3rnd(-rx, rx), 2, G.w - 2), z = beg ? s3rnd(1.2, 3.7) : s3rnd(1.5, G.d - 1.5), hd = Math.hypot(x - A.x, z - A.z);
-    let y = lerp(G.subAt(x, z), G.yW, lerp(sw.zone[0], sw.zone[1], Math.random()) * (C.night ? 0.6 : 1)); if (f.L >= 6) y = A.y + clamp(y - A.y, -hd * 0.3, hd * 0.3);
+  const G = C.G, sw = SWIM[f.sp], sp = f.sp, isClown = sp === 'clown', reef = sp === 'butterfly' || sp === 'hepatus' || sp === 'ytang' || isClown;
+  if (A.home == null || Math.random() < (isClown ? 0.008 : 0.08)) {
+    const rks = C.L && C.L.rocks;
+    A.home = isClown && rks && rks.length ? clamp(rks[f.id % rks.length].x / G.w, 0.12, 0.88) : 0.08 + 0.84 * Math.random();
+  }
+  let b = null, bs = -1e9; const rx = isClown ? 6 + f.L * 0.9 : far ? G.w : 9 + f.L * 1.5, beg = !C.night && f.full < 30 && Math.random() < 0.6;
+  const rks = C.L && C.L.rocks;
+  for (let i = 0; i < 10; i++) {
+    let x = clamp(lerp(A.x, A.home * G.w, isClown ? 0.65 : 0.35) + s3rnd(-rx, rx), 2, G.w - 2);
+    let z = beg ? s3rnd(1.2, 3.7) : s3rnd(1.5, G.d - 1.5);
+    if (C.night && reef && rks && rks.length && Math.random() < 0.7) {   // 海の魚は夜、岩の近くで低く休む
+      const rk = rks[Math.floor(Math.random() * rks.length)], a = Math.random() * 6.283, rr = rk.w * 0.5 + Math.max(0.8, f.L * 0.25);
+      x = clamp(rk.x + Math.cos(a) * rr, 2, G.w - 2); z = clamp(rk.z + Math.sin(a) * rr * 0.7, 1.5, G.d - 1.5);
+    }
+    const hd = Math.hypot(x - A.x, z - A.z);
+    let y = lerp(G.subAt(x, z), G.yW, lerp(sw.zone[0], sw.zone[1], Math.random()) * (C.night ? (reef ? 0.45 : 0.6) : 1)); if (f.L >= 6) y = A.y + clamp(y - A.y, -hd * 0.3, hd * 0.3);
     if (decoBlocked(C.t, x, y, z, f)) continue;
     let s = s3rnd(0, 8) - (Math.abs(x - A.x) < 3 ? 4 : 0);
+    if (!decoPathClear(C.t, A.x, A.y, A.z, x, y, z, f, C.L)) s -= 4;
     for (const m of C.live) { if (m === f || SPECIES[m.sp].crit) continue; const B = ANIM.get(m.id); if (B) s -= Math.max(0, 1 - Math.hypot(B.x - x, (B.y - y) * 1.3, B.z - z) / ((m.L + f.L) * 0.9 + 3)) * 10; }
     if (s > bs) { bs = s; b = [x, y, z]; }
   }
-  return b || [clamp(A.x + s3rnd(-5, 5), 2, G.w - 2), A.y, clamp(A.z + s3rnd(-3, 3), 1.5, G.d - 1.5)];
+  return b || decoClearSpot(C.t, f, A, G, C.L);
 }
-function f3peck(C, f, A) {   // つつく場所：水草の葉・底・石
-  const G = C.G, t = C.t;
-  if (C.L && t.plants.length && Math.random() < 0.6 && f.sp !== 'ram' && f.sp !== 'discus') { const p = t.plants[Math.floor(Math.random() * t.plants.length)], h = plantHitBox(t, p, C.L); if (h) { const s = Math.random() < 0.5 ? -1 : 1; return { x: clamp(h.b[0] + s * h.hw * s3rnd(0.3, 0.8), 1.5, G.w - 1.5), y: h.b[1] + h.H * s3rnd(0.25, 0.85), z: clamp(h.b[2] - s3rnd(0, 1.5), 1, G.d - 1), n: 1 + Math.floor(s3exp(2.5, 0, 7)), T: 10 }; } }
-  const x = clamp(A.x + s3rnd(-9, 9), 2, G.w - 2), z = clamp(A.z + s3rnd(-6, 6), 1.5, G.d - 1.5); return { x, y: G.subAt(x, z) + 0.15, z, n: 1 + Math.floor(s3exp(2.2, 0, 6)), T: 10, sub: 1 };
+function f3peck(C, f, A) {   // つつく場所：海の魚は岩の表面、淡水は水草の葉・岩・流木の表面・底（飾りの中には入らない）
+  const G = C.G, t = C.t, L = C.L, sp = f.sp, fr = clamp(f.L * 0.08, 0.35, 1.7);
+  const reef = sp === 'butterfly' || sp === 'hepatus' || sp === 'ytang' || sp === 'clown';
+  if (L && L.rocks.length && ((reef && Math.random() < 0.85) || (sp === 'platy' && Math.random() < 0.35))) {
+    const O = decoObs(L), o = O.rocks[Math.floor(Math.random() * O.rocks.length)];
+    for (let k = 0; k < 6; k++) {
+      const a = Math.random() * 6.283, hq = 0.25 + Math.random() * 0.6, rad = Math.sqrt(Math.max(0.05, 1 - hq * hq));
+      const x = clamp(o.x + Math.cos(a) * (o.rx * rad + fr + 0.35), 1.5, G.w - 1.5);
+      const z = clamp(o.z + Math.sin(a) * (o.rz * rad + fr + 0.35), 1.2, G.d - 1.2);
+      const y = clamp(o.y0 + o.h * hq + 0.2, G.subAt(x, z) + 0.3, G.yW - 0.5);
+      if (!decoBlocked(t, x, y, z, f)) return { x, y, z, n: 1 + Math.floor(s3exp(2.8, 1, 7)), T: 10 };
+    }
+  }
+  if (L && t.plants.length && Math.random() < (reef ? 0.25 : 0.6) && sp !== 'ram' && sp !== 'discus') {
+    const p = t.plants[Math.floor(Math.random() * t.plants.length)], h = plantHitBox(t, p, L);
+    if (h) {
+      const s = Math.random() < 0.5 ? -1 : 1;
+      const x = clamp(h.b[0] + s * h.hw * s3rnd(0.3, 0.8), 1.5, G.w - 1.5), y = h.b[1] + h.H * s3rnd(0.25, 0.85), z = clamp(h.b[2] - s3rnd(0, 1.5), 1, G.d - 1);
+      if (!decoBlocked(t, x, y, z, f)) return { x, y, z, n: 1 + Math.floor(s3exp(2.5, 0, 7)), T: 10 };
+    }
+  }
+  if (L && L.woods.length && sp === 'platy' && Math.random() < 0.45) {
+    const O = decoObs(L), w = O.woods[Math.floor(Math.random() * O.woods.length)], q = w.pts[Math.floor(Math.random() * w.pts.length)];
+    if (q) {
+      const s = Math.random() < 0.5 ? -1 : 1, x = clamp(q[0] + s * ((q[3] || 0.5) + fr + 0.45), 1.5, G.w - 1.5);
+      const y = clamp(q[1] + 0.2, G.subAt(x, q[2]) + 0.3, G.yW - 0.5), z = clamp(q[2] - (q[3] || 0.5) - fr * 0.6, 1.2, G.d - 1.2);
+      if (!decoBlocked(t, x, y, z, f)) return { x, y, z, n: 1 + Math.floor(s3exp(2.5, 1, 6)), T: 10 };
+    }
+  }
+  for (let k = 0; k < 8; k++) {
+    const x = clamp(A.x + s3rnd(-9, 9), 2, G.w - 2), z = clamp(A.z + s3rnd(-6, 6), 1.5, G.d - 1.5), y = G.subAt(x, z) + Math.max(0.2, fr * 0.6);
+    if (!decoBlocked(t, x, y, z, f)) return { x, y, z, n: 1 + Math.floor(s3exp(2.2, 0, 6)), T: 10, sub: 1 };
+  }
+  return { x: A.x, y: G.subAt(A.x, A.z) + 0.2, z: A.z, n: 1, T: 3, sub: 1 };
 }
 function f3next(C, f, A, M) {   // 次になにをするか（魚ごとにばらばら）
   const P = A.per, w0 = M.act || { go: 1, hang: 1 }, w = { go: w0.go * P.act * (C.night ? 0.25 : 1), hang: w0.hang / P.act * (C.night ? 2.5 : 1), peck: (w0.peck || 0) * (C.night ? 0 : 1) * (f.full < 60 ? 1.5 : 1), rest: (w0.rest || 0) * (C.night ? 3 : 1) };
@@ -11498,34 +11707,55 @@ function f3fish(C, f, A, dt) {
   if (!A.f3) { A.f3 = 1; A.kR = 0; A.kT = Math.random(); A.vy = 0; A.yr = 0; A.aT = 0; A.act = null; A.mode = 'swim'; A.dashT = s3rnd(20, 300); A.v = A.v || 0; A.wallK = 0; A.pitch = A.pitch || 0; }
   A.aT -= dt; A.brake = false; A.disp3 = 0; A.gape = 0; A.pel = null; A.pelB = 0;
   let want = null, wv = cruise, act = A.act || 'go', faceYaw = null, pitchT = null, hold = false, fast = false;
-  // --- えさ ---
-  if (!night && f.full < 92 && FOOD.length && M.g !== 'stick') {
+  // --- えさ（プレコ L046 は動物性のしずむタブレット・冷凍アカムシを食べにいく）---
+  const canEat = M.g !== 'stick' || sp === 'pleco';
+  if (!night && f.full < 92 && FOOD.length && canEat) {
     if (!A.food || A.food.gone) {
       let best = null, bd = 1e9;
-      for (const p of FOOD) { if (p.gone || (!p.edible && !(d.bottom && p.state === 'bottom'))) continue; if (p.state === 'bottom' && !d.bottom && !fry) continue; if (p.claim && p.claim !== f.id && Math.random() < 0.7) continue; const dd = Math.hypot(p.x - A.x, (p.y - A.y) * 1.3, p.z - A.z); if (dd < bd) { bd = dd; best = p; } }
+      for (const p of FOOD) {
+        if (p.gone || (!p.edible && !(d.bottom && p.state === 'bottom'))) continue;
+        if (sp === 'pleco' && !(p.kind === 'tablet' || p.kind === 'blood' || p.state === 'bottom')) continue;
+        if (p.state === 'bottom' && !d.bottom && !fry) continue;
+        if (p.claim && p.claim !== f.id && Math.random() < 0.7) continue;
+        const dd = Math.hypot(p.x - A.x, (p.y - A.y) * 1.3, p.z - A.z);
+        if (dd < bd) { bd = dd; best = p; }
+      }
       if (best && bd < 40) { A.food = best; best.claim = f.id; }
     }
     if (A.food && !A.food.gone) {
-      const top = (F3TOP[sp] || 0.1) * f.L, yc = yT - top * 1.05; want = [A.food.x, Math.min(A.food.y, yc), A.food.z]; wv = maxV * 0.62; fast = true; act = 'food'; const near = Math.hypot(A.food.x - A.x, A.food.z - A.z); if (A.food.y > yc && near < f.L * 1.1 + 1.5) { pitchT = clamp((A.food.y - A.y) / (f.L * 0.45), 0, 0.62); if (top > 1) wv *= 0.7; }
+      if (sp === 'pleco') { A.st = 'fly'; A.wall = 0; f3set(A, 'wallK', 0, dt, 6); }
+      const top = (F3TOP[sp] || 0.1) * f.L, yc = yT - top * 1.05; want = [A.food.x, Math.min(A.food.y, yc), A.food.z]; wv = maxV * (sp === 'pleco' ? 0.55 : 0.62); fast = true; act = 'food'; const near = Math.hypot(A.food.x - A.x, A.food.z - A.z); if (A.food.y > yc && near < f.L * 1.1 + 1.5) { pitchT = clamp((A.food.y - A.y) / (f.L * 0.45), 0, 0.62); if (top > 1) wv *= 0.7; }
       const hy = A.y + Math.sin(A.pitch) * f.L * 0.34, vy = Math.max(0, Math.abs(A.food.y - hy) - top * 0.75), hx = A.x + Math.cos(A.yaw) * f.L * 0.32, hz = A.z + Math.sin(A.yaw) * f.L * 0.32, dd = Math.min(Math.hypot(A.food.x - hx, vy, A.food.z - hz), Math.hypot(near, vy) - f.L * 0.1);
       if (dd < Math.max(0.5, f.L * 0.14)) { A.food.gone = true; A.food = null; A.gulpT = 0.28; A.aT = 0; A.kT = 0.05; }
     }
   } else A.food = null;
   // --- 息・弱っている・すること ---
   if (!want) {
-    if (lowO2 && !d.labyrinth) { if (A.aT <= 0) { A.tx = clamp(A.x + s3rnd(-4, 4), 2, G.w - 2); A.tz = clamp(A.z + s3rnd(-3, 3), 1.5, G.d - 1.5); A.aT = s3rnd(2, 6); } want = [A.tx, yT - f.L * 0.13, A.tz]; wv = cruise * 0.6; pitchT = A.y > yT - f.L * 0.4 ? 0.42 : null; act = 'gasp'; A.gape = 0.5 + 0.5 * Math.sin(T * 9 + N); f3set(A, 'wallK', 0, dt, 5); }
+    if (lowO2 && !d.labyrinth) { if (A.aT <= 0) { for (let k = 0; k < 6; k++) { const tx = clamp(A.x + s3rnd(-4, 4), 2, G.w - 2), tz = clamp(A.z + s3rnd(-3, 3), 1.5, G.d - 1.5); if (!decoBlocked(t, tx, yT - f.L * 0.13, tz, f) || k === 5) { A.tx = tx; A.tz = tz; break; } } A.aT = s3rnd(2, 6); } want = [A.tx, yT - f.L * 0.13, A.tz]; wv = cruise * 0.6; pitchT = A.y > yT - f.L * 0.4 ? 0.42 : null; act = 'gasp'; A.gape = 0.5 + 0.5 * Math.sin(T * 9 + N); f3set(A, 'wallK', 0, dt, 5); }
     else if (d.labyrinth && (A.mode === 'air' || A.mode === 'airdown')) {
       A.airGo = (A.airGo || 0) + dt; act = 'air'; fast = true;
       if (A.mode === 'air') { want = [A.x + Math.cos(A.yaw) * 1.5, yT - f.L * 0.05, A.z + Math.sin(A.yaw) * 1.5]; wv = maxV * 0.5; pitchT = 0.6; if (A.y > yT - f.L * 0.17 || A.airGo > 8) { A.mode = 'airdown'; A.gulpT = 0.4; A.airGo = 0; fishPuff(A, f, 0.24, 0.08 + Math.random() * 0.05, 0.5); A.puffN = Math.random() < 0.6 ? 1 + Math.floor(Math.random() * 3) : 0; A.puffT = 0.25; } }
       else { want = [A.x + Math.cos(A.yaw) * 3, yT - span * 0.35, A.z + Math.sin(A.yaw) * 3]; wv = Math.max(cruise, maxV * 0.28); pitchT = -0.4; if (A.y < yT - span * 0.3 || A.airGo > 4) { A.mode = 'swim'; A.airGo = 0; A.aT = 0; } }
-    } else if (weak) { if (A.aT <= 0) { A.tx = Math.random() < 0.5 ? 2.5 : G.w - 2.5; A.tz = G.d - 2; A.aT = 20; } want = [A.tx, yB + span * 0.12, A.tz]; wv = cruise * 0.4; act = 'weak'; f3set(A, 'wallK', 0, dt, 5); }
+    } else if (weak) { if (A.aT <= 0) { const tx = Math.random() < 0.5 ? 2.5 : G.w - 2.5, tz = G.d - 2; if (decoBlocked(t, tx, yB + span * 0.12, tz, f)) { const q = decoClearSpot(t, f, A, G, C.L); A.tx = q[0]; A.tz = q[2]; } else { A.tx = tx; A.tz = tz; } A.aT = 20; } want = [A.tx, yB + span * 0.12, A.tz]; wv = cruise * 0.4; act = 'weak'; f3set(A, 'wallK', 0, dt, 5); }
     else if (M.g === 'cory') return f3cory(C, f, A, M, dt, cruise, maxV, y0);
     else if (M.g === 'stick') return f3stick(C, f, A, M, dt, cruise, maxV, y0);
     else if (fry) {
-      if (A.aT <= 0) { const p = t.plants.length ? t.plants[Math.floor(Math.random() * t.plants.length)] : null; A.tx = clamp(p ? p.x * G.w + s3rnd(-2, 2) : Math.random() * G.w, 1, G.w - 1); A.tz = clamp(p ? p.z * G.d + s3rnd(-1.5, 1.5) : G.d * 0.7, 1, G.d - 1); A.ty = Math.random() < 0.3 ? yT - 1 : yB + span * s3rnd(0.1, 0.45); A.aT = s3rnd(2, 7); }
+      if (A.aT <= 0) { for (let k = 0; k < 8; k++) { const p = t.plants.length ? t.plants[Math.floor(Math.random() * t.plants.length)] : null; const tx = clamp(p ? p.x * G.w + s3rnd(-2, 2) : Math.random() * G.w, 1.2, G.w - 1.2), tz = clamp(p ? p.z * G.d + s3rnd(-1.5, 1.5) : G.d * 0.7, 1.2, G.d - 1.2), ty = Math.random() < 0.3 ? yT - 1 : yB + span * s3rnd(0.1, 0.45); if (!decoBlocked(t, tx, ty, tz, f) || k === 7) { A.tx = tx; A.tz = tz; A.ty = ty; break; } } A.aT = s3rnd(2, 7); }
       want = [A.tx, A.ty, A.tz]; wv = cruise * 0.8; act = 'go';
-    } else if (M.g === 'und') {   // アロワナ：水面の下を、端から端へ見回る
-      if (A.aT <= 0 || A.tx == null) { const dir = Math.cos(A.yaw) >= 0 ? 1 : -1, flip = A.x > G.w * 0.7 && dir > 0 || A.x < G.w * 0.3 && dir < 0 || Math.random() < 0.15, s = flip ? -dir : dir; A.tx = s > 0 ? s3rnd(G.w * 0.66, G.w - f.L * 0.35) : s3rnd(f.L * 0.35, G.w * 0.34); A.tz = s3rnd(f.L * 0.15 + 2, G.d - f.L * 0.12 - 2); A.ty = lerp(yB, yT, s3rnd(sw.zone[0], sw.zone[1])); A.aT = s3rnd(5, 13); A.spd3 = s3rnd(0.55, 1.3); if (A.tside == null || flip) A.tside = A.z > G.d * 0.5 ? (dir > 0 ? -1 : 1) : (dir > 0 ? 1 : -1); }
+    } else if (M.g === 'und') {   // アロワナ：水面の下を、端から端へ見回る（流木の中・途中の枝は選ばない）
+      if (A.aT <= 0 || A.tx == null) {
+        const dir = Math.cos(A.yaw) >= 0 ? 1 : -1, flip = A.x > G.w * 0.7 && dir > 0 || A.x < G.w * 0.3 && dir < 0 || Math.random() < 0.15, s = flip ? -dir : dir;
+        let pick = null;
+        for (let k = 0; k < 10; k++) {
+          const tx = s > 0 ? s3rnd(G.w * 0.66, G.w - f.L * 0.35) : s3rnd(f.L * 0.35, G.w * 0.34);
+          const tz = s3rnd(f.L * 0.15 + 2, G.d - f.L * 0.12 - 2);
+          const ty = lerp(yB, yT, s3rnd(sw.zone[0], sw.zone[1]));
+          if (!decoBlocked(t, tx, ty, tz, f) && decoPathClear(t, A.x, A.y, A.z, tx, ty, tz, f, C.L)) { pick = [tx, ty, tz]; break; }
+          if (!pick && !decoBlocked(t, tx, ty, tz, f)) pick = [tx, ty, tz];
+        }
+        if (pick) { A.tx = pick[0]; A.ty = pick[1]; A.tz = pick[2]; } else { const q = decoClearSpot(t, f, A, G, C.L); A.tx = q[0]; A.ty = q[1]; A.tz = q[2]; }
+        A.aT = s3rnd(5, 13); A.spd3 = s3rnd(0.55, 1.3); if (A.tside == null || flip) A.tside = A.z > G.d * 0.5 ? (dir > 0 ? -1 : 1) : (dir > 0 ? 1 : -1);
+      }
       want = [A.tx, A.ty, A.tz]; wv = cruise * A.spd3; act = 'go'; if (Math.hypot(A.tx - A.x, A.tz - A.z) < f.L * 0.45) A.aT = 0;
     } else if (M.school && !(A.solo > 0)) {
       const s = F3.sch.get(sp), n = (C.bySp[sp] || []).length, R = f.L * 0.75 * Math.cbrt(n) * 1.5 / M.school + 1;
@@ -11543,8 +11773,8 @@ function f3fish(C, f, A, dt) {
       } else if (act === 'rest') { want = [A.tx, A.ty, A.tz]; wv = cruise * 0.8; if (Math.hypot(A.tx - A.x, A.ty - A.y, A.tz - A.z) < f.L * 0.35) { hold = true; wv = 0; } }
       else if (act === 'hang') { hold = true; wv = cruise * (M.hover || 0.1) * 1.5; want = [A.tx + s3n1(N + 5, T * 0.1) * f.L * 0.35, A.ty + s3n1(N + 6, T * 0.13) * f.L * 0.22, A.tz + s3n1(N + 7, T * 0.1) * f.L * 0.3]; if (Math.random() < dt * 0.12) A.hy += s3rnd(-0.9, 0.9); faceYaw = A.hy; }
       else { want = [A.tx, A.ty, A.tz]; wv = cruise * A.spd3; if (Math.hypot(A.tx - A.x, A.tz - A.z) < Math.max(1, f.L * 0.45)) A.aT = 0; }
-      if (sp === 'guppy' && f.sex === 'm' && isMature(f) && !night) {   // オス：メスの前で体をS字にふるわせる
-        const fem = (C.bySp.guppy || []).find(x => x.sex === 'f' && isMature(x)), B = fem && ANIM.get(fem.id);
+      if (sp === 'guppy' && f.sex === 'm' && isMature(f) && !night) {   // オス：メスの前で体をS字にふるわせる（個体ごとに別のメスをえらぶ）
+        const fems = (C.bySp.guppy || []).filter(x => x.sex === 'f' && isMature(x)), fem = fems.length ? fems[(f.id + Math.floor(now / 15000)) % fems.length] : null, B = fem && ANIM.get(fem.id);
         if (B && Math.floor(now / 7000 + f.id) % 3 === 0) { const dd = Math.hypot(B.x - A.x, B.y - A.y, B.z - A.z); want = [B.x + Math.cos(B.yaw + 0.8) * 2, B.y + 0.2, B.z + Math.sin(B.yaw + 0.8) * 2]; wv = cruise * 1.5; hold = false; faceYaw = null; pitchT = null; act = 'court'; A.disp3 = dd < 5 ? 0.42 * Math.sin(T * 1.7 + N) : 0; A.display = 1; } else A.display = 0;
       }
     }
@@ -11586,9 +11816,13 @@ function f3fish(C, f, A, dt) {
   // ガラス・飾りをよける（頭の先まで見る）
   const look = 1.2 + (A.v || 0) * 0.5 + f.L * 0.25, nx = A.x + Math.cos(A.yaw) * look, nz = A.z + Math.sin(A.yaw) * look, rp = Math.max(1, f.L * 0.3), ex0 = margin * 0.8 + 0.6, ez0 = margin * 0.5 + 0.5;
   dx += 1.6 * clamp((ex0 + rp - nx) / rp, 0, 1) - 1.6 * clamp((nx - (G.w - ex0 - rp)) / rp, 0, 1); dz += 1.6 * clamp((ez0 + rp - nz) / rp, 0, 1) - 1.6 * clamp((nz - (G.d - ez0 - rp)) / rp, 0, 1);
-  if (A.y < yB + margin * 0.5 && act !== 'rest' && act !== 'peck') dy += 0.8; if (A.y > yT - margin * 0.4 && act !== 'air' && act !== 'gasp' && act !== 'food') dy -= 0.8;
-  const DL = C.L && !(A.decoGhost > 0) ? C.L : null;
-  if (DL) { const lk = look + f.L * 0.3, Q = { x: A.x + Math.cos(A.yaw) * lk, y: A.y, z: A.z + Math.sin(A.yaw) * lk }, qx = Q.x, qy = Q.y, qz = Q.z; if (decoAvoid(Q, f, DL)) { const a = Q.x - qx, b = Q.y - qy, c = Q.z - qz, l = Math.hypot(a, b, c) || 1; dx += a / l * 1.5; dy += b / l; dz += c / l * 1.5; } }
+  const botC = Math.min(span * 0.26, Math.max(margin * 0.5, (F3BOT[sp] || 0) * f.L));
+  if (A.y < yB + botC && act !== 'rest' && act !== 'peck') dy += 0.85; if (A.y > yT - margin * 0.4 && act !== 'air' && act !== 'gasp' && act !== 'food') dy -= 0.8;
+  const DL = C.L || null;
+  if (DL) {
+    const sv = decoSteer(A, f, DL, look + f.L * 0.35, dx, dy, dz, G);
+    if (sv) { dx += sv[0] * 2.4; dy += sv[1] * 1.7; dz += sv[2] * 2.4; hold = false; faceYaw = null; }
+  }
   const hz = Math.hypot(dx, dz), wy = Math.atan2(dz, dx); let ye = hz > 0.04 ? angDiff(wy, A.yaw) : 0;
   let idle = M.idle || 0, idleF = M.f * 0.6, pst = {}, prate = M.pf, asym = 0; const g = M.g === 'row' || M.g === 'und' ? M.g : 'kick';
   // --- 種類ごとの泳ぎ ---
@@ -11655,11 +11889,26 @@ function f3fish(C, f, A, dt) {
 // 飾りの中へ入らない・水槽の中におさめる・呼吸・空気・光る色・ベタのフレア（どの魚も）
 function f3after(C, f, A, M, dt, o) {
   const { t, G, now, night, lowO2, live } = C, sp = f.sp, d = SPECIES[sp], T = now / 1000, P = A.per, N = P.n, yT = G.yW, margin = o.margin || Math.max(0.8, f.L * 0.35);
-  A.decoRT = (A.decoRT || 0) - dt; A.decoGhost = (A.decoGhost || 0) - dt; const DL = C.L && !(A.decoGhost > 0) && !o.stick ? C.L : null;
-  const px = A.x, py = A.y, pz = A.z, hit = DL && decoAvoid(A, f, DL);
-  if (hit) { const mx = Math.max(0.03, (o.maxV || 5) * 0.35 * dt), ex = A.x - px, ey = A.y - py, ez = A.z - pz, e = Math.hypot(ex, ey, ez); if (e > mx) { A.x = px + ex * mx / e; A.y = py + ey * mx / e; A.z = pz + ez * mx / e; } }
-  if (hit) { A.decoStk = (A.decoStk || 0) + dt; if (A.decoStk > 0.8 && A.decoRT <= 0) { A.tx = clamp(A.x - Math.cos(A.yaw) * 20, 2, G.w - 2); A.tz = clamp(A.z - Math.sin(A.yaw) * 12, 1.5, G.d - 1.5); A.act = 'go'; A.spd3 = 1; A.ty = A.ty == null ? A.y : A.ty; A.aT = 2.5; A.decoRT = 2.5; A.pk = null; } if (A.decoStk > 3) { A.decoGhost = 3; A.decoStk = 0; } } else A.decoStk = Math.max(0, (A.decoStk || 0) - dt);
-  A.x = clamp(A.x, margin * 0.6, G.w - margin * 0.6); A.z = clamp(A.z, 0.5, G.d - (o.stick ? 0.12 : 0.5)); A.y = clamp(A.y, G.subAt(A.x, A.z) + 0.2, yT - 0.15); boxKeepOut(t, f, A, G, dt); { const c = yT - (F3TOP[sp] || 0.05) * f.L * (A.mode === 'air' || lowO2 ? 0.55 : 0.95); if (A.y > c && !o.stick && A.mode !== 'dash' && A.mode !== 'down') A.y = lerp(A.y, Math.max(c, G.subAt(A.x, A.z) + 0.2), 1 - Math.exp(-dt * 6)); }
+  A.decoRT = (A.decoRT || 0) - dt; A.decoGhost = 0; const DL = C.L || null;
+  const hit = DL && decoAvoid(A, f, DL);
+  if (hit) {
+    A.decoStk = (A.decoStk || 0) + dt;
+    if (o.stick) { A.wall = 0; A.st = 'fly'; A.flT = 0; f3set(A, 'wallK', 0, dt, 8); }   // 後ろガラスの流木に重なったら、はなれて泳ぎ直す
+    if (A.decoStk > 0.35 && A.decoRT <= 0) {
+      const esc = decoClearSpot(t, f, A, G, DL);
+      A.tx = esc[0]; A.ty = esc[1]; A.tz = esc[2]; A.act = 'go'; A.spd3 = 1; A.aT = 2.5; A.decoRT = 1.4; A.pk = null;
+      if (A.food && decoBlocked(t, A.food.x, A.food.y, A.food.z, f)) A.food = null;
+    }
+  } else A.decoStk = Math.max(0, (A.decoStk || 0) - dt * 2);
+  const clampTank = () => {
+    A.x = clamp(A.x, margin * 0.6, G.w - margin * 0.6);
+    A.z = clamp(A.z, 0.5, G.d - (o.stick ? 0.12 : 0.5));
+    const lo = G.subAt(A.x, A.z) + (d.bottom ? 0.2 : Math.min(Math.max(0.2, (F3BOT[sp] || 0) * f.L * 0.55), Math.max(0.2, (yT - G.subAt(A.x, A.z)) * 0.24)));
+    A.y = clamp(A.y, lo, yT - 0.15);
+  };
+  clampTank(); boxKeepOut(t, f, A, G, dt);
+  if (DL && decoAvoid(A, f, DL)) clampTank();
+  { const c = yT - (F3TOP[sp] || 0.05) * f.L * (A.mode === 'air' || lowO2 ? 0.55 : 0.95); if (A.y > c && !o.stick && A.mode !== 'dash' && A.mode !== 'down') A.y = lerp(A.y, Math.max(c, G.subAt(A.x, A.z) + 0.2), 1 - Math.exp(-dt * 6)); }
   A.gulpT = Math.max(0, (A.gulpT || 0) - dt);
   if (d.labyrinth) { if (A.airT == null) A.airT = 20 + Math.random() * 100; if (A.mode === 'swim' && !A.food && f.hp >= 35) A.airT -= dt * (lowO2 ? 5 : 1) * (t.T > 28 ? 1.5 : 1); if (A.airT <= 0 && A.mode === 'swim') { A.mode = 'air'; A.airGo = 0; A.airT = 60 + Math.random() * 120; } }
   if (A.puffN > 0 && (A.puffT -= dt) <= 0) { A.puffN--; A.puffT = 0.18 + Math.random() * 0.3; fishPuff(A, f, 0.24, 0.025 + Math.random() * 0.025, 0.25); }
@@ -11672,7 +11921,8 @@ function f3after(C, f, A, M, dt, o) {
   if (sp === 'betta') { A.flare = Math.max(0, (A.flare || 0) - dt); if (A.flare <= 0 && Math.random() < dt * 0.012) A.flare = s3rnd(1.5, 5); if (A.flare <= 0 && Math.random() < dt * 0.5) for (const m of live) { const B = m !== f && !SPECIES[m.sp].crit && m.L > f.L * 0.6 && ANIM.get(m.id); if (B && Math.hypot(B.x - A.x, B.y - A.y, B.z - A.z) < f.L * 1.6 && Math.random() < 0.35) { A.flare = s3rnd(1.5, 4); break; } } f3set(A, 'flareK', A.flare > 0 ? 1 : 0, dt, 4); }
   A.flow = (sp === 'betta' ? 1 : sp === 'guppy' ? 0.7 : 0.25) * (1 + (A.flare || 0) * 0.5);
   A.iri = clamp(0.42 + 0.06 * s3n1(N + 32, T * 0.3), 0, 0.75) * (night ? (sp === 'neon' ? 0.3 : 0.5) : 1);
-  A.dark = clamp((night ? (sp === 'neon' ? 0.35 : 0.15) : 0) + Math.max(0, f.stress - 40) * 0.006 + (f.hp < 30 ? 0.15 : 0), 0, 0.6);
+  const nightDark = sp === 'neon' ? 0.35 : (sp === 'butterfly' || sp === 'ytang' || sp === 'hepatus') ? 0.30 : 0.15;
+  A.dark = clamp((night ? nightDark : 0) + Math.max(0, f.stress - 40) * 0.006 + (f.hp < 30 ? 0.15 : 0), 0, 0.6);
   A.flat = f.hp < 12 ? 0.25 + Math.sin(now / 700 + f.id) * 0.15 : 0; A.roll = 0; A.rest = o.hold ? 0.1 : 0;
   f3set(A, 'tilt', clamp(-(A.yawRate || 0) * (f.L > 6 ? 0.10 : 0.05), -0.22, 0.22) + 0.03 * s3n1(N + 33, T * 0.22), dt, 4);   // 曲がるとき、少し体をかたむける
 }
@@ -11693,13 +11943,22 @@ function f3cory(C, f, A, M, dt, cruise, maxV, y0) {
     if (A.aT <= 0 || !A.act) {
       const r = Math.random(), mates = (C.bySp[f.sp] || []).filter(m => m !== f), ac = P.act * (night ? 1.2 : 1);
       if (r < 0.26 / ac) { A.act = 'rest'; A.aT = s3exp(7, 1.5, 28); } else if (r < 0.80) { A.act = 'root'; A.aT = s3exp(6, 2, 18); A.hy = A.yaw + s3rnd(-1.4, 1.4); }
-      else { A.act = 'go'; A.aT = s3rnd(2, 6); let x = A.x + s3rnd(-14, 14), z = A.z + s3rnd(-8, 8); if (mates.length && Math.random() < 0.6) { const B = ANIM.get(mates[Math.floor(Math.random() * mates.length)].id); if (B) { const a = Math.random() * 6.283, r = f.L * s3rnd(0.8, 1.3); x = B.x + Math.cos(a) * r; z = B.z + Math.sin(a) * r; } } A.tx = clamp(x, 2, G.w - 2); A.tz = clamp(z, 1.5, G.d - 1.5); }
+      else {
+        A.act = 'go'; A.aT = s3rnd(2, 6);
+        for (let i = 0; i < 10; i++) {
+          let x = A.x + s3rnd(-14, 14), z = A.z + s3rnd(-8, 8);
+          if (mates.length && Math.random() < 0.6) { const B = ANIM.get(mates[Math.floor(Math.random() * mates.length)].id); if (B) { const a = Math.random() * 6.283, r = f.L * s3rnd(0.8, 1.3); x = B.x + Math.cos(a) * r; z = B.z + Math.sin(a) * r; } }
+          x = clamp(x, 2, G.w - 2); z = clamp(z, 1.5, G.d - 1.5);
+          if (!decoBlocked(C.t, x, G.subAt(x, z) + base + 0.35, z, f) || i === 9) { A.tx = x; A.tz = z; break; }
+        }
+      }
     }
     let wy = A.yaw, v = 0, iv = 1;
     if (A.act === 'root') { if (Math.random() < dt * 0.5) A.hy += s3rnd(-1, 1); wy = (A.hy == null ? A.yaw : A.hy) + 0.5 * s3n1(N + 1, T * 0.5); v = cruise * s3rnd(0.3, 0.75); iv = s3exp(0.45, 0.12, 2); pitchT = -0.20 - 0.10 * s3n1(N + 2, T * 1.1); A.gape = 0.35 * Math.max(0, Math.sin(T * 11 + N)); }
     else if (A.act === 'go') { wy = Math.atan2(A.tz - A.z, A.tx - A.x) + 0.3 * s3n1(N + 3, T * 0.7); v = cruise * s3rnd(1.2, 2.2); iv = s3rnd(0.02, 0.25); if (Math.hypot(A.tx - A.x, A.tz - A.z) < 1.2) A.aT = 0; pst = { tuck: 1 }; pitchT = 0.02; }
     else { pitchT = 0.06; pst = { hold: 1 }; if (Math.random() < dt * 0.25) A.gulpT = 0.2; }
     const nx = A.x + Math.cos(A.yaw) * 2, nz = A.z + Math.sin(A.yaw) * 2; if (nx < 1.5 || nx > G.w - 1.5 || nz < 1 || nz > G.d - 1) { wy = Math.atan2(G.d / 2 - A.z, G.w / 2 - A.x); A.hy = wy + s3rnd(-0.6, 0.6); if (A.act === 'rest') wy = A.yaw; }
+    if (C.L && v > 0) { const sv = decoSteer(A, f, C.L, Math.max(2.4, f.L * 0.75), Math.cos(wy), 0, Math.sin(wy), G); if (sv) { wy = Math.atan2(sv[2], sv[0]); A.hy = wy; } }
     for (const m of C.live) {   // ほかの魚の体（線）に近いとはなれる。重なっていたら少しずつおしのける（前は休んでいる仲間に重なって、体がすりぬけた）
       if (m === f || m.L < f.L * 0.5 || SPECIES[m.sp].crit) continue; const B = ANIM.get(m.id); if (!B || Math.abs(B.x - A.x) > m.L || Math.abs(B.z - A.z) > m.L || Math.abs(B.y - A.y) > m.L * 0.5 + 1) continue;
       const d0 = f3axis(A, B, m.L), rc = (f.L + m.L) * 0.14 + 0.2, d = d0.d;
@@ -11719,7 +11978,9 @@ function f3stick(C, f, A, M, dt, cruise, maxV, y0) {
   if (A.st === 'fly') {      // 泳いで移る
     const tz = A.wallT ? zW : A.tz, ty = A.wallT ? A.ty : G.subAt(A.tx, A.tz) + base, dx = A.tx - A.x, dy = ty - A.y, dz = tz - A.z, dd = Math.hypot(dx, dy, dz); A.kT -= dt; pst = { tuck: 1 };
     // 前は行き先へ引きよせる力を足していたので、体の向きと関係なく横・うしろへすべった（泳ぐ速さの3〜4倍）。今は向いた方へ泳ぐだけ。着く前だけそっと寄せる
-    const h = Math.hypot(dx, dz), wy = Math.atan2(dz, dx), ye = angDiff(wy, A.yaw);
+    const h = Math.hypot(dx, dz); let wy = Math.atan2(dz, dx);
+    if (C.L) { const sv = decoSteer(A, f, C.L, Math.max(2.2, f.L * 0.75), dx / (dd || 1), dy / (dd || 1), dz / (dd || 1), G); if (sv) wy = Math.atan2(sv[2], sv[0]); }
+    const ye = angDiff(wy, A.yaw);
     if (A.kR <= 0 && A.kT <= 0) { f3kick(A, M, f, clamp(ye, -1.6, 1.6), maxV * s3rnd(0.5, 0.85) * clamp(dd / (f.L * 1.2), 0.3, 1) * (Math.abs(ye) > 1.2 ? 0.55 : 1), 1, 3); A.kT = A.kD + s3rnd(0, 0.12); }
     else if (A.kR <= 0) A.yaw = turnTo(A.yaw, wy, dt * 1.2);
     f3drive(A, M, dt, 0.03); const pl = h < f.L ? 1.3 : 0.9; A.pitch = lerp(A.pitch, clamp(Math.atan2(dy, h + 0.1), -pl, pl), 1 - Math.exp(-dt * 8)); const c = Math.cos(A.pitch);
@@ -11732,12 +11993,34 @@ function f3stick(C, f, A, M, dt, cruise, maxV, y0) {
     const big = C.live.some(m => { const B = m !== f && m.L > f.L * 1.5 && ANIM.get(m.id); return B && B.v > 4 && Math.hypot(B.x - A.x, B.y - A.y, B.z - A.z) < m.L * 0.3 + 1; });
     const crowd = C.live.some(m => { const B = m !== f && !SPECIES[m.sp].crit && m.L >= f.L * 0.5 && ANIM.get(m.id); return B && Math.abs(B.x - A.x) < m.L && Math.abs(B.z - A.z) < m.L && Math.abs(B.y - A.y) < m.L * 0.5 + 1 && f3axis(A, B, m.L).d < (f.L + m.L) * 0.14 + 0.2; });
     A.crT = crowd ? (A.crT || 0) + dt : 0;   // ほかの魚と重なったまま休まない（前はプレコ2匹が同じところで重なっていた）
-    if (A.sT <= 0 || big || A.crT > 1.2) { A.st = 'fly'; A.flT = 0; A.kT = 0; A.wallT = Math.random() < M.wall * (0.5 + P.act * 0.5) ? 1 : 0; for (let i = 0; i < 6; i++) { A.tx = clamp(A.x + s3rnd(-18, 18), 2, G.w - 2); A.tz = s3rnd(1.5, G.d - 1.5); A.ty = lerp(G.subAt(A.tx, G.d - 1) + 2, G.yW - 2, Math.random()); const ty = A.wallT ? A.ty : G.subAt(A.tx, A.tz) + base, tz = A.wallT ? zW : A.tz; if ((A.wallT || !decoBlocked(t, A.tx, ty, A.tz, f)) && !C.live.some(m => { const B = m !== f && !SPECIES[m.sp].crit && ANIM.get(m.id); return B && Math.hypot(B.x - A.tx, B.y - ty, B.z - tz) < (f.L + m.L) * 0.5; })) break; } }
+    if (A.sT <= 0 || big || A.crT > 1.2) {
+      A.st = 'fly'; A.flT = 0; A.kT = 0; A.wallT = Math.random() < M.wall * (0.5 + P.act * 0.5) ? 1 : 0;
+      const O0 = C.L && decoObs(C.L);
+      for (let i = 0; i < 10; i++) {
+        let tx = clamp(A.x + s3rnd(-18, 18), 2, G.w - 2), tz = s3rnd(1.5, G.d - 1.5);
+        // プレコ（L046）は石や流木の影・すきまの近く、オトシンは葉・流木・石の近くを好む
+        if (!A.wallT && f.sp === 'pleco' && O0 && (O0.rocks.length || O0.woods.length) && Math.random() < 0.75) {
+          if (O0.rocks.length && Math.random() < 0.55) { const o = O0.rocks[Math.floor(Math.random() * O0.rocks.length)], a = Math.random() * 6.283; tx = clamp(o.x + Math.cos(a) * (o.rx + f.L * 0.25 + 0.6), 2, G.w - 2); tz = clamp(o.z + Math.sin(a) * (o.rz + f.L * 0.25 + 0.5), 1.5, G.d - 1.5); }
+          else if (O0.woods.length) { const w = O0.woods[Math.floor(Math.random() * O0.woods.length)], q = w.pts[Math.floor(Math.random() * w.pts.length)]; if (q) { tx = clamp(q[0] + s3rnd(-3, 3), 2, G.w - 2); tz = clamp(q[2] + s3rnd(0.5, 2.5), 1.5, G.d - 1.5); } }
+        } else if (!A.wallT && f.sp === 'oto' && t.plants.length && Math.random() < 0.55) {
+          const p = t.plants[Math.floor(Math.random() * t.plants.length)]; tx = clamp(p.x * G.w + s3rnd(-2, 2), 2, G.w - 2); tz = clamp(p.z * G.d + s3rnd(-1.5, 1.5), 1.5, G.d - 1.5);
+        }
+        A.tx = tx; A.tz = tz; A.ty = lerp(G.subAt(A.tx, G.d - 1) + 2, G.yW - 2, Math.random());
+        const ty = A.wallT ? A.ty : G.subAt(A.tx, A.tz) + base, tz0 = A.wallT ? zW : A.tz;
+        if (!decoBlocked(t, A.tx, ty, tz0, f) && !C.live.some(m => { const B = m !== f && !SPECIES[m.sp].crit && ANIM.get(m.id); return B && Math.hypot(B.x - A.tx, B.y - ty, B.z - tz0) < (f.L + m.L) * 0.5; })) break;
+        if (i === 9) { A.wallT = 0; const q = decoClearSpot(t, f, A, G, C.L); A.tx = q[0]; A.tz = q[2]; A.ty = q[1]; }
+      }
+    }
     // なめながらずれる：進む・休むをくり返す。体は左右に小さくゆれる
     const go = s3n1(N + 1, T * 0.16) > (night ? -0.3 : 0.05) / P.act, v = go ? cruise * (0.22 + 0.16 * s3n1(N + 2, T * 0.5)) : 0; const v0 = lerp(A.v, v, 1 - Math.exp(-dt * 3));
     A.kR = 0; f3drive(A, M, dt, go ? 0.045 : 0.002, go ? 1.6 : 0.5); A.v = v0; A.gape = go ? 0.4 + 0.4 * Math.sin(T * 6 + N) : 0.1;
     if (A.wall) { f3set(A, 'wallK', 1, dt, 5); A.hy += s3n1(N + 3, T * 0.1) * dt * 0.5; if (A.y > G.yW - 2) A.hy = Math.min(A.hy, -0.2); if (A.y < G.subAt(A.x, G.d - 1) + 2.5) A.hy = Math.max(A.hy, 0.3); A.hy = clamp(A.hy, -1.5, 1.5); A.pitch = lerp(A.pitch, A.hy, 1 - Math.exp(-dt * 2)); A.yaw = turnTo(A.yaw, A.sgn > 0 ? 0 : Math.PI, dt * 3); A.x += Math.cos(A.yaw) * Math.cos(A.pitch) * A.v * dt; A.y += Math.sin(A.pitch) * A.v * dt; A.z = lerp(A.z, zW, 1 - Math.exp(-dt * 5)); if (A.x < 2.5) A.sgn = 1; if (A.x > G.w - 2.5) A.sgn = -1; }
-    else { f3set(A, 'wallK', 0, dt, 5); A.yaw += s3n1(N + 4, T * 0.09) * dt * 0.35 * (go ? 1 : 0.1); const nx = A.x + Math.cos(A.yaw) * 2, nz = A.z + Math.sin(A.yaw) * 2; if (nx < 1.5 || nx > G.w - 1.5 || nz < 1 || nz > G.d - 1) A.yaw = turnTo(A.yaw, Math.atan2(G.d / 2 - A.z, G.w / 2 - A.x), dt * 0.9); const r = f.L * 0.35, sl = Math.atan2(G.subAt(A.x + Math.cos(A.yaw) * r, A.z + Math.sin(A.yaw) * r) - G.subAt(A.x - Math.cos(A.yaw) * r, A.z - Math.sin(A.yaw) * r), 2 * r); A.pitch = lerp(A.pitch, sl, 1 - Math.exp(-dt * 4)); A.x += Math.cos(A.yaw) * A.v * dt; A.z += Math.sin(A.yaw) * A.v * dt; A.y = lerp(A.y, G.subAt(A.x, A.z) + base, 1 - Math.exp(-dt * 6)); }
+    else {
+      f3set(A, 'wallK', 0, dt, 5);
+      A.yaw += s3n1(N + 4, T * 0.09) * dt * 0.35 * (go ? 1 : 0.1);
+      if (C.L && go) { const sv = decoSteer(A, f, C.L, Math.max(2, f.L * 0.65), Math.cos(A.yaw), 0, Math.sin(A.yaw), G); if (sv) A.yaw = turnTo(A.yaw, Math.atan2(sv[2], sv[0]), dt * 2.5); }
+      const nx = A.x + Math.cos(A.yaw) * 2, nz = A.z + Math.sin(A.yaw) * 2; if (nx < 1.5 || nx > G.w - 1.5 || nz < 1 || nz > G.d - 1) A.yaw = turnTo(A.yaw, Math.atan2(G.d / 2 - A.z, G.w / 2 - A.x), dt * 0.9); const r = f.L * 0.35, sl = Math.atan2(G.subAt(A.x + Math.cos(A.yaw) * r, A.z + Math.sin(A.yaw) * r) - G.subAt(A.x - Math.cos(A.yaw) * r, A.z - Math.sin(A.yaw) * r), 2 * r); A.pitch = lerp(A.pitch, sl, 1 - Math.exp(-dt * 4)); A.x += Math.cos(A.yaw) * A.v * dt; A.z += Math.sin(A.yaw) * A.v * dt; A.y = lerp(A.y, G.subAt(A.x, A.z) + base, 1 - Math.exp(-dt * 6));
+    }
   }
   f3pect(A, M, dt, pst, 0.6, 0); f3bend(A, M, dt, y0); f3set(A, 'fold', A.st === 'fly' ? 0.4 : 0.1, dt, 6); f3set(A, 'erect', A.st === 'fly' ? 0.6 : f.sp === 'pleco' ? 0.35 + 0.5 * Math.max(0, s3n1(N + 5, T * 0.15)) : 0.5, dt, 2);
   A.now3 = A.st + (A.wall ? 'W' : ''); f3after(C, f, A, M, dt, { maxV, hold: A.st === 'sit', stick: A.st !== 'fly' && A.wall });
@@ -11808,8 +12091,8 @@ try { if (typeof SERVER_BOOT !== 'undefined' && SERVER_BOOT.web) F3P.base = SERV
 try { F3P.small = Math.min(screen.width, screen.height) < 700 || (navigator.deviceMemory || 8) <= 4; } catch (e) {}
 if (F3P.small) { F3.TEX_PX = 2.2e6; F3.maxPx = 0.45e6; F3.maxTier = TIERS.length - 2; }
 F3P.pick = { cardinal: () => 'cardinal', ram: () => 'ram', discus: () => 'discus', neon: () => 'neon', rummy: () => 'rummy', cory: () => 'cory', oto: v => v === 'negro' ? 'oto_b' : 'oto', angel: () => 'angel', altum: () => 'altum', pearl: () => 'pearl', arowana: () => 'arowana', pleco: () => 'pleco', clown: () => 'clown', hepatus: () => 'hepatus', ytang: () => 'ytang', chromis: () => 'chromis', butterfly: () => 'butterfly',
-  guppy: (v, f) => f.L / f.Lmax < 0.35 ? 'guppy_fry' : f.sex !== 'm' ? 'guppy_f' : v === 'grass' || v === 'dragon' ? 'guppy_b' : v === 'albino' ? 'guppy' : v === 'mosaic' ? (f.seed % 2 ? 'guppy_b' : 'guppy') : 'guppy', platy: (v, f) => f.L / f.Lmax < 0.35 ? 'platy_fry' : v === 'tuxedo' || v === 'mickey' || v === 'wag' ? 'platy_b' : 'platy', betta: (v, f) => f.sex !== 'm' ? 'betta_b' : v === 'plakat' || v === 'dumbo' || v === 'koi' ? 'betta_b' : 'betta' };
-F3P.ver = {"altum":"05902c70","angel":"ebd09bf5","arowana":"2f596481","betta":"cf5ebf91","betta_b":"84728187","butterfly":"8d53e5ce","cardinal":"a9812ee3","chromis":"740863df","clown":"e0e3849e","cory":"85ba13d2","discus":"04536106","guppy":"9c472b70","guppy_b":"e429ef44","guppy_f":"48334883","guppy_fry":"c1c8cf3a","hepatus":"7a3fd710","neon":"957e5cb0","oto":"3c682cf9","oto_b":"11c9036c","pearl":"2e9162f0","platy":"0ff6f34a","platy_b":"d8ee110d","platy_fry":"4901949d","pleco":"fced3b88","ram":"a7db2cde","rummy":"66689f72","ytang":"d93b559a"};   // 写真の版（中身が変わると変わる）
+  guppy: (v, f) => f.L / f.Lmax < 0.35 ? 'guppy_fry' : f.sex !== 'm' ? (v === 'albino' ? 'guppy_f' : v === 'tuxedo' ? 'guppy_f_c' : v === 'mosaic' || v === 'grass' || v === 'dragon' ? (Math.abs(f.seed || 0) % 3 === 0 ? 'guppy_f' : 'guppy_f_b') : (['guppy_f', 'guppy_f_b', 'guppy_f_c'][Math.abs(f.seed || 0) % 3])) : v === 'grass' || v === 'dragon' ? 'guppy_b' : v === 'albino' ? 'guppy' : v === 'mosaic' ? (f.seed % 2 ? 'guppy_b' : 'guppy') : 'guppy', platy: (v, f) => f.L / f.Lmax < 0.35 ? 'platy_fry' : v === 'tuxedo' || v === 'mickey' || v === 'wag' ? 'platy_b' : 'platy', betta: (v, f) => f.sex !== 'm' ? 'betta_b' : v === 'plakat' || v === 'dumbo' || v === 'koi' ? 'betta_b' : 'betta' };
+F3P.ver = {"altum":"05902c70","angel":"ebd09bf5","arowana":"2f596481","betta":"cf5ebf91","betta_b":"84728187","butterfly":"40193876","cardinal":"a9812ee3","chromis":"740863df","clown":"e0e3849e","cory":"85ba13d2","discus":"04536106","guppy":"9c472b70","guppy_b":"e429ef44","guppy_f":"2eb87fff","guppy_f_b":"4251c5e4","guppy_f_c":"c7ff3f8d","guppy_fry":"a21b8991","hepatus":"7a3fd710","neon":"957e5cb0","oto":"2cc7f85d","oto_b":"2b0e2c19","pearl":"2e9162f0","platy":"0ff6f34a","platy_b":"d8ee110d","platy_fry":"e270afc8","pleco":"fced3b88","ram":"a7db2cde","rummy":"66689f72","ytang":"d93b559a"};   // 写真の版（中身が変わると変わる）
 // 写真の出どころ（切りぬき・色・模様を変えている）
 F3P.credits = [["Neonsalmler Paracheirodon innesi.jpg","Holger Krisp","CC BY 3.0","https://commons.wikimedia.org/wiki/File%3ANeonsalmler_Paracheirodon_innesi.jpg"],["The guppy (51713178218).jpg","Carlos Eduardo Joos","CC BY 2.0","https://commons.wikimedia.org/wiki/File%3AThe_guppy_(51713178218).jpg"],["Poecilia reticulata - Guppy, male, cobra-green morph (cropped 2).jpg","5snake5","CC0","https://commons.wikimedia.org/wiki/File%3APoecilia_reticulata_-_Guppy%2C_male%2C_cobra-green_morph_(cropped_2).jpg"],["Papagaienplaty.jpg","Dunkelfalke at German Wikipedia","CC BY 2.0 de","https://commons.wikimedia.org/wiki/File%3APapagaienplaty.jpg"],["Xiphophorus maculatus.jpg","vxixiv","CC BY 2.0","https://commons.wikimedia.org/wiki/File%3AXiphophorus_maculatus.jpg"],["Corydoras panda Dornenwolf.jpg","Dornenwolf","CC BY 2.0","https://commons.wikimedia.org/wiki/File%3ACorydoras_panda_Dornenwolf.jpg"],["Male Betta -34245661920.jpg","ivabalk","CC0","https://commons.wikimedia.org/wiki/File%3AMale_Betta_-34245661920.jpg"],["DVJ Betta splendens 009.jpg","Daniella Vereeken","CC BY 2.0","https://commons.wikimedia.org/wiki/File%3ADVJ_Betta_splendens_009.jpg"],["Pterophyllum scalare4.JPG","Szabi237","CC BY 3.0","https://commons.wikimedia.org/wiki/File%3APterophyllum_scalare4.JPG"],["Cichlidae Pterophyllum altum (5806478789).jpg","Clinton & Charles Robertson","CC BY 2.0","https://commons.wikimedia.org/wiki/File%3ACichlidae_Pterophyllum_altum_(5806478789).jpg"],["Grodno Zoo - peartl guorami.jpg","Александр Сигачёв","CC0","https://commons.wikimedia.org/wiki/File%3AGrodno_Zoo_-_peartl_guorami.jpg"],["Scleropages Formosus.jpg","A2zphotography","CC BY 4.0","https://commons.wikimedia.org/wiki/File%3AScleropages_Formosus.jpg"],["20080113 Aquatopia - Rivierenhof (050).jpg","Donar Reiskoffer","CC BY 3.0","https://commons.wikimedia.org/wiki/File%3A20080113_Aquatopia_-_Rivierenhof_(050).jpg"],["Hypancistrus margaritatus sp. n.jpg","MH Sabaj Pérez","CC BY 4.0","https://commons.wikimedia.org/wiki/File%3AHypancistrus_margaritatus_sp._n.jpg"],["Neontetra-vis.jpg","","Public Domain","https://commons.wikimedia.org/wiki/File:Neontetra-vis.jpg"],["Mikrogeophagus ramirezi (cropped), 2017.jpg","","Public Domain","https://commons.wikimedia.org/wiki/File:Mikrogeophagus_ramirezi_(cropped),_2017.jpg"],["Blue Discus.jpg","","Public Domain","https://commons.wikimedia.org/wiki/File:Blue_Discus.jpg"],["Falsche Clownfisch Amphiprion ocellaris.jpg","Holger Krisp","CC BY 3.0","https://commons.wikimedia.org/wiki/File%3AFalsche%20Clownfisch%20Amphiprion%20ocellaris.jpg"],["Paracanthurus-hepatus-paletten-doktorfisch.jpg","Holger Krisp","CC BY 3.0","https://commons.wikimedia.org/wiki/File%3AParacanthurus-hepatus-paletten-doktorfisch.jpg"],["Zebrasoma flavescens 2589.jpg","Amada44","CC BY 4.0","https://commons.wikimedia.org/wiki/File%3AZebrasoma%20flavescens%202589.jpg"],["Green.chromis.arp.jpg","Adrian Pingstone","Public Domain","https://commons.wikimedia.org/wiki/File%3AGreen.chromis.arp.jpg"]];
 F3P.opt = {   // 絵の明るさ・あざやかさ（水槽の絵は、最後に色を少しあざやかにするので、そのぶん引く）・胸びれの色
@@ -11833,7 +12116,9 @@ Object.assign(F3P.opt, {
   butterfly: { br: 1.0, sat: 0.92, ga: 0.98, pc: [0.95, 0.86, 0.30, 0.32] },
   oto: { br: 1.04, sat: 0.95, ga: 0.96, pc: [0.78, 0.75, 0.66, 0.30] },
   oto_b: { br: 1.06, sat: 0.95, ga: 0.95, pc: [0.58, 0.56, 0.48, 0.34] },
-  guppy_f: { br: 1.04, sat: 0.95, ga: 0.96, pc: [0.80, 0.78, 0.68, 0.28], vars: { albino: { br: 1.2, sat: 0.82 } } },
+  guppy_f: { br: 1.04, sat: 0.95, ga: 0.96, pc: [0.80, 0.78, 0.68, 0.28], tf: 1, hue: f => (f.gen && f.gen.v === 'albino') ? 0 : (F3P.rn(f.seed || 1, 41) - 0.5) * 40, vars: { albino: { br: 1.2, sat: 0.82 } } },
+  guppy_f_b: { br: 1.04, sat: 1.02, ga: 0.95, pc: [0.80, 0.78, 0.68, 0.28], tf: 1, hue: f => F3P.rn(f.seed || 1, 41) * 360 - 180 },
+  guppy_f_c: { br: 1.04, sat: 1.02, ga: 0.95, pc: [0.76, 0.74, 0.66, 0.28], tf: 1, hue: f => (F3P.rn(f.seed || 1, 42) - 0.5) * 200 },
   guppy_fry: { br: 1.06, sat: 0.92, ga: 0.95, pc: [0.85, 0.84, 0.80, 0.20], vars: { albino: { br: 1.2, sat: 0.8 } } },
   platy_fry: { br: 1.04, sat: 0.92, ga: 0.96, pc: [0.90, 0.82, 0.74, 0.22], vars: { red: { sat: 1.15 }, blue: { hue: 165, sat: 0.55 } } } });
 // 胸びれの色（品種で変わるものは vars に pc）
@@ -11865,8 +12150,11 @@ F3P.vy = {   // a ゆがみの大きさ（体長に対して）・fq こまか�
   betta: { a: 0.030, fq: 3.4, hd: 0.3, mo: 0.9, mf: 4, ms: 0.03, hu: 15 }, betta_b: { a: 0.030, fq: 3.4, hd: 0.3, mo: 0.8, mf: 4, ms: 0.03, hu: 15 },
   angel: { a: 0.045, fq: 2.6, hd: 0.3, hu: 6 }, altum: { a: 0.040, fq: 2.6, hd: 0.3, hu: 6 }, pearl: { a: 0.030, fq: 5, hd: 0.3, mo: 0.6, mf: 9, ms: 0.012, hu: 8 }, arowana: { a: 0.012, fq: 4, hd: 0.2, hu: 4 }, pleco: { a: 0.01, fq: 4, hd: 0.2, hu: 4 },
   clown: { a: 0.022, fq: 3.2, hd: 0.3, hu: 6 }, hepatus: { a: 0.02, fq: 3, hd: 0.3, hu: 5 }, ytang: { a: 0.01, fq: 3.5, hd: 0.3, hu: 5 }, chromis: { a: 0.01, fq: 3.5, hd: 0.3, hu: 10 },
-  butterfly: { a: 0.012, fq: 3.5, hd: 0.25, hu: 5 }, oto: { a: 0.014, fq: 4.5, hd: 0.25, hu: 5 }, oto_b: { a: 0.020, fq: 5.0, hd: 0.3, mo: 0.35, mf: 6, ms: 0.02, hu: 6 }, guppy_f: { a: 0.016, fq: 3.5, hd: 0.25, hu: 8 },
-  guppy_fry: { a: 0.010, fq: 3.5, hd: 0.2, hu: 6 }, platy_fry: { a: 0.012, fq: 3.5, hd: 0.2, hu: 10 } };
+  butterfly: { a: 0.014, fq: 3.5, hd: 0.25, mo: 0.25, mf: 6, ms: 0.015, hu: 8 }, oto: { a: 0.018, fq: 4.5, hd: 0.25, mo: 0.4, mf: 7, ms: 0.015, hu: 8 }, oto_b: { a: 0.024, fq: 5.0, hd: 0.3, mo: 0.55, mf: 6, ms: 0.02, bi: 0.8, hu: 10 },
+  guppy_f: { a: 0.024, fq: 3.4, hd: 0.25, mo: 0.45, mf: 6, ms: 0.016, bi: 0.7, hu: 22 },
+  guppy_f_b: { a: 0.028, fq: 3.0, hd: 0.2, mo: 0.85, mf: 6, ms: 0.015, bi: 0.9, hu: 30, sp: [[1.16, -0.06, 0.08, 0.3, 1.5, 0.05], [1.20, 0.04, 0.08, 0.3, 1.5, 0.05], [1.10, 0.09, 0.07, 0.3, 1.4, 0.04]] },
+  guppy_f_c: { a: 0.026, fq: 3.2, hd: 0.22, mo: 0.7, mf: 6, ms: 0.016, bi: 0.8, hu: 24, sp: [[1.14, -0.04, 0.09, 0.4, 1.4, 0.04], [1.18, 0.05, 0.08, 0.4, 1.4, 0.04]] },
+  guppy_fry: { a: 0.012, fq: 3.5, hd: 0.2, mo: 0.25, mf: 6, ms: 0.016, hu: 10 }, platy_fry: { a: 0.014, fq: 3.5, hd: 0.2, mo: 0.3, mf: 6, ms: 0.016, hu: 16 } };
 F3P.rn = (seed, k) => { const x = Math.sin((seed % 99991) * 0.7391 + k * 78.233) * 43758.5453; return x - Math.floor(x); };
 F3P.paint = function* (P, f, st, o) {
   const D = P.S.photo, K0 = D.key, m = F3P.im[K0], q = F3P.opt[K0], Y = F3P.vy[K0] || { a: 0.015, fq: 3.5, hd: 0.3, hu: 8 }, G0 = Object.assign({}, (q.vars || {})[f.gen && f.gen.v], q.vf && q.vf(f)), k = P.ppu / D.ppu, vk = P.S.vk, w = P.w, h = P.h, S = P.S, pale = st.pale || 0, sd = f.seed || 1, rn = i => F3P.rn(sd, i), rs = rn(1) - 0.5, rb = rn(2) - 0.5;
@@ -11902,7 +12190,7 @@ F3P.paint = function* (P, f, st, o) {
   }
   const la = (M, x, y) => { const X = Math.min(lw - 1.01, Math.max(0, (x - 1) / gs)), Z = Math.min(lh - 1.01, Math.max(0, (y - 1) / gs)), i = X | 0, j = Z | 0, a = X - i, b = Z - j, p = j * lw + i; return (M[p] * (1 - a) + M[p + 1] * a) * (1 - b) + (M[p + lw] * (1 - a) + M[p + lw + 1] * a) * b; };
   // 色あい・あざやかさ・明るさ（魚ごと）と、品種の色
-  const sat = q.sat * (1 + rs * 0.22) * (1 - pale * 0.5) * (G0.sat == null ? 1 : G0.sat), br = q.br * (1 + rb * 0.12) * (G0.br || 1), th = ((rn(8) - 0.5) * 2 * (Y.hu || 0) + (G0.hue || 0) + (q.hue ? q.hue(f) : 0)) * Math.PI / 180, cs = Math.cos(th), sn = Math.sin(th), hs = q.hs || G0.hs, rd = q.rd ? q.rd(f) : 0, T = new Float32Array(256); for (let i = 0; i < 256; i++) T[i] = Math.pow(i / 255, q.ga) * 255 * br;
+  const sat = q.sat * (1 + rs * 0.22) * (1 - pale * 0.5) * (G0.sat == null ? 1 : G0.sat), br = q.br * (1 + rb * 0.12) * (G0.br || 1), th = ((rn(8) - 0.5) * 2 * (Y.hu || 0) + (G0.hue || 0) + (q.hue ? q.hue(f) : 0)) * Math.PI / 180, cs = Math.cos(th), sn = Math.sin(th), hs = q.hs || G0.hs, tf = q.tf || G0.tf, rd = q.rd ? q.rd(f) : 0, T = new Float32Array(256); for (let i = 0; i < 256; i++) T[i] = Math.pow(i / 255, q.ga) * 255 * br;
   const gz = f.gen || {}, KZ = { sx: n0, sy: rn(9) * 90 }, ZG = { sw: (gz.sw || 1) * (0.9 + rn(14) * 0.25), warp: (gz.warp == null ? 0.5 : gz.warp) + rn(15) * 0.5, ph: (gz.ph || 0) + rn(16) };
   // 鼻先のしまは、鼻の線にそわせず横にまく（そわせると、正面で輪になって大きな口のように見えた）
   const nose = u => u > 0.3 ? 0 : 0.95 * (0.12 + 0.02 * Math.log(1 + Math.exp((u - 0.12) / 0.02)) - u) + 0.55 * 0.02 * Math.log(1 + Math.exp((0.12 - u) / 0.02));
@@ -11915,7 +12203,8 @@ F3P.paint = function* (P, f, st, o) {
         if (G0.mis) { const n2 = pn(u * 2.6 + n0 + 41, yy * 2.6) + 0.35 * pn(u * 7 + n0, yy * 7 + 3), wm = sst(G0.mis, G0.mis + 0.07, n2 + rs * 0.2) * ww * (u > 0.25 ? 1 : 0), e = clamp(l / 235, 0.6, 1.05); r = lerp(r, 240 * e, wm); g = lerp(g, 104 * e, wm); b = lerp(b, 14 * e, wm); }
         if (G0.snow) { const n3 = pn(u * 3.4 + n0 + 7, yy * 3.4 + 2) + 0.4 * pn(u * 9 + n0, yy * 9 + 11) + 0.12 * pn(u * 28 + n0, yy * 28), wsn = sst(G0.snow, G0.snow + 0.06, n3 + rb * 0.25) * so * (u > 0.12 ? 1 : 0), e = clamp(l / 140, 0.85, 1.12); r = lerp(r, 240 * e, wsn); g = lerp(g, 240 * e, wsn); b = lerp(b, 236 * e, wsn); }
         if (G0.oc) { const wo = so * (G0.face ? sst(0.10, 0.22, u) : 1), e = clamp(l / (G0.ol || 125), 0.4, 1.6); r = lerp(r, G0.oc[0] * e, wo); g = lerp(g, G0.oc[1] * e, wo); b = lerp(b, G0.oc[2] * e, wo); } }
-      const wt = hs ? sst(-4, 34, Math.max(g, b) - r) : 1, s2 = sat * (1 + rd * wt * 1.2) * (red < 1 ? lerp(red, 1, sst(0.16, 0.34, (x - P.ox) / P.ppu)) : 1), I = (0.596 * r - 0.274 * g - 0.322 * b) * s2, Q = (0.211 * r - 0.523 * g + 0.312 * b) * s2, I2 = lerp(I, I * cs - Q * sn, wt), Q2 = lerp(Q, I * sn + Q * cs, wt), yl = (0.299 * r + 0.587 * g + 0.114 * b) * (1 - rd * wt * 0.16); a[i] = yl + 0.956 * I2 + 0.621 * Q2; a[i + 1] = yl - 0.272 * I2 - 0.647 * Q2; a[i + 2] = yl - 1.106 * I2 + 1.703 * Q2; } } };
+      const isTF = tf && (a === FT.data || (a === FM.data && (y - P.oy) / P.ppu < 0));
+      const wt = isTF ? sst(0.985, 1.07, a === FT.data ? (x - P.ox) / P.ppu : 1.1) * sst(12, 44, Math.max(r, g, b) - Math.min(r, g, b)) : tf ? 0.08 : hs ? sst(-4, 34, Math.max(g, b) - r) : 1, s2 = sat * (1 + rd * wt * 1.2) * (red < 1 ? lerp(red, 1, sst(0.16, 0.34, (x - P.ox) / P.ppu)) : 1), I = (0.596 * r - 0.274 * g - 0.322 * b) * s2, Q = (0.211 * r - 0.523 * g + 0.312 * b) * s2, I2 = lerp(I, I * cs - Q * sn, wt), Q2 = lerp(Q, I * sn + Q * cs, wt), yl = (0.299 * r + 0.587 * g + 0.114 * b) * (1 - rd * wt * 0.16); a[i] = yl + 0.956 * I2 + 0.621 * Q2; a[i + 1] = yl - 0.272 * I2 - 0.647 * Q2; a[i + 2] = yl - 1.106 * I2 + 1.703 * Q2; } } };
   yield* tone(B.data, true); o.iB.data.set(B.data);
   const M = o.iM.data, I = o.iI.data, b = B.data; for (let i = 0; i < b.length; i += 4) {
     M[i] = 0; M[i + 1] = M[i + 2] = 128; M[i + 3] = 255; b[i + 3] = 255; o.iB.data[i + 3] = 255;
@@ -14419,7 +14708,7 @@ window.v360auto = function () { V360.cam.auto = !V360.cam.auto; V360.cam.idle = 
 // ============================================================================
 // game.html：セーブ・時計・天気・画面・手入れ・お店・魚の一覧・図鑑・設定・コイン連携・起動
 // ============================================================================
-const GAME_VERSION = 'v0.12.1';
+const GAME_VERSION = 'v0.12.2';
 const GAME_TITLE = 'おてんきアクアリウム';
 const SAVE_KEY = 'aqua_save';
 const ID_KEY = 'aqua_id';
@@ -16320,7 +16609,7 @@ function openSettings() {
     <div class="card in"><b>🐠 魚・水草・石の絵</b>
       <div class="note">${F3.bad ? 'この端末では「写真の魚」が使えないので、魚は前の絵で出しています。' : '「写真の絵」は、本物の魚・水草・流木・石の写真をはった立体の絵です。動きが重いときは「前の絵」にしてください（この端末だけの設定）。'}</div>
       ${F3.bad ? '' : `<button class="mini ${F3.on ? '' : 'gray'}" onclick="fish3dSet(true); openSettings()">写真の絵（新しい）</button> <button class="mini ${F3.on ? 'gray' : ''}" onclick="fish3dSet(false); openSettings()">前の絵</button>`}
-      <details class="photo-by"><summary class="note">📷 写真を撮った人（ウィキメディア・コモンズ）</summary><div class="note">次の写真を、切りぬき・色の調整・模様の変化などの加工をして使っています。<br>${F3P.credits.concat(P3.credits || [], typeof ROOMTEX !== 'undefined' ? ROOMTEX.credits : []).map(c => `・<a href="${esc(c[3])}" target="_blank" rel="noopener">${esc(c[0].replace(/\.\w+$/, ''))}</a>${c[1] ? ' / ' + esc(c[1]) : ''} / ${licLink(c[2])}`).join('<br>')}<br>※ 一部の魚（チョウチョウウオ・オトシンクルス・オトシンネグロ・グッピーのメス・グッピーとプラティの稚魚）の絵は、生成AI（Gemini／Nano Banana）で作った画像をもとに加工しています。</div></details>
+      <details class="photo-by"><summary class="note">📷 写真を撮った人（ウィキメディア・コモンズ）</summary><div class="note">次の写真を、切りぬき・色の調整・模様の変化などの加工をして使っています。<br>${F3P.credits.concat(P3.credits || [], typeof ROOMTEX !== 'undefined' ? ROOMTEX.credits : []).map(c => `・<a href="${esc(c[3])}" target="_blank" rel="noopener">${esc(c[0].replace(/\.\w+$/, ''))}</a>${c[1] ? ' / ' + esc(c[1]) : ''} / ${licLink(c[2])}`).join('<br>')}<br>※ 一部の魚（チョウチョウウオ・オトシンクルス・オトシンネグロ・グッピーのメス各種・グッピーとプラティの稚魚）の絵は、生成AI（Gemini／Nano Banana）で作った画像をもとに加工しています。</div></details>
     </div>
     ${appSection() ? `<div class="card in">${appSection()}</div>` : ''}
     <div class="card in">${coinLinkHtml()}</div>
