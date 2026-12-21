@@ -6214,7 +6214,13 @@ function tankDim(light, RL) {
 // ---------------------------------------------------------------------------
 const TANKTEX = {
   im: {}, ld: {}, base: 'tank/',
-  ver: { wall_plaster: 'c533a3', wood_walnut: '9849ef', light_alu: '0c4449', back_frost: 'c4e2b0' },
+  ver: { wall_plaster: 'c533a3', wood_walnut: '9849ef', light_alu: '0c4449', back_frost: 'c4e2b0', equip: '30a65a' },
+  eq: {
+    w: 800, h: 608,
+    r: { light: [0, 0, 768, 133], hang: [0, 141, 220, 168], top: [228, 141, 380, 150], sponge: [0, 317, 152, 270], overflow: [160, 317, 171, 280] },
+    light: { barY0: 0.0291, barY1: 0.4166, lCap: 0.0411, rCap: 0.9581 },
+    hang: { lipX0: 0.309, lipX1: 0.691, lipY: 0.95 }
+  },
   get(k) {
     if (this.im[k]) return this.im[k];
     if (this.ld[k]) return null;
@@ -7876,11 +7882,18 @@ function drawHeater(g, t, now) {
 
 function drawIntake(g, t) {
   if (t.filter === 'sponge') {
-    // スポンジフィルター：黒いスポンジ（小さな穴）＋まん中の管
+    // スポンジフィルター：生成AIの多孔質スポンジ写真（equip.webp）＋まん中のガラス管
     const x = G.spongeX, z = G.d - 2.5, yb = G.subAt(x, z);
     const a = G.proj(x, yb, z), b = G.proj(x, yb + 6, z), c = G.proj(x, G.h + 1, z, true);
     const R = 1.6 * G.ppc * a.s;
     glassTube(g, a.X, c.Y, b.Y, R * 0.28, false);
+    const eq = TANKTEX.get('equip');
+    if (eq) {
+      const [sx, sy, sw, sh] = TANKTEX.eq.r.sponge;
+      const dw = R * 2.25, dh = dw * (sh / sw);
+      g.drawImage(eq, sx, sy, sw, sh, a.X - dw / 2, a.Y - dh * 0.97, dw, dh);
+      return;
+    }
     g.fillStyle = cylFill(g, a.X - R, a.X + R, [30, 32, 34], 1, 26);
     g.beginPath(); g.roundRect ? g.roundRect(a.X - R, b.Y, R * 2, a.Y - b.Y, R * 0.3) : g.rect(a.X - R, b.Y, R * 2, a.Y - b.Y); g.fill();
     const r = rng32(5);
@@ -7928,22 +7941,37 @@ function drawOverflow(g, t) {
   // 横の面（左から見える）
   g.fillStyle = '#0c0d0f';
   g.beginPath(); g.moveTo(a.X, b.Y); g.lineTo(at.X, at.Y); g.lineTo(ab.X, ab.Y); g.lineTo(a.X, a.Y); g.closePath(); g.fill();
-  // 前の面：黒いアクリル。上から光がうすく映り、左のふちが明るい
-  const fg = g.createLinearGradient(0, b.Y, 0, a.Y);
-  fg.addColorStop(0, '#2a2d31'); fg.addColorStop(0.08, '#16181b'); fg.addColorStop(1, '#0d0e10');
-  g.fillStyle = fg; g.fillRect(a.X, b.Y, b.X - a.X, a.Y - b.Y);
-  const sg = g.createLinearGradient(a.X, 0, b.X, 0);
-  sg.addColorStop(0, 'rgba(255,255,255,0.1)'); sg.addColorStop(0.25, 'rgba(255,255,255,0.03)'); sg.addColorStop(0.6, 'rgba(255,255,255,0)'); sg.addColorStop(0.85, 'rgba(255,255,255,0.05)'); sg.addColorStop(1, 'rgba(255,255,255,0)');
-  g.fillStyle = sg; g.fillRect(a.X, b.Y, b.X - a.X, a.Y - b.Y);
-  g.fillStyle = 'rgba(255,255,255,0.22)'; g.fillRect(a.X, b.Y, Math.max(0.5, U * 0.08), a.Y - b.Y);
-  // くしの歯（水面のところ）：すき間から水がすいこまれる
-  const ct = b.Y + U * 0.15, cb = b.Y + U * 2.4, n = Math.max(6, Math.round((x1 - x0) / 0.55));
-  for (let i = 0; i < n; i++) {
-    const sx = lerp(a.X, b.X, (i + 0.3) / n), sw = (b.X - a.X) / n * 0.45;
-    g.fillStyle = '#030405'; g.fillRect(sx, ct, sw, cb - ct);
-    g.fillStyle = 'rgba(190,220,225,0.35)'; g.fillRect(sx, ct + U * 0.05, sw, Math.max(0.4, U * 0.12));
+  // 前の面：生成AIの黒アクリル・オーバーフロー塔（equip.webp）
+  const eq = TANKTEX.get('equip');
+  if (eq) {
+    const [sx, sy, sw, sh] = TANKTEX.eq.r.overflow;
+    g.drawImage(eq, sx, sy, sw, sh, a.X, b.Y, b.X - a.X, a.Y - b.Y);
+    // 底砂との接点をわずかに暗くしてなじませる
+    const bs = g.createLinearGradient(0, lerp(b.Y, a.Y, 0.8), 0, a.Y);
+    bs.addColorStop(0, 'rgba(0,0,0,0)'); bs.addColorStop(1, 'rgba(0,0,0,0.48)');
+    g.fillStyle = bs; g.fillRect(a.X, lerp(b.Y, a.Y, 0.8), b.X - a.X, (a.Y - b.Y) * 0.2);
+    // くしの歯を流れるわずかな水の光
+    const ct = b.Y + (a.Y - b.Y) * 0.06, ch = (a.Y - b.Y) * 0.12;
+    g.fillStyle = 'rgba(195,228,236,0.22)';
+    const n = 11;
+    for (let i = 0; i < n; i++) g.fillRect(lerp(a.X, b.X, 0.12 + i * 0.069), ct, (b.X - a.X) * 0.032, ch * 0.22);
+  } else {
+    const fg = g.createLinearGradient(0, b.Y, 0, a.Y);
+    fg.addColorStop(0, '#2a2d31'); fg.addColorStop(0.08, '#16181b'); fg.addColorStop(1, '#0d0e10');
+    g.fillStyle = fg; g.fillRect(a.X, b.Y, b.X - a.X, a.Y - b.Y);
+    const sg = g.createLinearGradient(a.X, 0, b.X, 0);
+    sg.addColorStop(0, 'rgba(255,255,255,0.1)'); sg.addColorStop(0.25, 'rgba(255,255,255,0.03)'); sg.addColorStop(0.6, 'rgba(255,255,255,0)'); sg.addColorStop(0.85, 'rgba(255,255,255,0.05)'); sg.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = sg; g.fillRect(a.X, b.Y, b.X - a.X, a.Y - b.Y);
+    g.fillStyle = 'rgba(255,255,255,0.22)'; g.fillRect(a.X, b.Y, Math.max(0.5, U * 0.08), a.Y - b.Y);
+    // くしの歯（水面のところ）：すき間から水がすいこまれる
+    const ct = b.Y + U * 0.15, cb = b.Y + U * 2.4, n = Math.max(6, Math.round((x1 - x0) / 0.55));
+    for (let i = 0; i < n; i++) {
+      const sx = lerp(a.X, b.X, (i + 0.3) / n), sw = (b.X - a.X) / n * 0.45;
+      g.fillStyle = '#030405'; g.fillRect(sx, ct, sw, cb - ct);
+      g.fillStyle = 'rgba(190,220,225,0.35)'; g.fillRect(sx, ct + U * 0.05, sw, Math.max(0.4, U * 0.12));
+    }
+    g.fillStyle = 'rgba(255,255,255,0.12)'; g.fillRect(a.X, cb + U * 0.05, b.X - a.X, Math.max(0.4, U * 0.06));
   }
-  g.fillStyle = 'rgba(255,255,255,0.12)'; g.fillRect(a.X, cb + U * 0.05, b.X - a.X, Math.max(0.4, U * 0.06));
   // もどりのパイプ：上から下りてきて、水面の下で前を向いた口（水の流れでちりがゆれる）
   const px = x0 - 4, pz = d - 2.5, p0 = G.proj(px, G.h + 1.5, pz, true), p1 = G.proj(px, G.yW - 5, pz);
   const R = 0.8 * U;
@@ -7971,27 +7999,71 @@ function drawAirStone(g, t) {
   for (let i = 0; i < 90; i++) { g.fillStyle = `rgba(40,38,34,${0.2 + r() * 0.35})`; g.fillRect(a.X - L + r() * L * 2, a.Y - H + r() * H * 2, Math.max(0.3, R * 0.05), Math.max(0.3, R * 0.05)); }
   g.fillStyle = '#2c2e30'; g.fillRect(a.X + L - R * 0.1, a.Y - H * 0.45, R * 0.45, H * 0.9);
 }
-// 外掛けフィルターの水が落ちるところ（水面の上）
+// 外掛け・上部フィルターの本体（水槽の外の上側にはみ出すため clip 外で描く）
+function drawFilterBody(g, t, RL) {
+  if (t.filter !== 'hang' && t.filter !== 'top') return;
+  const eq = TANKTEX.get('equip'); if (!eq) return;
+  const x = G.outX, z = G.outZ;
+  const lip = G.proj(x, G.h + 0.2, z + 0.8, true);
+  const W = (t.filter === 'top' ? 6 : 4.5) * G.ppc * lip.s, U = G.ppc * lip.s;
+  const rk = RL ? (RL.uv ? 0.36 : 0.32 + 0.68 * RL.k) : 0.9;
+  g.save();
+  if (rk < 0.96) g.filter = `brightness(${rk.toFixed(2)})`;
+  if (t.filter === 'top') {
+    const [sx, sy, sw, sh] = TANKTEX.eq.r.top;
+    const tw = Math.min(G.TW * 0.84, Math.max(W * 4.5, G.TW * 0.72));
+    const th = Math.min(tw * (sh / sw), Math.max(22, U * 6.4));
+    const tx = G.TX0 + (G.TW - tw) * 0.5, ty = G.TY0 - th * 0.94;
+    g.fillStyle = 'rgba(0,0,0,0.34)'; g.fillRect(tx + 3, G.TY0 - 2, tw - 6, 4);
+    g.drawImage(eq, sx, sy, sw, sh, tx, ty, tw, th);
+  } else {
+    const [sx, sy, sw, sh] = TANKTEX.eq.r.hang;
+    const bw = W / 0.382 * 0.92, bh = bw * (sh / sw);
+    const bx = lip.X - bw * 0.5, by = lip.Y - bh * TANKTEX.eq.hang.lipY + U * 0.28;
+    // 水槽上端より下はガラス越し・内側の drawOutflow で描画する
+    g.beginPath(); g.rect(bx - 4, by - 4, bw + 8, G.TY0 - (by - 4) + 2); g.clip();
+    g.fillStyle = 'rgba(0,0,0,0.32)'; g.fillRect(bx + 3, G.TY0 - 3, bw - 6, 4);
+    g.drawImage(eq, sx, sy, sw, sh, bx, by, bw, bh);
+  }
+  g.restore();
+}
+// 外掛け・上部フィルターの水が落ちるところ（水面の上）
 function drawOutflow(g, t, now) {
   if (t.filter === 'sponge' || filterLook(t.filter) === 'canister' || t.filter === 'sump') return;
   const x = G.outX, z = G.outZ;
   const lip = G.proj(x, G.h + 0.2, z + 0.8, true), surf = G.proj(x, G.yW, z);
   const W = (t.filter === 'top' ? 6 : 4.5) * G.ppc * lip.s, U = G.ppc * lip.s;
-  // 本体（うしろのふちに掛かっている箱）：上が明るいプラスチック、ふたのすじ、通気のみぞ
-  const bx = lip.X - W * 0.72, by = lip.Y - 2.6 * U, bw = W * 1.44, bh = 2.8 * U;
-  const bg = g.createLinearGradient(0, by, 0, by + bh);
-  bg.addColorStop(0, '#4a4d52'); bg.addColorStop(0.12, '#2c2e32'); bg.addColorStop(0.7, '#1c1d20'); bg.addColorStop(1, '#121315');
-  g.fillStyle = bg; g.beginPath(); g.roundRect ? g.roundRect(bx, by, bw, bh, U * 0.35) : g.rect(bx, by, bw, bh); g.fill();
-  g.fillStyle = 'rgba(255,255,255,0.14)'; g.fillRect(bx + U * 0.3, by + U * 0.08, bw - U * 0.6, Math.max(0.4, U * 0.06));
-  g.fillStyle = 'rgba(0,0,0,0.55)'; g.fillRect(bx, by + bh * 0.3, bw, Math.max(0.4, U * 0.08));
-  for (let i = 0; i < 7; i++) { g.fillStyle = 'rgba(0,0,0,0.5)'; g.fillRect(bx + bw * 0.62 + i * U * 0.22, by + U * 0.35, Math.max(0.3, U * 0.08), U * 0.42); }
-  // 水の出口：前へつき出た受け皿（上の面は明るい）
-  const tx0 = lip.X - W / 2 - U * 0.15, tx1 = lip.X + W / 2 + U * 0.15, ty = lip.Y - U * 0.35;
-  g.fillStyle = '#3a3d42'; g.beginPath(); g.moveTo(tx0 + U * 0.25, ty - U * 0.25); g.lineTo(tx1 - U * 0.25, ty - U * 0.25); g.lineTo(tx1, ty); g.lineTo(tx0, ty); g.fill();
-  g.fillStyle = '#202225'; g.fillRect(tx0, ty, tx1 - tx0, U * 0.38);
-  g.fillStyle = 'rgba(255,255,255,0.18)'; g.fillRect(tx0, ty, tx1 - tx0, Math.max(0.3, U * 0.05));
+  const eq = TANKTEX.get('equip');
+  let y0 = lip.Y;
+  if (eq && t.filter === 'top') {
+    const lx0 = lip.X - W / 2 - U * 0.15;
+    g.fillStyle = '#202225'; g.fillRect(lx0, lip.Y - U * 0.35, W + U * 0.3, U * 0.42);
+    g.fillStyle = 'rgba(255,255,255,0.2)'; g.fillRect(lx0, lip.Y - U * 0.35, W + U * 0.3, Math.max(0.4, U * 0.06));
+    y0 = lip.Y + U * 0.02;
+  } else if (eq) {
+    const [sx, sy, sw, sh] = TANKTEX.eq.r.hang;
+    const bw = W / 0.382 * 0.92, bh = bw * (sh / sw);
+    const bx = lip.X - bw * 0.5, by = lip.Y - bh * TANKTEX.eq.hang.lipY + U * 0.28;
+    g.save();
+    g.drawImage(eq, sx, sy, sw, sh, bx, by, bw, bh);
+    g.restore();
+    y0 = by + bh * TANKTEX.eq.hang.lipY;
+  } else {
+    // 本体（フォールバック）
+    const bx = lip.X - W * 0.72, by = lip.Y - 2.6 * U, bw = W * 1.44, bh = 2.8 * U;
+    const bg = g.createLinearGradient(0, by, 0, by + bh);
+    bg.addColorStop(0, '#4a4d52'); bg.addColorStop(0.12, '#2c2e32'); bg.addColorStop(0.7, '#1c1d20'); bg.addColorStop(1, '#121315');
+    g.fillStyle = bg; g.beginPath(); g.roundRect ? g.roundRect(bx, by, bw, bh, U * 0.35) : g.rect(bx, by, bw, bh); g.fill();
+    g.fillStyle = 'rgba(255,255,255,0.14)'; g.fillRect(bx + U * 0.3, by + U * 0.08, bw - U * 0.6, Math.max(0.4, U * 0.06));
+    g.fillStyle = 'rgba(0,0,0,0.55)'; g.fillRect(bx, by + bh * 0.3, bw, Math.max(0.4, U * 0.08));
+    for (let i = 0; i < 7; i++) { g.fillStyle = 'rgba(0,0,0,0.5)'; g.fillRect(bx + bw * 0.62 + i * U * 0.22, by + U * 0.35, Math.max(0.3, U * 0.08), U * 0.42); }
+    const tx0 = lip.X - W / 2 - U * 0.15, tx1 = lip.X + W / 2 + U * 0.15, ty = lip.Y - U * 0.35;
+    g.fillStyle = '#3a3d42'; g.beginPath(); g.moveTo(tx0 + U * 0.25, ty - U * 0.25); g.lineTo(tx1 - U * 0.25, ty - U * 0.25); g.lineTo(tx1, ty); g.lineTo(tx0, ty); g.fill();
+    g.fillStyle = '#202225'; g.fillRect(tx0, ty, tx1 - tx0, U * 0.38);
+    g.fillStyle = 'rgba(255,255,255,0.18)'; g.fillRect(tx0, ty, tx1 - tx0, Math.max(0.3, U * 0.05));
+    y0 = ty + U * 0.3;
+  }
   // 落ちる水（水面の上）
-  const y0 = ty + U * 0.3;
   if (surf.Y - y0 > U * 0.1) {
     const wf = G.proj(0, G.yW, 0).Y, fl = clamp(1 - t.dirt / 220, 0.15, 1), bot = surf.Y + U * 2;
     g.save(); g.beginPath(); g.rect(G.TX0, G.TY0, G.TW, wf - G.TY0); g.clip();
@@ -8153,19 +8225,82 @@ function drawThermometer(g, t) {
   bg.addColorStop(0, '#ff7a80'); bg.addColorStop(0.45, '#d0202a'); bg.addColorStop(1, '#6a0810');
   g.fillStyle = bg; g.beginPath(); g.arc(cx, yBot - W * 1.15, W * 0.42, 0, 6.283); g.fill();
 }
-function drawLightFixture(g, t, lvl, now) {
-  // 水槽の上にのったアルミ製LEDライト（ヘアライン加工の写真素材＋ステンレスの脚）
+// ライトの背後の壁へのやわらかい光の広がり（ろ過機より奥に描いて、黒いろ過機が白っぽくならないようにする）
+function drawLightHalo(g, t, lvl, RL) {
+  if (lvl <= 0.02) return;
+  const uv = !!(RL && RL.uv);
+  const auraRGB = uv ? '110,60,255' : '232,248,255';
+  const y = G.TY0 - Math.max(7.5, 2.35 * G.ppc);
+  const wg = g.createRadialGradient(G.TX0 + G.TW * 0.5, y, 0, G.TX0 + G.TW * 0.5, y - 2, G.TW * 0.65);
+  wg.addColorStop(0, `rgba(${auraRGB},${(uv ? 0.24 : 0.16) * lvl})`);
+  wg.addColorStop(1, `rgba(${auraRGB},0)`);
+  g.fillStyle = wg; g.fillRect(0, 0, G.LW, G.TY0 + 4);
+}
+function drawLightFixture(g, t, lvl, now, RL) {
+  // 水槽の上にのったアルミ製LEDライト：生成AI（equip.webp）の3スライス拡大で30cm〜120cmまできれいにフィット
+  const rk = RL ? (RL.uv ? 0.42 : 0.38 + 0.62 * RL.k) : 0.85;
+  const uv = !!(RL && RL.uv);
+  const eq = TANKTEX.get('equip');
+  const gl = G.glass * G.ppc;
+  if (eq) {
+    const [sx, sy, sw, sh] = TANKTEX.eq.r.light, L = TANKTEX.eq.light;
+    const barH = Math.max(7.5, 2.35 * G.ppc);
+    const sBarH = sh * (L.barY1 - L.barY0);
+    const sc = barH / sBarH;
+    const dh = sh * sc;
+    const lCapSW = sw * L.lCap, rCapSW = sw * (1 - L.rCap), midSW = sw - lCapSW - rCapSW;
+    const lCapDW = lCapSW * sc, rCapDW = rCapSW * sc;
+    // ステンレス脚がガラスのふちをまたぐように配置
+    const legOff = 14 / 768 * sw * sc;
+    const x0 = G.TX0 - gl * 0.5 - legOff, x1 = G.TX0 + G.TW + gl * 0.5 + legOff;
+    const midDW = Math.max(4, x1 - x0 - lCapDW - rCapDW);
+    const topLift = t.filter === 'top' ? Math.max(6, 2.2 * G.ppc) : 0;
+    const y = G.TY0 - dh - topLift + Math.max(1.5, 0.35 * G.ppc);
+    const barBotY = y + dh * L.barY1;
+    // 部屋の明るさに合わせたわずかな減光（ライト点灯時は本体も明るく）
+    const bodyDim = clamp(Math.max(rk, lvl * 0.72 + 0.25), 0.32, 1.0);
+    g.save();
+    // 脚がガラスに乗るところの小さな影
+    const legX = [G.TX0 - gl * 0.5, G.TX0 + G.TW + gl * 0.5];
+    for (const lx of legX) {
+      g.fillStyle = 'rgba(0,0,0,0.42)';
+      g.fillRect(lx - Math.max(2, gl * 1.1), G.TY0 - 1.2, Math.max(4, gl * 2.2), 2.4);
+    }
+    if (bodyDim < 0.96) g.filter = `brightness(${bodyDim.toFixed(2)})`;
+    // 3スライス描画（左キャップ＆脚／中央フィン＆アルミバー／右キャップ＆脚）
+    g.drawImage(eq, sx, sy, lCapSW, sh, x0, y, lCapDW, dh);
+    g.drawImage(eq, sx + lCapSW, sy, midSW, sh, x0 + lCapDW - 0.5, y, midDW + 1.0, dh);
+    g.drawImage(eq, sx + sw - rCapSW, sy, rCapSW, sh, x0 + lCapDW + midDW, y, rCapDW, dh);
+    g.filter = 'none';
+    // 光る拡散パネル＋下の水面への照り返し（ブラックライト対応）
+    const px0 = x0 + lCapDW, pw = midDW;
+    if (lvl > 0.02) {
+      const stripH = Math.max(1.6, barH * 0.16);
+      const rgb = uv ? '170,115,255' : '255,253,244';
+      const glowRGB = uv ? '130,85,255' : '255,251,234';
+      g.fillStyle = `rgba(${rgb},${0.96 * lvl})`;
+      g.fillRect(px0, barBotY - stripH * 0.85, pw, stripH);
+      const glow = g.createLinearGradient(0, barBotY, 0, Math.min(G.TY0 + 10, barBotY + Math.max(8, 2.2 * G.ppc)));
+      glow.addColorStop(0, `rgba(${glowRGB},${(uv ? 0.36 : 0.24) * lvl})`);
+      glow.addColorStop(1, `rgba(${glowRGB},0)`);
+      g.fillStyle = glow; g.fillRect(px0 - 2, barBotY, pw + 4, Math.max(6, Math.min(G.TY0 + 10, barBotY + 2.2 * G.ppc) - barBotY));
+    } else {
+      g.fillStyle = 'rgba(20,24,30,0.42)';
+      g.fillRect(px0, barBotY - Math.max(1.2, barH * 0.13), pw, Math.max(1.2, barH * 0.13));
+    }
+    g.restore();
+    return;
+  }
+  // フォールバック（equip.webp 読込前）
   const y = G.TY0 - 3.1 * G.ppc;
   const x0 = G.TX0 + G.TW * 0.035, x1 = G.TX0 + G.TW * 0.965, lw = x1 - x0;
   const hh = Math.max(4.5, 1.35 * G.ppc), legW = Math.max(1.8, 0.35 * G.ppc);
-  // ガラスのふちにのるステンレスの脚とクリップ
   for (const lx of [x0 + Math.max(4, lw * 0.022), x1 - Math.max(4, lw * 0.022) - legW]) {
     const lg = g.createLinearGradient(lx, 0, lx + legW, 0);
     lg.addColorStop(0, '#5a6169'); lg.addColorStop(0.45, '#e2e6ea'); lg.addColorStop(1, '#585e66');
     g.fillStyle = lg; g.fillRect(lx, y + hh - 0.5, legW, G.TY0 - y - hh + 1.0);
     g.fillStyle = 'rgba(40,46,52,0.8)'; g.fillRect(lx - 1.2, G.TY0 - 1.0, legW + 2.4, 2.2);
   }
-  // アルミ本体（写真素材 light_alu.webp）
   const r = Math.min(hh * 0.42, 4);
   g.save();
   g.beginPath(); g.roundRect ? g.roundRect(x0, y, lw, hh, r) : g.rect(x0, y, lw, hh); g.clip();
@@ -8179,11 +8314,9 @@ function drawLightFixture(g, t, lvl, now) {
     gr.addColorStop(0, '#d8dde2'); gr.addColorStop(0.5, '#a9b0b8'); gr.addColorStop(1, '#5d646c');
   }
   g.fillStyle = gr; g.fillRect(x0, y, lw, hh);
-  // 端のキャップと細い上面エッジ光
   g.fillStyle = 'rgba(30,34,40,0.42)'; g.fillRect(x0, y, Math.max(2, lw * 0.012), hh); g.fillRect(x1 - Math.max(2, lw * 0.012), y, Math.max(2, lw * 0.012), hh);
   g.fillStyle = 'rgba(255,255,255,0.45)'; g.fillRect(x0 + r, y + 0.5, lw - r * 2, 0.7);
   g.restore();
-  // 光る拡散パネル
   const px0 = x0 + Math.max(4, lw * 0.02), pw = lw - Math.max(8, lw * 0.04);
   if (lvl > 0.02) {
     g.fillStyle = `rgba(255,253,244,${0.95 * lvl})`;
@@ -8658,8 +8791,10 @@ function drawScene(g, t, opt) {
   }
   g.restore();
   // --- ガラス ---
+  drawLightHalo(g, t, light, RL);
+  drawFilterBody(g, t, RL);
   drawGlass(g, t, now, light, RL, M, wf);
-  drawLightFixture(g, t, light, now);
+  drawLightFixture(g, t, light, now, RL);
   // 飛び出してしまった魚（台の上）
   for (const f of t.fish) if (f.dead && f.dead.out) drawJumped(g, f, M);
   phGrade(g);
@@ -9188,29 +9323,73 @@ function drawGlass(g, t, now, light, RL, M, wf) {
       g.fillStyle = 'rgba(255,255,255,0.6)'; g.beginPath(); g.arc(x - rad * 0.3, y - rad * 0.3, rad * 0.3, 0, Math.PI * 2); g.fill();
     }
   }
-  // 左右のガラスのふち（低鉄ガラスの断面：外はくっきり・中は青緑に深く反射）
+  // 左右のガラスのふち（低鉄オールガラス水槽：深い翡翠の屈折コア・面取りの光の筋・上からのライト透過）
+  const edgeK = clamp(0.32 + light * 0.68 + RL.k * 0.25, 0.28, 1.0);
   for (const [x, side] of [[G.TX0 - gl, 0], [G.TX0 + G.TW, 1]]) {
     const gr = g.createLinearGradient(x, 0, x + gl, 0);
-    gr.addColorStop(0, 'rgba(110,165,152,0.68)');
-    gr.addColorStop(0.28, 'rgba(218,248,240,0.48)');
-    gr.addColorStop(0.65, 'rgba(135,198,182,0.52)');
-    gr.addColorStop(1, 'rgba(72,126,114,0.72)');
-    g.fillStyle = gr; g.fillRect(x, G.TY0 - gl * 0.25, gl, G.TH + gl * 1.15);
-    g.fillStyle = 'rgba(240,255,250,0.55)';
-    g.fillRect(side ? x + gl - 0.8 : x, G.TY0 - gl * 0.25, 0.8, G.TH + gl * 1.1);
+    if (side === 0) {
+      gr.addColorStop(0, `rgba(18,52,46,${0.92 * edgeK})`);
+      gr.addColorStop(0.18, `rgba(52,118,104,${0.86 * edgeK})`);
+      gr.addColorStop(0.45, `rgba(168,228,214,${0.76 * edgeK})`);
+      gr.addColorStop(0.72, `rgba(38,94,82,${0.88 * edgeK})`);
+      gr.addColorStop(1, `rgba(10,28,26,${0.92 * edgeK})`);
+    } else {
+      gr.addColorStop(0, `rgba(10,28,26,${0.92 * edgeK})`);
+      gr.addColorStop(0.28, `rgba(38,94,82,${0.88 * edgeK})`);
+      gr.addColorStop(0.55, `rgba(168,228,214,${0.76 * edgeK})`);
+      gr.addColorStop(0.82, `rgba(52,118,104,${0.86 * edgeK})`);
+      gr.addColorStop(1, `rgba(18,52,46,${0.92 * edgeK})`);
+    }
+    g.fillStyle = gr; g.fillRect(x, G.TY0 - gl * 0.35, gl, G.TH + gl * 1.25);
+    // 上からLEDの光がガラス断面へ入りこむ透過ハイライト（上部ほど明るく青白く光る）
+    const lp = g.createLinearGradient(0, G.TY0, 0, G.TY0 + G.TH);
+    lp.addColorStop(0, `rgba(218,255,244,${0.58 * Math.max(light, 0.12)})`);
+    lp.addColorStop(0.22, `rgba(165,242,226,${0.26 * Math.max(light, 0.08)})`);
+    lp.addColorStop(0.82, `rgba(90,175,160,${0.08 * Math.max(light, 0.05)})`);
+    lp.addColorStop(1, `rgba(20,55,50,0.22)`);
+    g.fillStyle = lp; g.fillRect(x + gl * 0.12, G.TY0, gl * 0.76, G.TH);
+    // みがかれた外縁の細い鏡面ハイライト＋内縁の濃い屈折ライン
+    g.fillStyle = `rgba(244,255,252,${0.72 * edgeK})`;
+    g.fillRect(side ? x + gl - 0.9 : x, G.TY0 - gl * 0.35, 0.9, G.TH + gl * 1.2);
+    g.fillStyle = 'rgba(22,52,48,0.52)';
+    g.fillRect(side ? x : x + gl - 0.8, G.TY0, 0.8, G.TH);
   }
-  // 底・上のガラスのふち（みがいた断面ハイライト）
-  const bgG = g.createLinearGradient(0, G.TY0 + G.TH, 0, G.TY0 + G.TH + gl * 0.9);
-  bgG.addColorStop(0, 'rgba(85,135,124,0.68)'); bgG.addColorStop(0.45, 'rgba(190,235,222,0.52)'); bgG.addColorStop(1, 'rgba(55,95,86,0.72)');
-  g.fillStyle = bgG; g.fillRect(G.TX0 - gl, G.TY0 + G.TH, G.TW + gl * 2, gl * 0.9);
-  const tgG = g.createLinearGradient(0, G.TY0 - gl * 0.35, 0, G.TY0 + gl * 0.15);
-  tgG.addColorStop(0, 'rgba(235,255,248,0.62)'); tgG.addColorStop(1, 'rgba(145,205,190,0.34)');
-  g.fillStyle = tgG; g.fillRect(G.TX0 - gl, G.TY0 - gl * 0.35, G.TW + gl * 2, gl * 0.5);
-  // シリコン（すみの接着：細い影＋ごく細い光）
-  g.fillStyle = 'rgba(18,28,28,0.42)';
-  g.fillRect(G.TX0, G.TY0, 1.3, G.TH); g.fillRect(G.TX0 + G.TW - 1.3, G.TY0, 1.3, G.TH);
-  g.fillStyle = 'rgba(230,250,245,0.22)';
-  g.fillRect(G.TX0 + 1.3, G.TY0, 0.7, G.TH); g.fillRect(G.TX0 + G.TW - 2.0, G.TY0, 0.7, G.TH);
+  // 底・上のガラスのふち（面取りされた45°カット断面＋水平の鋭い光）
+  const bgG = g.createLinearGradient(0, G.TY0 + G.TH, 0, G.TY0 + G.TH + gl * 0.95);
+  bgG.addColorStop(0, `rgba(16,44,40,${0.92 * edgeK})`);
+  bgG.addColorStop(0.28, `rgba(110,176,162,${0.86 * edgeK})`);
+  bgG.addColorStop(0.55, `rgba(218,250,242,${0.72 * edgeK})`);
+  bgG.addColorStop(0.82, `rgba(38,88,78,${0.9 * edgeK})`);
+  bgG.addColorStop(1, `rgba(14,30,28,0.96)`);
+  g.fillStyle = bgG; g.fillRect(G.TX0 - gl, G.TY0 + G.TH, G.TW + gl * 2, gl * 0.95);
+  // 下の衝撃吸収マット（黒EVAウレタン：わずかな立体ベベル＋接地の暗がり）
+  const matY = G.TY0 + G.TH + gl * 0.92, matH = Math.max(2.6, gl * 0.72);
+  const mt = g.createLinearGradient(0, matY, 0, matY + matH);
+  mt.addColorStop(0, '#2e3135'); mt.addColorStop(0.32, '#141618'); mt.addColorStop(1, '#090a0c');
+  g.fillStyle = mt; g.fillRect(G.TX0 - gl - 1.5, matY, G.TW + gl * 2 + 3, matH);
+  g.fillStyle = `rgba(255,255,255,${0.12 * edgeK})`; g.fillRect(G.TX0 - gl - 1.5, matY, G.TW + gl * 2 + 3, 0.6);
+  // 上のガラス断面（みがき面＋LED光の反射）
+  const tgG = g.createLinearGradient(0, G.TY0 - gl * 0.42, 0, G.TY0 + gl * 0.14);
+  tgG.addColorStop(0, `rgba(238,255,250,${0.78 * edgeK})`);
+  tgG.addColorStop(0.38, `rgba(130,208,192,${0.66 * edgeK})`);
+  tgG.addColorStop(0.76, `rgba(48,112,98,${0.72 * edgeK})`);
+  tgG.addColorStop(1, `rgba(16,44,38,0.52)`);
+  g.fillStyle = tgG; g.fillRect(G.TX0 - gl, G.TY0 - gl * 0.42, G.TW + gl * 2, gl * 0.56);
+  g.fillStyle = `rgba(255,255,255,${0.62 * Math.max(light, 0.2)})`;
+  g.fillRect(G.TX0 - gl, G.TY0 - gl * 0.42, G.TW + gl * 2, 0.75);
+  // 透明シリコンの接着目地（細い半透明ビード＋屈折エッジ）
+  for (const sx of [G.TX0, G.TX0 + G.TW - 2.2]) {
+    const sg = g.createLinearGradient(sx, 0, sx + 2.2, 0);
+    sg.addColorStop(0, 'rgba(18,38,36,0.48)');
+    sg.addColorStop(0.45, 'rgba(220,248,242,0.34)');
+    sg.addColorStop(1, 'rgba(18,38,36,0.42)');
+    g.fillStyle = sg; g.fillRect(sx, G.TY0, 2.2, G.TH);
+  }
+  // 水面と前ガラスの接点（メニスカスの細い光の帯）
+  g.fillStyle = `rgba(232,252,250,${0.28 + light * 0.24})`;
+  g.fillRect(G.TX0 + 1, wf - 0.8, G.TW - 2, 1.3);
+  g.fillStyle = 'rgba(14,42,46,0.22)';
+  g.fillRect(G.TX0 + 1, wf + 0.5, G.TW - 2, 1.1);
   // 横のガラスの内側に、中が映る（全反射）
   for (const side of [0, 1]) {
     const x = side ? G.w : 0;
@@ -14728,7 +14907,7 @@ window.v360auto = function () { V360.cam.auto = !V360.cam.auto; V360.cam.idle = 
 // ============================================================================
 // game.html：セーブ・時計・天気・画面・手入れ・お店・魚の一覧・図鑑・設定・コイン連携・起動
 // ============================================================================
-const GAME_VERSION = 'v0.12.5';
+const GAME_VERSION = 'v0.12.6';
 const GAME_TITLE = 'おてんきアクアリウム';
 const SAVE_KEY = 'aqua_save';
 const ID_KEY = 'aqua_id';
@@ -16629,7 +16808,7 @@ function openSettings() {
     <div class="card in"><b>🐠 魚・水草・石の絵</b>
       <div class="note">${F3.bad ? 'この端末では「写真の魚」が使えないので、魚は前の絵で出しています。' : '「写真の絵」は、本物の魚・水草・流木・石の写真をはった立体の絵です。動きが重いときは「前の絵」にしてください（この端末だけの設定）。'}</div>
       ${F3.bad ? '' : `<button class="mini ${F3.on ? '' : 'gray'}" onclick="fish3dSet(true); openSettings()">写真の絵（新しい）</button> <button class="mini ${F3.on ? 'gray' : ''}" onclick="fish3dSet(false); openSettings()">前の絵</button>`}
-      <details class="photo-by"><summary class="note">📷 画像の出典・クレジット</summary><div class="note">次の写真（CC BY）を、切りぬき・色の調整・模様の変化などの加工をして使っています（ウィキメディア・コモンズ）。<br>${F3P.credits.concat(P3.credits || [], typeof ROOMTEX !== 'undefined' ? ROOMTEX.credits : []).filter(c => /^CC BY/.test(c[2])).map(c => `・<a href="${esc(c[3])}" target="_blank" rel="noopener">${esc(c[0].replace(/\.\w+$/, ''))}</a>${c[1] ? ' / ' + esc(c[1]) : ''} / ${licLink(c[2])}`).join('<br>') || '（現在クレジット表記が必要な CC BY 写真はありません）'}<br>※ CC0／パブリックドメインの7種（コブラグッピー・ベタ長ヒレ・パールグラミー・カージナル・ラム・ディスカス・デバスズメダイ）を除くすべての魚の絵と、水草（アマゾンソード・アヌビアス）の葉は生成AI（Gemini／Nano Banana）で作成しています。その他の部屋・背景・流木・石には CC0／パブリックドメイン素材を使用しています（クレジット表記不要）。</div></details>
+      <details class="photo-by"><summary class="note">📷 画像の出典・クレジット</summary><div class="note">次の写真（CC BY）を、切りぬき・色の調整・模様の変化などの加工をして使っています（ウィキメディア・コモンズ）。<br>${F3P.credits.concat(P3.credits || [], typeof ROOMTEX !== 'undefined' ? ROOMTEX.credits : []).filter(c => /^CC BY/.test(c[2])).map(c => `・<a href="${esc(c[3])}" target="_blank" rel="noopener">${esc(c[0].replace(/\.\w+$/, ''))}</a>${c[1] ? ' / ' + esc(c[1]) : ''} / ${licLink(c[2])}`).join('<br>') || '（現在クレジット表記が必要な CC BY 写真はありません）'}<br>※ CC0／パブリックドメインの7種（コブラグッピー・ベタ長ヒレ・パールグラミー・カージナル・ラム・ディスカス・デバスズメダイ）を除くすべての魚の絵、水草（アマゾンソード・アヌビアス）の葉、およびLEDライト・ろ過機（外掛け・上部・スポンジ・オーバーフロー塔）は生成AI（Gemini／Nano Banana）で作成しています。その他の部屋・背景・流木・石には CC0／パブリックドメイン素材を使用しています（クレジット表記不要）。</div></details>
     </div>
     ${appSection() ? `<div class="card in">${appSection()}</div>` : ''}
     <div class="card in">${coinLinkHtml()}</div>
