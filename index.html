@@ -6214,10 +6214,15 @@ function tankDim(light, RL) {
 // ---------------------------------------------------------------------------
 const TANKTEX = {
   im: {}, ld: {}, base: 'tank/',
-  ver: { wall_plaster: 'c533a3', wood_walnut: '9849ef', light_alu: '0c4449', back_frost: 'c4e2b0', equip: '30a65a' },
+  ver: { wall_plaster: 'c533a3', wood_walnut: '9849ef', light_alu: '0c4449', back_frost: 'c4e2b0', equip: '72f28d' },
   eq: {
-    w: 800, h: 608,
-    r: { light: [0, 0, 768, 133], hang: [0, 141, 220, 168], top: [228, 141, 380, 150], sponge: [0, 317, 152, 270], overflow: [160, 317, 171, 280] },
+    w: 800, h: 592,
+    r: {
+      light: [0, 0, 768, 133], hang: [0, 141, 220, 168], top: [228, 141, 380, 150],
+      sponge: [0, 317, 146, 260], overflow: [160, 317, 165, 270],
+      heater: [340, 317, 66, 270], thermo: [424, 317, 40, 260],
+      lily_in: [476, 317, 42, 260], airstone: [536, 325, 196, 57]
+    },
     light: { barY0: 0.0291, barY1: 0.4166, lCap: 0.0411, rCap: 0.9581 },
     hang: { lipX0: 0.309, lipX1: 0.691, lipY: 0.95 }
   },
@@ -6252,8 +6257,23 @@ function paintRoom(g, G, RL, th) {
   const k = RL.uv ? 0.3 : 0.22 + 0.78 * RL.k;   // 深夜でもかべと台が少し見える（前は RL.k そのままで、ほとんど黒かった）。ブラックライトは暗い部屋
   const base = RL.uv ? [150, 140, 190] : RL.warm ? [228, 212, 190] : [220, 220, 216];
   const col = (m, a) => `rgba(${Math.round(base[0] * m * k)},${Math.round(base[1] * m * k)},${Math.round(base[2] * m * k * (RL.warm ? 0.96 : 1.01))},${a == null ? 1 : a})`;
-  const wp = TANKTEX.pat(g, 'wall_plaster', 38, ppc);
-  if (wp) {
+  const bgStd = typeof ROOMTEX !== 'undefined' ? ROOMTEX.get('bg_std') : null;
+  const wp = !bgStd ? TANKTEX.pat(g, 'wall_plaster', 38, ppc) : null;
+  if (bgStd) {
+    // 生成AIのリビング写真（左の窓・カーテン、中央のマット漆喰、右の棚・モンステラ）を比率を保って上壁に配置
+    const ir = bgStd.width / bgStd.height, dr = LW / Math.max(1, sy);
+    let sx = 0, ssy = 0, sw = bgStd.width, sh = bgStd.height;
+    if (dr > ir) { sh = sw / dr; ssy = (bgStd.height - sh) * 0.55; }
+    else { sw = sh * dr; sx = (bgStd.width - sw) * 0.5; }
+    g.drawImage(bgStd, sx, ssy, sw, sh, 0, 0, LW, sy);
+    g.globalCompositeOperation = 'multiply';
+    const wall = g.createLinearGradient(0, 0, 0, sy);
+    const dk = RL.uv ? 0.28 : 0.24 + 0.76 * RL.k;
+    wall.addColorStop(0, `rgb(${Math.round((RL.uv ? 145 : RL.warm ? 255 : 246) * dk)},${Math.round((RL.uv ? 132 : RL.warm ? 236 : 246) * dk)},${Math.round((RL.uv ? 200 : RL.warm ? 208 : 242) * dk)})`);
+    wall.addColorStop(1, `rgb(${Math.round((RL.uv ? 115 : RL.warm ? 215 : 206) * dk)},${Math.round((RL.uv ? 105 : RL.warm ? 198 : 206) * dk)},${Math.round((RL.uv ? 168 : RL.warm ? 174 : 204) * dk)})`);
+    g.fillStyle = wall; g.fillRect(0, 0, LW, sy);
+    g.globalCompositeOperation = 'source-over';
+  } else if (wp) {
     g.fillStyle = wp; g.fillRect(0, 0, LW, sy);
     g.globalCompositeOperation = 'multiply';
     const wall = g.createLinearGradient(0, 0, 0, sy);
@@ -7841,11 +7861,36 @@ function drawHeater(g, t, now) {
   // コード（ふたから上へ、水槽のふちをこえる）
   g.strokeStyle = '#141516'; g.lineWidth = Math.max(0.6, R * 0.32); g.lineCap = 'round';
   g.beginPath(); g.moveTo(X, c.Y - R * 0.5); g.bezierCurveTo(X, c.Y - R * 3, X + R * 2, c.Y - R * 4, X + R * 3, c.Y - R * 6); g.stroke();
-  // 中の発熱体
+  const glow = heating ? 0.55 + 0.12 * Math.sin(now / 600) : 0;
+  const eqH = TANKTEX.get('equip');
+  if (eqH) {
+    // 生成AIの石英ガラス管ヒーター（equip.webp）＋通電時だけコイルの赤い熱とランプを点灯
+    const [sx, sy, sw, sh] = TANKTEX.eq.r.heater;
+    const hTop = c.Y - R * 0.85, dh = bot - hTop, dw = Math.max(R * 2.55, dh * (sw / sh) * 0.88);
+    g.save();
+    g.drawImage(eqH, sx, sy, sw, sh, X - dw / 2, hTop, dw, dh);
+    if (heating) {
+      g.globalCompositeOperation = 'lighter';
+      const hg = g.createLinearGradient(X - R * 0.7, 0, X + R * 0.7, 0);
+      hg.addColorStop(0, 'rgba(255,70,20,0)');
+      hg.addColorStop(0.5, `rgba(255,98,32,${0.55 * glow})`);
+      hg.addColorStop(1, 'rgba(255,70,20,0)');
+      g.fillStyle = hg; g.fillRect(X - R * 0.85, hTop + dh * 0.30, R * 1.7, dh * 0.58);
+      // キャップの通電パイロットランプ
+      const ly = hTop + dh * 0.127;
+      g.fillStyle = '#ff6a2a';
+      g.beginPath(); g.arc(X, ly, Math.max(0.7, R * 0.22), 0, 6.283); g.fill();
+      const lg = g.createRadialGradient(X, ly, 0, X, ly, R * 1.0);
+      lg.addColorStop(0, 'rgba(255,140,60,0.75)'); lg.addColorStop(1, 'rgba(255,90,40,0)');
+      g.fillStyle = lg; g.beginPath(); g.arc(X, ly, R * 1.0, 0, 6.283); g.fill();
+    }
+    g.restore();
+    return;
+  }
+  // 中の発熱体（フォールバック）
   const k0 = top + R * 1.4, k1 = bot - R * 1.3, CR = R * 0.4;
   g.fillStyle = cylFill(g, X - CR, X + CR, [214, 206, 192], 0.95, 30);
   g.fillRect(X - CR, k0, CR * 2, k1 - k0);
-  const glow = heating ? 0.55 + 0.12 * Math.sin(now / 600) : 0;
   const step = Math.max(1.1, R * 0.3);
   g.lineWidth = Math.max(0.35, R * 0.09);
   for (let y = k0 + step * 0.5; y < k1; y += step) {
@@ -7906,13 +7951,23 @@ function drawIntake(g, t) {
   const yb = G.subAt(x, z) + 3, a = G.proj(x, yb, z), c = G.proj(x, G.h + 1, z, true);
   const R = 0.7 * G.ppc * a.s, sh = 3.2 * G.ppc * a.s;
   if (filterLook(t.filter) === 'canister') {
-    // 外部フィルター：ガラスのパイプ（リリィパイプ）。すいこみは下にたてのすき間のあるガラスのかご
-    glassTube(g, a.X, c.Y, a.Y - sh, R * 0.55, false);
-    g.strokeStyle = 'rgba(220,240,240,0.4)'; g.lineWidth = R * 1.1; g.lineCap = 'butt';
-    g.beginPath(); g.moveTo(a.X, c.Y + 1); g.quadraticCurveTo(a.X, c.Y - R * 3, a.X + R * 3, c.Y - R * 3); g.stroke();
-    glassTube(g, a.X, a.Y - sh, a.Y, R, true);
-    g.strokeStyle = 'rgba(20,40,40,0.55)'; g.lineWidth = Math.max(0.35, R * 0.14);
-    for (let i = -2; i <= 2; i++) { const xx = a.X + i * R * 0.34; g.beginPath(); g.moveTo(xx, a.Y - sh + R * 0.6); g.lineTo(xx, a.Y - R * 0.5); g.stroke(); }
+    // 外部フィルター：ガラスのパイプ（リリィパイプ）。吸込み口は生成AIの半透明ボロシリケートガラス（equip.webp）
+    const eqL = TANKTEX.get('equip');
+    if (eqL) {
+      const [sx, sy, sw, sh] = TANKTEX.eq.r.lily_in;
+      const dh = Math.min(a.Y - c.Y, sh * (R * 2.15 / sw) * 1.0), dw = R * 2.15;
+      glassTube(g, a.X, c.Y, a.Y - dh * 0.88, R * 0.55, false);
+      g.strokeStyle = 'rgba(220,240,240,0.4)'; g.lineWidth = R * 1.1; g.lineCap = 'butt';
+      g.beginPath(); g.moveTo(a.X, c.Y + 1); g.quadraticCurveTo(a.X, c.Y - R * 3, a.X + R * 3, c.Y - R * 3); g.stroke();
+      g.drawImage(eqL, sx, sy, sw, sh, a.X - dw / 2, a.Y - dh, dw, dh);
+    } else {
+      glassTube(g, a.X, c.Y, a.Y - sh, R * 0.55, false);
+      g.strokeStyle = 'rgba(220,240,240,0.4)'; g.lineWidth = R * 1.1; g.lineCap = 'butt';
+      g.beginPath(); g.moveTo(a.X, c.Y + 1); g.quadraticCurveTo(a.X, c.Y - R * 3, a.X + R * 3, c.Y - R * 3); g.stroke();
+      glassTube(g, a.X, a.Y - sh, a.Y, R, true);
+      g.strokeStyle = 'rgba(20,40,40,0.55)'; g.lineWidth = Math.max(0.35, R * 0.14);
+      for (let i = -2; i <= 2; i++) { const xx = a.X + i * R * 0.34; g.beginPath(); g.moveTo(xx, a.Y - sh + R * 0.6); g.lineTo(xx, a.Y - R * 0.5); g.stroke(); }
+    }
     // 出口のパイプ（水面の下で、前へ向いた口）
     const ox = G.w - 11, oz = G.d - 1.5, o1 = G.proj(ox, G.yW - 4, oz), o0 = G.proj(ox, G.h + 1, oz, true);
     glassTube(g, o1.X, o0.Y, o1.Y, R * 0.55, false);
@@ -7990,7 +8045,14 @@ function drawAirStone(g, t) {
   const path = () => { g.beginPath(); g.moveTo(a.X + R * 1.2, a.Y - R * 0.1); g.bezierCurveTo(a.X + R * 2.6, a.Y - R * 0.6, a.X + R * 2.2, (a.Y + c.Y) / 2, a.X + R * 1.8, c.Y); };
   path(); g.strokeStyle = 'rgba(200,225,225,0.32)'; g.lineWidth = Math.max(0.8, 0.45 * G.ppc * a.s); g.stroke();
   path(); g.strokeStyle = 'rgba(255,255,255,0.35)'; g.lineWidth = Math.max(0.3, 0.1 * G.ppc * a.s); g.stroke();
-  // 石（円柱を横にねかせた形）
+  // 石（生成AIの多孔質セラミックエアストーン equip.webp）
+  const eqA = TANKTEX.get('equip');
+  if (eqA) {
+    const [sx, sy, sw, sh] = TANKTEX.eq.r.airstone;
+    const dw = R * 3.35, dh = dw * (sh / sw);
+    g.drawImage(eqA, sx, sy, sw, sh, a.X - dw * 0.44, a.Y - dh * 0.5, dw, dh);
+    return;
+  }
   const L = R * 1.4, H = R * 0.62;
   const gr = g.createLinearGradient(0, a.Y - H, 0, a.Y + H);
   gr.addColorStop(0, '#d6d2ca'); gr.addColorStop(0.45, '#a9a49a'); gr.addColorStop(1, '#5e5a52');
@@ -8194,7 +8256,36 @@ function drawThermometer(g, t) {
   const W = 0.55 * G.ppc;
   const yTop = top.Y, yBot = bot.Y, X = top.X;
   const res = g.getTransform().a;
-  // 吸盤
+  const eqT = TANKTEX.get('equip');
+  if (eqT) {
+    // 生成AIの棒温度計（equip.webp：吸盤・ガラス管・無地のクリーム板）＋動的な目盛り・赤い液・下の玉
+    const [sx, sy, sw, sh] = TANKTEX.eq.r.thermo;
+    const dh = (yBot - yTop) + W * 2.4, dw = Math.max(W * 2.15, dh * (sw / sh) * 0.94);
+    const ty = yTop - W * 1.5;
+    g.drawImage(eqT, sx, sy, sw, sh, X - dw / 2, ty, dw, dh);
+    const sx0 = X - dw * 0.25, sww = dw * 0.32;
+    const yOf = T => lerp(ty + dh * 0.77, ty + dh * 0.24, clamp((T - 18) / 16, 0, 1));
+    g.strokeStyle = 'rgba(22,26,32,0.82)';
+    for (let T = 18; T <= 34; T++) {
+      const yy = yOf(T), big = T % 2 === 0;
+      g.lineWidth = Math.max(0.25, W * (big ? 0.065 : 0.04));
+      g.beginPath(); g.moveTo(sx0 + sww, yy); g.lineTo(sx0 + sww * (big ? 0.52 : 0.72), yy); g.stroke();
+    }
+    if (W * res > 7) {
+      g.fillStyle = 'rgba(22,26,32,0.9)'; g.font = `bold ${(W * 0.28).toFixed(2)}px sans-serif`; g.textAlign = 'left'; g.textBaseline = 'middle';
+      for (const T of [20, 24, 28, 32]) g.fillText(String(T), sx0 + sww * 0.04, yOf(T));
+    }
+    g.fillStyle = 'rgba(40,160,80,0.82)'; g.fillRect(sx0 + sww * 0.48, yOf(27), sww * 0.08, yOf(24) - yOf(27));
+    const cx = X + dw * 0.095;
+    const lg = g.createLinearGradient(cx - W * 0.1, 0, cx + W * 0.1, 0);
+    lg.addColorStop(0, '#8a0e16'); lg.addColorStop(0.45, '#e6323c'); lg.addColorStop(1, '#7a0a12');
+    g.fillStyle = lg; g.fillRect(cx - W * 0.07, yOf(t.T), W * 0.14, (ty + dh * 0.90) - yOf(t.T));
+    const bg = g.createRadialGradient(cx - W * 0.1, ty + dh * 0.905, 0, cx, ty + dh * 0.91, W * 0.28);
+    bg.addColorStop(0, '#ff8086'); bg.addColorStop(0.5, '#d4222c'); bg.addColorStop(1, '#6a0810');
+    g.fillStyle = bg; g.beginPath(); g.arc(cx, ty + dh * 0.91, Math.max(0.9, W * 0.24), 0, 6.283); g.fill();
+    return;
+  }
+  // 吸盤（フォールバック）
   g.fillStyle = 'rgba(230,240,240,0.3)'; g.beginPath(); g.ellipse(X, yTop - W * 0.6, W * 0.9, W * 0.55, 0, 0, 6.283); g.fill();
   g.strokeStyle = 'rgba(245,250,250,0.5)'; g.lineWidth = Math.max(0.3, W * 0.06); g.stroke();
   // ガラスの棒
@@ -8271,6 +8362,15 @@ function drawLightFixture(g, t, lvl, now, RL) {
     g.drawImage(eq, sx, sy, lCapSW, sh, x0, y, lCapDW, dh);
     g.drawImage(eq, sx + lCapSW, sy, midSW, sh, x0 + lCapDW - 0.5, y, midDW + 1.0, dh);
     g.drawImage(eq, sx + sw - rCapSW, sy, rCapSW, sh, x0 + lCapDW + midDW, y, rCapDW, dh);
+    // 上部フィルター併用時は、脚をガラスの上ふちまで延長して接地させる
+    if (topLift > 0 && y + dh < G.TY0 + 1) {
+      const extH = G.TY0 - (y + dh) + 1.5;
+      for (const lx of [x0 + 2 / 768 * sw * sc, x0 + 21 / 768 * sw * sc, x1 - 26 / 768 * sw * sc, x1 - 7 / 768 * sw * sc]) {
+        const lw2 = Math.max(1.2, 5 / 768 * sw * sc);
+        g.fillStyle = '#8b9196'; g.fillRect(lx, y + dh - 1, lw2, extH);
+        g.fillStyle = 'rgba(255,255,255,0.45)'; g.fillRect(lx + lw2 * 0.25, y + dh - 1, Math.max(0.5, lw2 * 0.28), extH);
+      }
+    }
     g.filter = 'none';
     // 光る拡散パネル＋下の水面への照り返し（ブラックライト対応）
     const px0 = x0 + lCapDW, pw = midDW;
@@ -13454,7 +13554,12 @@ ROOM3D.layers = {
 // ---------------------------------------------------------------------------
 const ROOMTEX = {
   im: {}, ld: {}, base: 'room/',
-  ver: { oak: '582b79', oakDark: 'ebfdd2', walnut: '323bed', wood: '8a1f79', plaster: 'c533a3', juraku: '9a8437', brick: '19f14a', tatami: '9972d2', marble: '225e4b', fabric: '520b5c' },
+  ver: {
+    oak: '582b79', oakDark: 'ebfdd2', walnut: '323bed', wood: '8a1f79', plaster: 'c533a3',
+    juraku: '9a8437', brick: '19f14a', tatami: '9972d2', marble: '225e4b', fabric: '520b5c',
+    bg_std: 'aadeab', bg_wa: '0a2f6f', bg_cafe: '8526d9', bg_tower: '944559',
+    artStd: 'bb714f', artWa: '9b0053', artCafe: '75555e', artTower: '591c32'
+  },
   credits: [
     ['WoodFloor061 8K-PNG Color.png', 'ambientCG / Lennart Demes', 'CC0', 'https://commons.wikimedia.org/wiki/File%3AWoodFloor061_8K-PNG_Color.png'],
     ['WoodFloor062 8K-PNG Color.png', 'ambientCG / Lennart Demes', 'CC0', 'https://commons.wikimedia.org/wiki/File%3AWoodFloor062_8K-PNG_Color.png'],
@@ -13499,7 +13604,7 @@ ROOM3D.mk = {
   fabric: S => ROOMTEX.canvas('fabric', S) || RTEX.fabric(S, 5),
   wood: S => ROOMTEX.canvas('wood', S) || RTEX.wood(S, 7),
   leaf: S => RTEX.leaf(S, 13), pothos: S => RTEX.leaf(S, 17, 'pothos'),
-  rug: S => RTEX.rug(S, 19), artStd: S => RTEX.artStd(S, 21),
+  rug: S => RTEX.rug(S, 19), artStd: S => ROOMTEX.canvas('artStd', S) || RTEX.artStd(S, 21),
   linen: S => ROOMTEX.canvas('fabric', S) || RTEX.fabric(S, 29, 60),
   tatami: S => ROOMTEX.canvas('tatami', S, (g, im, sz) => {
     g.drawImage(im, 0, 0, sz, sz);
@@ -13509,10 +13614,10 @@ ROOM3D.mk = {
     g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(sz / 2 - 1, 0, 2, sz);
   }) || RTEX.tatami(S, 37),
   juraku: S => ROOMTEX.canvas('juraku', S) || RTEX.juraku(S, 41),
-  artWa: S => RTEX.artWa(S, 43), fusuma: S => RTEX.fusuma(S),
+  artWa: S => ROOMTEX.canvas('artWa', S) || RTEX.artWa(S, 43), fusuma: S => RTEX.fusuma(S),
   brick: S => ROOMTEX.canvas('brick', S) || RTEX.brick(S, 47),
-  leather: S => RTEX.leather(S, 53), artCafe: S => RTEX.artCafe(S),
-  marble: S => ROOMTEX.canvas('marble', S) || RTEX.marble(S, 59), artTower: S => RTEX.artTower(S, 61)
+  leather: S => RTEX.leather(S, 53), artCafe: S => ROOMTEX.canvas('artCafe', S) || RTEX.artCafe(S),
+  marble: S => ROOMTEX.canvas('marble', S) || RTEX.marble(S, 59), artTower: S => ROOMTEX.canvas('artTower', S) || RTEX.artTower(S, 61)
 };
 ROOM3D.prep = function (th, S) {
   const key = th + S; let o = ROOM3D.cache.get(key);
@@ -14089,29 +14194,53 @@ function room2d(g, G, RL, th) {
     if (!c) { const S = 256, src = { brick: () => RTEX.brick(S, 47), juraku: () => RTEX.juraku(S, 41), plaster: () => RTEX.plaster(S, 3), slat: () => RTEX.planks(S, [150, 118, 88], 31), walnut: () => RTEX.planks(S, [118, 82, 58], 23, 8), wood: () => RTEX.wood(S, 7) }[name](); c = src; ROOM2D.set(key, c); }
     const p = g.createPattern(c, 'repeat'), sc = cm * ppc / c.width; p.setTransform(new DOMMatrix([sc, 0, 0, sc, 0, 0])); return p;
   };
-  // かべ
-  const wallTop = { wa: [1, 1, 1], cafe: [1, 1, 1], tower: [0.86, 0.85, 0.83] }[th];
-  g.fillStyle = tex({ wa: 'juraku', cafe: 'brick', tower: 'plaster' }[th], { wa: 68, cafe: 64, tower: 44 }[th]); g.fillRect(0, 0, LW, sy);
-  g.globalCompositeOperation = 'multiply';
-  const wg = g.createLinearGradient(0, 0, 0, sy); wg.addColorStop(0, dim(wallTop.map(v => v * 255), 1.02)); wg.addColorStop(1, dim(wallTop.map(v => v * 255), 0.78));
-  g.fillStyle = wg; g.fillRect(0, 0, LW, sy);
-  g.globalCompositeOperation = 'source-over';
-  if (th === 'tower') {   // 木のたて板（実写 oakDark）と間接照明
-    const sp = tex('slat', 42);
-    for (let x = (LW / 2) % (9 * ppc); x < LW; x += 9 * ppc) {
-      g.fillStyle = sp; g.fillRect(x, 0, 5 * ppc, sy);
-      g.globalCompositeOperation = 'multiply'; g.fillStyle = dim([205, 190, 175], 0.92); g.fillRect(x, 0, 5 * ppc, sy); g.globalCompositeOperation = 'source-over';
-      g.fillStyle = 'rgba(0,0,0,0.32)'; g.fillRect(x + 5 * ppc, 0, 0.7 * ppc, sy);
+  // かべ：生成AIの部屋写真（bg_wa / bg_cafe / bg_tower）があれば比率を保って敷き、時間帯・ブラックライトで調光
+  const bgIm = ROOMTEX.get('bg_' + th);
+  if (bgIm) {
+    const ir = bgIm.width / bgIm.height, dr = LW / Math.max(1, sy);
+    let sx = 0, ssy = 0, sw = bgIm.width, sh = bgIm.height;
+    if (dr > ir) { sh = sw / dr; ssy = (bgIm.height - sh) * (th === 'tower' ? 0.25 : 0.48); }
+    else { sw = sh * dr; sx = (bgIm.width - sw) * 0.5; }
+    g.drawImage(bgIm, sx, ssy, sw, sh, 0, 0, LW, sy);
+    g.globalCompositeOperation = 'multiply';
+    const wg = g.createLinearGradient(0, 0, 0, sy);
+    const dk = RL.uv ? 0.30 : 0.24 + 0.76 * RL.k;
+    const tint = RL.uv ? [145, 130, 198] : RL.warm ? [255, 232, 202] : [248, 248, 246];
+    wg.addColorStop(0, `rgb(${Math.round(tint[0] * dk)},${Math.round(tint[1] * dk)},${Math.round(tint[2] * dk)})`);
+    wg.addColorStop(1, `rgb(${Math.round(tint[0] * dk * 0.86)},${Math.round(tint[1] * dk * 0.86)},${Math.round(tint[2] * dk * 0.86)})`);
+    g.fillStyle = wg; g.fillRect(0, 0, LW, sy);
+    g.globalCompositeOperation = 'source-over';
+    // カフェ夜は左のエジソンランプのほのかな金色の光を維持
+    if (th === 'cafe' && RL.k < 0.72 && !RL.uv) {
+      const eg = g.createRadialGradient(LW * 0.145, sy * 0.34, 2, LW * 0.145, sy * 0.34, LW * 0.20);
+      eg.addColorStop(0, `rgba(255,196,108,${(0.75 - RL.k) * 0.55})`);
+      eg.addColorStop(1, 'rgba(255,165,70,0)');
+      g.fillStyle = eg; g.fillRect(0, 0, LW * 0.4, sy);
     }
-    if (!RL.uv) { const cg2 = g.createLinearGradient(0, 0, 0, sy * 0.38); cg2.addColorStop(0, `rgba(255,220,170,${0.36 * (1 - RL.day * 0.6)})`); cg2.addColorStop(1, 'rgba(255,220,170,0)'); g.fillStyle = cg2; g.fillRect(0, 0, LW, sy * 0.38); }
-  }
-  if (th === 'wa') {   // 柱（左右：実写 wood）
-    const pw = 10 * ppc, wp = tex('wood', 30);
-    for (const px of [LW * 0.06, LW * 0.94 - pw]) {
-      g.fillStyle = wp; g.fillRect(px, 0, pw, sy);
-      g.globalCompositeOperation = 'multiply'; g.fillStyle = dim([158, 118, 84], 0.95); g.fillRect(px, 0, pw, sy); g.globalCompositeOperation = 'source-over';
+  } else {
+    const wallTop = { wa: [1, 1, 1], cafe: [1, 1, 1], tower: [0.86, 0.85, 0.83] }[th];
+    g.fillStyle = tex({ wa: 'juraku', cafe: 'brick', tower: 'plaster' }[th], { wa: 68, cafe: 64, tower: 44 }[th]); g.fillRect(0, 0, LW, sy);
+    g.globalCompositeOperation = 'multiply';
+    const wg = g.createLinearGradient(0, 0, 0, sy); wg.addColorStop(0, dim(wallTop.map(v => v * 255), 1.02)); wg.addColorStop(1, dim(wallTop.map(v => v * 255), 0.78));
+    g.fillStyle = wg; g.fillRect(0, 0, LW, sy);
+    g.globalCompositeOperation = 'source-over';
+    if (th === 'tower') {
+      const sp = tex('slat', 42);
+      for (let x = (LW / 2) % (9 * ppc); x < LW; x += 9 * ppc) {
+        g.fillStyle = sp; g.fillRect(x, 0, 5 * ppc, sy);
+        g.globalCompositeOperation = 'multiply'; g.fillStyle = dim([205, 190, 175], 0.92); g.fillRect(x, 0, 5 * ppc, sy); g.globalCompositeOperation = 'source-over';
+        g.fillStyle = 'rgba(0,0,0,0.32)'; g.fillRect(x + 5 * ppc, 0, 0.7 * ppc, sy);
+      }
+      if (!RL.uv) { const cg2 = g.createLinearGradient(0, 0, 0, sy * 0.38); cg2.addColorStop(0, `rgba(255,220,170,${0.36 * (1 - RL.day * 0.6)})`); cg2.addColorStop(1, 'rgba(255,220,170,0)'); g.fillStyle = cg2; g.fillRect(0, 0, LW, sy * 0.38); }
     }
-    g.fillStyle = 'rgba(0,0,0,0.28)'; g.fillRect(LW * 0.06 + pw - 1, 0, 2.0, sy); g.fillRect(LW * 0.94 - 1, 0, 2.0, sy);
+    if (th === 'wa') {
+      const pw = 10 * ppc, wp = tex('wood', 30);
+      for (const px of [LW * 0.06, LW * 0.94 - pw]) {
+        g.fillStyle = wp; g.fillRect(px, 0, pw, sy);
+        g.globalCompositeOperation = 'multiply'; g.fillStyle = dim([158, 118, 84], 0.95); g.fillRect(px, 0, pw, sy); g.globalCompositeOperation = 'source-over';
+      }
+      g.fillStyle = 'rgba(0,0,0,0.28)'; g.fillRect(LW * 0.06 + pw - 1, 0, 2.0, sy); g.fillRect(LW * 0.94 - 1, 0, 2.0, sy);
+    }
   }
   // 窓からの光（左から）と水槽のうしろのかげ
   if (RL.day > 0.1 && !RL.uv) { const wl = g.createLinearGradient(0, 0, LW, 0); wl.addColorStop(0, `rgba(255,250,235,${0.2 * RL.day})`); wl.addColorStop(0.5, 'rgba(255,250,235,0)'); g.fillStyle = wl; g.fillRect(0, 0, LW, sy); }
@@ -14907,7 +15036,7 @@ window.v360auto = function () { V360.cam.auto = !V360.cam.auto; V360.cam.idle = 
 // ============================================================================
 // game.html：セーブ・時計・天気・画面・手入れ・お店・魚の一覧・図鑑・設定・コイン連携・起動
 // ============================================================================
-const GAME_VERSION = 'v0.12.6';
+const GAME_VERSION = 'v0.12.7';
 const GAME_TITLE = 'おてんきアクアリウム';
 const SAVE_KEY = 'aqua_save';
 const ID_KEY = 'aqua_id';
@@ -16808,7 +16937,7 @@ function openSettings() {
     <div class="card in"><b>🐠 魚・水草・石の絵</b>
       <div class="note">${F3.bad ? 'この端末では「写真の魚」が使えないので、魚は前の絵で出しています。' : '「写真の絵」は、本物の魚・水草・流木・石の写真をはった立体の絵です。動きが重いときは「前の絵」にしてください（この端末だけの設定）。'}</div>
       ${F3.bad ? '' : `<button class="mini ${F3.on ? '' : 'gray'}" onclick="fish3dSet(true); openSettings()">写真の絵（新しい）</button> <button class="mini ${F3.on ? 'gray' : ''}" onclick="fish3dSet(false); openSettings()">前の絵</button>`}
-      <details class="photo-by"><summary class="note">📷 画像の出典・クレジット</summary><div class="note">次の写真（CC BY）を、切りぬき・色の調整・模様の変化などの加工をして使っています（ウィキメディア・コモンズ）。<br>${F3P.credits.concat(P3.credits || [], typeof ROOMTEX !== 'undefined' ? ROOMTEX.credits : []).filter(c => /^CC BY/.test(c[2])).map(c => `・<a href="${esc(c[3])}" target="_blank" rel="noopener">${esc(c[0].replace(/\.\w+$/, ''))}</a>${c[1] ? ' / ' + esc(c[1]) : ''} / ${licLink(c[2])}`).join('<br>') || '（現在クレジット表記が必要な CC BY 写真はありません）'}<br>※ CC0／パブリックドメインの7種（コブラグッピー・ベタ長ヒレ・パールグラミー・カージナル・ラム・ディスカス・デバスズメダイ）を除くすべての魚の絵、水草（アマゾンソード・アヌビアス）の葉、およびLEDライト・ろ過機（外掛け・上部・スポンジ・オーバーフロー塔）は生成AI（Gemini／Nano Banana）で作成しています。その他の部屋・背景・流木・石には CC0／パブリックドメイン素材を使用しています（クレジット表記不要）。</div></details>
+      <details class="photo-by"><summary class="note">📷 画像の出典・クレジット</summary><div class="note">次の写真（CC BY）を、切りぬき・色の調整・模様の変化などの加工をして使っています（ウィキメディア・コモンズ）。<br>${F3P.credits.concat(P3.credits || [], typeof ROOMTEX !== 'undefined' ? ROOMTEX.credits : []).filter(c => /^CC BY/.test(c[2])).map(c => `・<a href="${esc(c[3])}" target="_blank" rel="noopener">${esc(c[0].replace(/\.\w+$/, ''))}</a>${c[1] ? ' / ' + esc(c[1]) : ''} / ${licLink(c[2])}`).join('<br>') || '（現在クレジット表記が必要な CC BY 写真はありません）'}<br>※ CC0／パブリックドメインの7種（コブラグッピー・ベタ長ヒレ・パールグラミー・カージナル・ラム・ディスカス・デバスズメダイ）を除くすべての魚の絵、水草（アマゾンソード・アヌビアス）の葉、水槽器具（LEDライト・ろ過機・ヒーター・棒温度計・リリィパイプ吸込み口・エアストーン）、2Dの部屋背景4種（リビング・和室・カフェ・タワマン）、360度用の額装アート4種は生成AI（Gemini／Nano Banana）で作成しています。その他の部屋素材・流木・石には CC0／パブリックドメイン素材を使用しています（クレジット表記不要）。</div></details>
     </div>
     ${appSection() ? `<div class="card in">${appSection()}</div>` : ''}
     <div class="card in">${coinLinkHtml()}</div>
