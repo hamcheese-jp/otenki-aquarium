@@ -1374,7 +1374,7 @@ function simStep(t, H, rep, gear, roomMode) {
           && (!eg.no3Max || t.no3 <= eg.no3Max)
           && (!eg.maxFlow || fl.flow <= eg.maxFlow)
           && (!eg.minPlants || t.plants.filter(p => p.hp > 20).length >= eg.minPlants)
-          && (!t.salt || salOk(t, f.sp))
+          && (!t.salt || (waterOk(t, f.sp) && salOf(t) >= salRange(f.sp)[0] && salOf(t) <= salRange(f.sp)[1]))
           && t.no2 < 0.2 && nh3 < 0.05;
         if (okCond) {
           const male = live.find(m => m.id !== f.id && m.sp === f.sp && m.sex === 'm' && isMature(m) && m.hp > 50);
@@ -15775,7 +15775,7 @@ window.v360auto = function () { V360.cam.auto = !V360.cam.auto; V360.cam.idle = 
 // ============================================================================
 // game.html：セーブ・時計・天気・画面・手入れ・お店・魚の一覧・図鑑・設定・コイン連携・起動
 // ============================================================================
-const GAME_VERSION = 'v0.12.16';
+const GAME_VERSION = 'v0.12.17';
 const GAME_TITLE = 'おてんきアクアリウム';
 const SAVE_KEY = 'aqua_save';
 const ID_KEY = 'aqua_id';
