@@ -14416,6 +14416,45 @@ void main() {
     if (uPane.w > 0.0) col += vec3(0.95, 0.36, 0.10) * uPane.w;
     o = vec4(clamp(col, 0.0, 1.0) * tx.a, tx.a); return;
   }
+  if (uK == 11) {
+    // 3D 落ちる水のカーテン（澄んだ透明感＋うねる屈折光のすじ＋やわらかく水面に溶ける泡の下縁）
+    float u = vU.x, v = vU.y;
+    float wob = sin(v * 14.0 - uT * 9.0) * 0.035;
+    float edge = smoothstep(0.0, 0.16, u + wob) * smoothstep(1.0, 0.84, u + wob);
+    float sideRim = smoothstep(0.18, 0.03, u) + smoothstep(0.82, 0.97, u);
+    float s1 = sin(u * 26.0 + sin(v * 6.0 - uT * 6.5) * 1.5) * 0.5 + 0.5;
+    float s2 = sin(u * 50.0 - v * 14.0 + uT * 10.5) * 0.5 + 0.5;
+    float sv = max(0.001, s1 * 0.62 + s2 * 0.38);
+    float streak = pow(sv, 2.2);
+    float flowWave = sin(v * 20.0 - uT * 12.0 + u * 6.5) * 0.5 + 0.5;
+    float lip = smoothstep(0.11, 0.0, v) * 0.58;
+    float botFade = smoothstep(1.0, 0.84, v);
+    float foam = smoothstep(0.68, 0.90, v) * botFade * (0.35 + 0.65 * s2);
+    float a = clamp(((0.05 + 0.34 * streak + 0.18 * sideRim + 0.07 * flowWave) * (0.5 + 0.5 * edge) * botFade) + lip * 0.45 + foam * 0.55, 0.0, 0.86) * uA;
+    vec3 col = mix(vec3(0.72, 0.88, 0.93), vec3(0.97, 1.0, 1.0), clamp(streak * 0.85 + sideRim * 0.55 + lip + foam, 0.0, 1.0));
+    float lum = max(dot(uRoom, vec3(0.3, 0.59, 0.11)), 0.45);
+    col *= mix(lum, 1.0, 0.80);
+    o = vec4(col * a, a); return;
+  }
+  if (uK == 12) {
+    // 3D 水面の波紋・着水泡リング（uPane.z > 0.5 なら滝の泡つき）
+    vec2 q = vU.xy * 2.0 - 1.0; float r = length(q);
+    if (r > 1.0) discard;
+    float t1 = fract(uT * 0.75), t2 = fract(uT * 0.75 + 0.5);
+    float w1 = exp(-pow(abs(r - t1) * 10.0, 1.6)) * (1.0 - t1);
+    float w2 = exp(-pow(abs(r - t2) * 10.0, 1.6)) * (1.0 - t2);
+    float ang = atan(q.y, q.x);
+    float shimmer = 0.7 + 0.3 * sin(ang * 5.0 + uT * 4.0);
+    float ring = (w1 + w2) * shimmer * (uPane.z > 0.5 ? 0.46 : 0.30);
+    float foam = 0.0;
+    if (uPane.z > 0.5) {
+      float fN = 0.55 + 0.45 * sin(q.x * 22.0 + uT * 6.0) * cos(q.y * 18.0 - uT * 5.0);
+      foam = smoothstep(0.48, 0.0, r) * (0.38 + 0.30 * fN);
+    }
+    float a = clamp(ring + foam, 0.0, 0.85) * smoothstep(1.0, 0.85, r) * uA;
+    vec3 col = vec3(0.92, 0.98, 1.0) * max(dot(uRoom, vec3(0.3, 0.59, 0.11)), 0.45);
+    o = vec4(col * a, a); return;
+  }
   if (dot(N, V) < 0.0) N = -N;
   if (uK == 0) { if (uGt.y > 0.5) c = gravel(vP.xz); else c = pebble(vP.xz / uCell, N, 1.0); cs = 1.0; }
   else if (uK == 4) { vec3 n0 = N; if (uGt.y > 0.5) { c = gravel(vec2(vU.x, vP.y * 1.25)) * 0.72; ao = 0.85; } else { c = pebble(vec2(vU.x, vP.y) / (uCell * 0.8), N, -1.0) * 0.8; ao = 0.85; } N = n0; }
@@ -14521,6 +14560,96 @@ function cylMeshZ(m, x, y, z0, z1, r, n) {   // 前後の円柱（丸い吸盤�
     for (let i = 0; i <= n; i++) { const a = i / n * 6.2832; pt(m, [x + Math.cos(a) * r, y + Math.sin(a) * r, zz], [0, 0, nz], [0, 0, 0]); }
     for (let i = 0; i < n; i++) m.I.push(ct, c0 + i + (nz > 0 ? 0 : 1), c0 + i + (nz > 0 ? 1 : 0));
   }
+}
+function coneZ(m, x, y, z0, z1, r0, r1, n, cap) {   // 前後向きの円すい台（リリィラッパ口・ノズル用）
+  n = n || 18; const st = m.n, dr = r0 - r1, dz = z1 - z0, nl = Math.hypot(dr, dz) || 1;
+  for (let i = 0; i <= n; i++) {
+    const a = i / n * 6.2832, cs = Math.cos(a), sn = Math.sin(a);
+    pt(m, [x + cs * r0, y + sn * r0, z0], [cs * dz / nl, sn * dz / nl, dr / nl], [0, 0, 0]);
+    pt(m, [x + cs * r1, y + sn * r1, z1], [cs * dz / nl, sn * dz / nl, dr / nl], [0, 0, 0]);
+  }
+  for (let i = 0; i < n; i++) { const a = st + i * 2; m.I.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+  if (cap) for (const [zz, rr, nz] of [[z0, r0, -1], [z1, r1, 1]]) {
+    const ct = pt(m, [x, y, zz], [0, 0, nz], [0, 0, 0]), c0 = m.n;
+    for (let i = 0; i <= n; i++) { const a = i / n * 6.2832; pt(m, [x + Math.cos(a) * rr, y + Math.sin(a) * rr, zz], [0, 0, nz], [0, 0, 0]); }
+    for (let i = 0; i < n; i++) m.I.push(ct, c0 + i + (nz > 0 ? 0 : 1), c0 + i + (nz > 0 ? 1 : 0));
+  }
+}
+function arcPts(cx, cy, cz, r, u, v, a0, a1, n) {   // なめらかな曲げ角の座標列
+  const o = [];
+  for (let i = 0; i <= n; i++) {
+    const a = lerp(a0, a1, i / n), cs = Math.cos(a) * r, sn = Math.sin(a) * r;
+    o.push([cx + u[0] * cs + v[0] * sn, cy + u[1] * cs + v[1] * sn, cz + u[2] * cs + v[2] * sn]);
+  }
+  return o;
+}
+function tubeSweep(m, P, r, nSeg, cap) {   // 3Dの折れ線に沿ってなめらかな管を作る（U字管・コード・ホース用）
+  if (P.length < 2) return;
+  nSeg = nSeg || 12;
+  const T = P.map((p, i) => X3.nm(X3.sub(P[Math.min(P.length - 1, i + 1)], P[Math.max(0, i - 1)])));
+  let n = X3.nm(X3.cr(T[0], Math.abs(T[0][1]) < 0.85 ? [0, 1, 0] : [1, 0, 0]));
+  const st = m.n;
+  for (let i = 0; i < P.length; i++) {
+    if (i) { const k = X3.dot(n, T[i]); n = X3.nm(X3.sub(n, X3.sc(T[i], k))); }
+    const b = X3.cr(T[i], n);
+    for (let j = 0; j <= nSeg; j++) {
+      const a = j / nSeg * 6.2832, cs = Math.cos(a), sn = Math.sin(a);
+      const nr = [n[0] * cs + b[0] * sn, n[1] * cs + b[1] * sn, n[2] * cs + b[2] * sn];
+      pt(m, [P[i][0] + nr[0] * r, P[i][1] + nr[1] * r, P[i][2] + nr[2] * r], nr, [i / (P.length - 1), j / nSeg, 0]);
+    }
+  }
+  for (let i = 0; i < P.length - 1; i++) for (let j = 0; j < nSeg; j++) {
+    const a = st + i * (nSeg + 1) + j, b = a + 1, c = a + nSeg + 1, d = c + 1;
+    m.I.push(a, c, b, b, c, d);
+  }
+  if (cap) for (const idx of [0, P.length - 1]) {
+    const dir = idx === 0 ? -1 : 1, c = P[idx], tn = X3.sc(T[idx], dir), ct = pt(m, c, tn, [0, 0, 0]), c0 = m.n;
+    const rn = X3.nm(X3.cr(T[idx], Math.abs(T[idx][1]) < 0.85 ? [0, 1, 0] : [1, 0, 0])), rb = X3.cr(T[idx], rn);
+    for (let j = 0; j <= nSeg; j++) {
+      const a = j / nSeg * 6.2832, cs = Math.cos(a) * r, sn = Math.sin(a) * r;
+      pt(m, [c[0] + rn[0] * cs + rb[0] * sn, c[1] + rn[1] * cs + rb[1] * sn, c[2] + rn[2] * cs + rb[2] * sn], tn, [0, 0, 0]);
+    }
+    for (let j = 0; j < nSeg; j++) m.I.push(ct, c0 + j + (dir > 0 ? 1 : 0), c0 + j + (dir > 0 ? 0 : 1));
+  }
+}
+function strainerMesh(m, x, z, y0, y1, r) {   // 吸気口ストレーナーバスケット（リブ6本・スリットリング・上下キャップ）
+  const rOut = r * 1.24, rCore = r * 0.62;
+  cylMesh(m, x, z, y0, y0 + 0.52, rOut, 16);
+  cylMesh(m, x, z, y1 - 0.55, y1 + 0.25, rOut * 1.06, 16);
+  cylMesh(m, x, z, y0 + 0.45, y1 - 0.45, rCore, 10);
+  // たてのリブ（スリット格子）
+  for (let i = 0; i < 6; i++) {
+    const a = i / 6 * 6.2832, rx = x + Math.cos(a) * (rOut * 0.88), rz = z + Math.sin(a) * (rOut * 0.88);
+    boxMesh(m, rx - 0.12, y0 + 0.4, rz - 0.12, rx + 0.12, y1 - 0.4, rz + 0.12);
+  }
+  // よこの補強リング
+  for (const ky of [0.28, 0.52, 0.76]) {
+    const yy = lerp(y0 + 0.5, y1 - 0.5, ky);
+    cylMesh(m, x, z, yy - 0.10, yy + 0.10, rOut * 0.99, 14);
+  }
+}
+function waterfallMesh(m, cx, y0, y1, z0, zFwd, W, neck) {   // 受け皿から水面へ落ちる湾曲カーテン
+  const NU = 12, NV = 12, st = m.n;
+  for (let j = 0; j <= NV; j++) {
+    const v = j / NV, hw = W * 0.5 * (1 - neck * Math.pow(v, 1.3));
+    const yy = lerp(y0, y1, v), zz = z0 - zFwd * Math.pow(v, 1.45);
+    const nz = -1, ny = 0.28 * v;
+    for (let i = 0; i <= NU; i++) {
+      const u = i / NU, arch = Math.sin(u * Math.PI) * 0.18;
+      pt(m, [cx + (u * 2 - 1) * hw, yy, zz - arch], [0, ny, nz], [u, v, 0]);
+    }
+  }
+  for (let j = 0; j < NV; j++) for (let i = 0; i < NU; i++) {
+    const a = st + j * (NU + 1) + i, b = a + 1, c = a + NU + 1, d = c + 1;
+    m.I.push(a, c, b, b, c, d);
+  }
+}
+function rippleMesh(m, cx, cz, y, rx, rz) {   // 水面の波紋・着水泡リング
+  const i = pt(m, [cx - rx, y, cz - rz], [0, 1, 0], [0, 0, 0]);
+  pt(m, [cx + rx, y, cz - rz], [0, 1, 0], [1, 0, 0]);
+  pt(m, [cx + rx, y, cz + rz], [0, 1, 0], [1, 1, 0]);
+  pt(m, [cx - rx, y, cz + rz], [0, 1, 0], [0, 1, 0]);
+  m.I.push(i, i + 1, i + 2, i, i + 2, i + 3);
 }
 // ---- 前面曲げガラスのRコーナー計算（角をなめらかなカーブに） ----
 function tankRC(G) { return clamp(Math.min(G.w, G.d) * 0.072, 1.5, 3.0); }
@@ -14825,10 +14954,12 @@ function build(t) {
       const col = K.col[R.seed % K.col.length].map(v => v / 255 * 1.05), mean = meanOf(sim, c[0] * q, c[1] * q, c[2] * q, c[3] * q);
       add(rockMesh(G, R, kind), { k: 2, col, rect, mean, cm: K.cm[0] * (kind === 'river' ? 1 : clamp(R.w / 11, 0.8, 1.35)), box: 1 });
     }
-    // 器具：すべて本当の立体形状（円柱・箱・吸盤・コード）に equip.webp を貼り付け（360度どこから見てもペラペラにならない）
+    // 器具：すべて本当の立体形状（円柱・なめらかな曲げ管・ストレーナー・滝・波紋）に equip.webp を貼り付け
+    st.eqFlow = []; st.flowBub = null;
+    const addFlow = (m, k, opt) => { if (!m.I.length) return; const u = upload(gl, m, st); st.tri += m.I.length / 3; st.eqFlow.push(Object.assign(u, { k, a: 1, foam: 0 }, opt)); };
     if (st.eqTx) {
       const tube3 = (m, x, z, y0, y1, r, n) => cylMesh(m, x, z, y0, y1, r, n || 14);
-      // 1) ヒーター（3D石英ガラス円柱＋黒キャップ＋通電ランプ＋丸吸盤クリップ2個＋電源コード）
+      // 1) ヒーター（3D石英ガラス円柱＋黒キャップ＋温度ダイヤル＋通電ランプ＋丸吸盤クリップ2個＋なめらか電源コード）
       {
         const hx = G.heatX, hz = G.heatZ, ybH = G.subAt(hx, hz) + 1.5, yh1 = G.h + 1.2, hCapY = yh1 - 3.6;
         const hm = Mesh(); eqCyl(hm, hx, hz, ybH + 0.5, hCapY + 0.2, 0.84, 22, 0.25, 0.75, 0.22, 0.96, 'b');
@@ -14836,6 +14967,8 @@ function build(t) {
         const hc = Mesh(); eqCyl(hc, hx, hz, hCapY, yh1, 0.96, 20, 0.25, 0.75, 0.02, 0.22, 't');
         addEq(hc, 'heater', { bright: 0.35 });
         const hb = Mesh(); tube3(hb, hx, hz, ybH, ybH + 0.65, 0.74, 16); add(hb, { k: 3, col: [0.46, 0.50, 0.52] });
+        // 温度設定ダイヤルつまみ（上キャップ）
+        const kd = Mesh(); tube3(kd, hx, hz, yh1 - 0.1, yh1 + 0.55, 0.52, 16); add(kd, { k: 3, col: [0.22, 0.23, 0.25] });
         // 丸い吸盤とリングクリップ（後ろガラスへ接地）
         const sc = Mesh();
         for (const ky of [0.24, 0.76]) {
@@ -14844,10 +14977,10 @@ function build(t) {
           boxMesh(sc, hx - 0.22, cy - 0.22, hz + 0.72, hx + 0.22, cy + 0.22, G.d - 0.24);
           cylMeshZ(sc, hx, cy, G.d - 0.30, G.d - 0.06, 0.92, 16);
         }
-        // 電源コード（水槽のうしろのふちを越える）
-        boxMesh(sc, hx - 0.20, yh1, hz - 0.20, hx + 0.20, yh1 + 2.5, hz + 0.20);
-        boxMesh(sc, hx - 0.20, yh1 + 2.1, hz - 0.20, hx + 0.20, yh1 + 2.54, G.d + 1.0);
-        boxMesh(sc, hx - 0.20, yh1 - 3.5, G.d + 0.6, hx + 0.20, yh1 + 2.54, G.d + 1.02);
+        // なめらかな電源コード（U字カーブで水槽の後ろを越える）
+        const cordR = Math.max(0.9, (G.d + 0.82 - hz) * 0.5);
+        const cordCz = (hz + G.d + 0.82) * 0.5;
+        tubeSweep(sc, [[hx, yh1 + 0.2, hz], [hx, yh1 + 1.5, hz], ...arcPts(hx, yh1 + 1.5, cordCz, cordR, [0, 0, -1], [0, 1, 0], 0, Math.PI, 10), [hx, yh1 - 4.0, cordCz + cordR]], 0.19, 10, true);
         add(sc, { k: 3, col: [0.10, 0.11, 0.12] });
         // 通電パイロットランプ（3D小粒）
         const hp = Mesh(); boxMesh(hp, hx - 0.22, hCapY + 1.45, hz - 1.04, hx + 0.22, hCapY + 1.92, hz - 0.84);
@@ -14858,16 +14991,13 @@ function build(t) {
         const tx = Math.max(1.9, tankRC(G) + 0.6), tz = 0.78, ty0 = Math.max(G.yW - 11.2, G.subAt(tx, 0) + 1.5), ty1 = G.yW - 0.9;
         const tm = Mesh(); eqCyl(tm, tx, tz, ty0 + 0.3, ty1 - 0.75, 0.42, 20, 0.22, 0.78, 0.18, 0.94, 'tb');
         addEq(tm, 'thermo', { glass: 1, a: 0.68, bright: 0.55 });
-        // 内部のクリーム色目盛り板（前・後・横からちゃんと立体！）
         const sp = Mesh(); boxMesh(sp, tx - 0.22, ty0 + 1.8, tz + 0.01, tx + 0.22, ty1 - 1.75, tz + 0.11);
         add(sp, { k: 3, col: [0.95, 0.93, 0.86] });
-        // 赤い液（細い円柱）と中央の丸い玉（ガラス管の中におさまる）
         const liqY = lerp(ty0 + 1.8, ty1 - 2.0, clamp((t.T - 18) / 16, 0, 1));
         const lm = Mesh();
         tube3(lm, tx, tz - 0.06, ty0 + 0.75, liqY, 0.085, 10);
         tube3(lm, tx, tz, ty0 + 0.34, ty0 + 0.95, 0.22, 14);
         add(lm, { k: 9, col: [0.88, 0.13, 0.16] });
-        // 丸い透明吸盤（前ガラスの内側へ接地）と首のリングクリップ・上キャップ
         const ts = Mesh();
         cylMeshZ(ts, tx, ty1 - 0.72, 0.06, 0.22, 0.62, 16);
         cylMeshZ(ts, tx, ty1 - 0.72, 0.18, tz - 0.32, 0.15, 10);
@@ -14875,75 +15005,146 @@ function build(t) {
         cylMesh(ts, tx, tz, ty1 - 0.76, ty1 - 0.32, 0.16, 12);
         add(ts, { k: 3, col: [0.76, 0.82, 0.84] });
       }
-      // 3) ろ過機4種
+      // 3) ろ過機4種（ストレーナー吸気口・なめらかU字管・受け皿・落ちる水カーテン・水面波紋）
       if (t.filter === 'sump') {
         const y0 = G.subAt(G.w - 6, G.d - 4), y1 = G.h - 0.5;
-        const bx = Mesh(); boxMesh(bx, G.w - 11, y0, G.d - 8.6, G.w - 0.3, y1, G.d - 0.3); add(bx, { k: 3, col: [0.05, 0.05, 0.06] });
+        const bx = Mesh(); boxMesh(bx, G.w - 11, y0, G.d - 8.6, G.w - 0.3, y1 - 1.2, G.d - 0.3);
+        // オーバーフロー上端の排水コーム（スリットの歯）
+        for (let i = 0; i < 9; i++) { const xx = G.w - 10.8 + i * 1.18; boxMesh(bx, xx, y1 - 1.25, G.d - 8.65, xx + 0.58, y1 + 0.15, G.d - 8.15); }
+        for (let i = 0; i < 7; i++) { const zz = G.d - 8.4 + i * 1.18; boxMesh(bx, G.w - 11.05, y1 - 1.25, zz, G.w - 10.55, y1 + 0.15, zz + 0.58); }
+        // 塔の内側の立ち上がり塩ビ管（上から見える）
+        tube3(bx, G.w - 5.2, G.d - 4.4, y0 + 1, y1 - 1.6, 1.35, 16);
+        add(bx, { k: 3, col: [0.07, 0.07, 0.09] });
         const fm = Mesh();
-        eqQuad(fm, [G.w - 11.02, y0, G.d - 8.64], [G.w - 0.28, y0, G.d - 8.64], [G.w - 0.28, y1, G.d - 8.64], [G.w - 11.02, y1, G.d - 8.64], [0, 0, -1], 0, 0, 1, 1);
-        eqQuad(fm, [G.w - 11.04, y0, G.d - 0.3], [G.w - 11.04, y0, G.d - 8.6], [G.w - 11.04, y1, G.d - 8.6], [G.w - 11.04, y1, G.d - 0.3], [-1, 0, 0], 0, 0, 1, 1);
+        eqQuad(fm, [G.w - 11.02, y0, G.d - 8.64], [G.w - 0.28, y0, G.d - 8.64], [G.w - 0.28, y1 - 1.15, G.d - 8.64], [G.w - 11.02, y1 - 1.15, G.d - 8.64], [0, 0, -1], 0, 0, 1, 1);
+        eqQuad(fm, [G.w - 11.04, y0, G.d - 0.3], [G.w - 11.04, y0, G.d - 8.6], [G.w - 11.04, y1 - 1.15, G.d - 8.6], [G.w - 11.04, y1 - 1.15, G.d - 0.3], [-1, 0, 0], 0, 0, 1, 1);
         addEq(fm, 'overflow', { bright: 0.35 });
-        // もどりのパイプ（うしろのふちを越えてオーバーフロー塔の左横へ）
-        const rx = G.w - 14.2, rp = Mesh();
-        tube3(rp, rx, G.d - 2.6, G.yW - 5, G.h + 1.5, 0.70, 14);
-        boxMesh(rp, rx - 0.68, G.h + 0.9, G.d - 3.3, rx + 0.68, G.h + 1.9, G.d + 1.1);
-        tube3(rp, rx, G.d + 0.75, G.h - 4.0, G.h + 1.6, 0.68, 14);
-        cylMeshZ(rp, rx, G.yW - 5.0, G.d - 4.6, G.d - 2.2, 0.72, 14);
-        add(rp, { k: 3, col: [0.12, 0.13, 0.15] });
+        // もどりのなめらか塩ビU字管＋フレキシブルラッパノズル
+        const rx = G.w - 14.2, rz = G.d - 2.6, rcR = (G.d + 0.8 - rz) * 0.5, rcCz = (rz + G.d + 0.8) * 0.5, rp = Mesh();
+        tubeSweep(rp, [[rx, G.yW - 5.0, rz], [rx, G.h + 0.8, rz], ...arcPts(rx, G.h + 0.8, rcCz, rcR, [0, 0, -1], [0, 1, 0], 0, Math.PI, 10), [rx, G.h - 4.0, rcCz + rcR]], 0.68, 12, true);
+        cylMeshZ(rp, rx, G.yW - 5.0, rz - 1.3, rz + 0.4, 0.72, 14);
+        coneZ(rp, rx, G.yW - 5.0, rz - 2.5, rz - 1.2, 1.12, 0.68, 16, false);
+        add(rp, { k: 3, col: [0.14, 0.15, 0.18] });
+        const rmw = Mesh(); rippleMesh(rmw, rx, rz - 3.6, G.yW + 0.03, 5.2, 3.8);
+        addFlow(rmw, 12, { a: 0.85, foam: 0 });
       } else if (t.filter === 'sponge') {
         const x = Math.abs(G.spongeX - G.heatX) < 5.0 ? G.heatX - 5.2 : G.spongeX, z = G.d - 3.2, y0 = G.subAt(x, z), spm = Mesh();
-        eqCyl(spm, x, z, y0 + 0.6, y0 + 8.6, 2.55, 22, 0.14, 0.86, 0.14, 0.90, 't'); addEq(spm, 'sponge', { bright: 0.25 });
-        const bs = Mesh(); cylMesh(bs, x, z, y0, y0 + 0.8, 2.65, 20); add(bs, { k: 3, col: [0.12, 0.12, 0.13] });
-        const m2 = Mesh(); cylMesh(m2, x, z, y0 + 8.4, G.yW + 1, 0.52); add(m2, { k: 3, col: [0.76, 0.80, 0.82] });
+        eqCyl(spm, x, z, y0 + 0.75, y0 + 8.6, 2.55, 22, 0.14, 0.86, 0.14, 0.90, 't'); addEq(spm, 'sponge', { bright: 0.25 });
+        const bs = Mesh();
+        cylMesh(bs, x, z, y0, y0 + 0.85, 2.75, 22);
+        cylMesh(bs, x, z, y0 + 8.45, y0 + 9.15, 0.95, 16);
+        add(bs, { k: 3, col: [0.12, 0.12, 0.14] });
+        // 吐出パイプ＋なめらかな吐出口ダックビルノズル＋背面のエアーホース
+        const spoutY = Math.min(G.yW - 0.6, y0 + 13.5);
+        const m2 = Mesh();
+        tube3(m2, x, z, y0 + 8.9, spoutY + 0.5, 0.52, 14);
+        cylMesh(m2, x, z, spoutY - 0.1, spoutY + 0.7, 0.62, 14);
+        coneZ(m2, x, spoutY + 0.15, z - 2.2, z, 0.74, 0.48, 14, false);
+        add(m2, { k: 3, col: [0.76, 0.80, 0.83] });
+        const ah = Mesh(), ahCz = (z + G.d + 0.7) * 0.5, ahR = (G.d + 0.7 - z) * 0.5;
+        tubeSweep(ah, [[x + 0.65, y0 + 9.0, z], [x + 0.85, G.h + 0.8, z], ...arcPts(x + 0.85, G.h + 0.8, ahCz, ahR, [0, 0, -1], [0, 1, 0], 0, Math.PI, 10), [x + 0.85, G.h - 3.5, ahCz + ahR]], 0.15, 8, true);
+        add(ah, { k: 3, col: [0.72, 0.80, 0.84] });
+        const rmw = Mesh(); rippleMesh(rmw, x, z - 2.2, G.yW + 0.03, 4.2, 3.0);
+        addFlow(rmw, 12, { a: 0.78, foam: 0 });
+        st.flowBub = { k: 'sponge', x, y: spoutY + 0.2, z: z - 2.1, yW: G.yW };
       } else {
         const cn = filterLook(t.filter) === 'canister';
         const x = cn ? (Math.abs((G.w - 5) - G.heatX) < 4.5 ? G.heatX - 4.8 : G.w - 5) : G.outX + 5.5, z = cn ? G.d - 1.6 : G.d - 1.3, yb = G.subAt(x, z) + 3;
         if (cn) {
-          // 外部フィルター：3Dボロシリケートガラスのリリィパイプ吸込み口＋出口＋両方のU字管
+          // 外部フィルター：3Dボロシリケートガラスのリリィパイプ吸込み口＋なめらかなU字ガラス管＋吸盤＋ラッパ吹き出し口
           const lh = Math.min(G.h - yb, 7.6);
           const lm2 = Mesh(); eqCyl(lm2, x, z, yb, yb + lh, 0.86, 22, 0.12, 0.88, 0.48, 0.98, 'tb');
           addEq(lm2, 'lily_in', { glass: 1, a: 0.86, bright: 0.55 });
-          const gt = Mesh(); eqCyl(gt, x, z, yb + lh - 0.2, G.h + 1.4, 0.46, 16, 0.26, 0.74, 0.04, 0.46);
+          const gt = Mesh(); eqCyl(gt, x, z, yb + lh - 0.2, G.h + 0.8, 0.46, 16, 0.26, 0.74, 0.04, 0.46);
           addEq(gt, 'lily_in', { glass: 1, a: 0.78, bright: 0.55 });
-          const ox = x - 6.2, hook = Mesh();
-          // 吸込み側U字管
-          boxMesh(hook, x - 0.42, G.h + 1.0, z - 0.42, x + 0.42, G.h + 1.75, G.d + 0.95);
-          tube3(hook, x, G.d + 0.65, G.h - 3.5, G.h + 1.5, 0.44, 14);
-          // 出口側U字管＋リリィラッパ吹き出し口
-          tube3(hook, ox, z, G.yW - 4.0, G.h + 1.4, 0.46, 14);
-          boxMesh(hook, ox - 0.42, G.h + 1.0, z - 0.42, ox + 0.42, G.h + 1.75, G.d + 0.95);
-          tube3(hook, ox, G.d + 0.65, G.h - 3.5, G.h + 1.5, 0.44, 14);
-          cylMeshZ(hook, ox, G.yW - 4.0, z - 1.2, z + 0.3, 0.50, 14);
-          cylMeshZ(hook, ox, G.yW - 4.0, z - 2.3, z - 1.1, 0.90, 16);
-          add(hook, { k: 3, col: [0.74, 0.84, 0.86] });
+          const ox = x - 6.2, gR = (G.d + 0.75 - z) * 0.5, gCz = (z + G.d + 0.75) * 0.5, hook = Mesh();
+          // 吸込み側：丸い底キャップ・スリットリング・なめらかなU字ガラス管・丸吸盤
+          cylMesh(hook, x, z, yb - 0.15, yb + 0.25, 0.88, 16);
+          tubeSweep(hook, [[x, G.h + 0.4, z], ...arcPts(x, G.h + 0.7, gCz, gR, [0, 0, -1], [0, 1, 0], 0, Math.PI, 12), [x, G.h - 3.8, gCz + gR]], 0.45, 12, true);
+          cylMeshZ(hook, x, G.h - 6.5, G.d - 0.30, G.d - 0.06, 0.66, 14);
+          cylMeshZ(hook, x, G.h - 6.5, z + 0.35, G.d - 0.24, 0.14, 10);
+          // 出口側：なめらかなU字ガラス管・吸盤・きれいなラッパ型リリィ吹き出し口
+          tubeSweep(hook, [[ox, G.yW - 3.6, z], [ox, G.h + 0.7, z], ...arcPts(ox, G.h + 0.7, gCz, gR, [0, 0, -1], [0, 1, 0], 0, Math.PI, 12), [ox, G.h - 3.8, gCz + gR]], 0.45, 12, true);
+          cylMeshZ(hook, ox, G.h - 3.5, G.d - 0.30, G.d - 0.06, 0.62, 14);
+          cylMeshZ(hook, ox, G.h - 3.5, z + 0.35, G.d - 0.24, 0.14, 10);
+          coneZ(hook, ox, G.yW - 3.6, z - 2.6, z - 0.1, 1.24, 0.48, 20, false);
+          add(hook, { k: 3, col: [0.74, 0.85, 0.88] });
+          const rmw = Mesh(); rippleMesh(rmw, ox, z - 4.0, G.yW + 0.03, 5.4, 3.8);
+          addFlow(rmw, 12, { a: 0.78, foam: 0 });
         } else {
-          const m = Mesh(); cylMesh(m, x, z, yb, G.h + 1.4, 0.7);
-          // 後ろへ越える給水ブリッジ管
-          boxMesh(m, x - 0.6, G.h + 0.8, z - 0.6, x + 0.6, G.h + 1.8, G.d + 1.0);
-          add(m, { k: 3, col: [0.10, 0.11, 0.12] });
+          // 吸気口（外掛け・上部）：ストレーナーバスケット＋継ぎ手リング＋パイプ＋なめらかなU字曲げ管
+          const m = Mesh();
+          strainerMesh(m, x, z, yb, Math.min(yb + 4.8, G.h - 4), 0.66);
+          cylMesh(m, x, z, Math.min(yb + 4.8, G.h - 4), G.h + 0.7, 0.64, 14);
+          cylMesh(m, x, z, lerp(yb + 4.8, G.h - 1, 0.52) - 0.35, lerp(yb + 4.8, G.h - 1, 0.52) + 0.35, 0.82, 14);
+          if (t.filter === 'hang') {
+            const brR = (G.d + 1.2 - z) * 0.5, brCz = (z + G.d + 1.2) * 0.5;
+            tubeSweep(m, [[x, G.h + 0.5, z], ...arcPts(x, G.h + 0.9, brCz, brR, [0, 0, -1], [0, 1, 0], 0, Math.PI, 10), [x, G.h - 0.4, brCz + brR]], 0.62, 12, true);
+          } else {
+            // 上部フィルター：水中ポンプ角箱＋エルボ管
+            boxMesh(m, x - 1.5, G.h - 3.6, z - 1.3, x + 1.5, G.h - 0.5, G.d - 0.15);
+            cylMesh(m, x, z, G.h - 0.6, G.h + 2.2, 0.70, 14);
+          }
+          add(m, { k: 3, col: [0.11, 0.12, 0.14] });
         }
         if (t.filter === 'hang') {
           const bx0 = G.outX - 6.8, bx1 = G.outX + 8.2, by0 = G.h - 1.8, by1 = G.h + 7.2, bz0 = G.d + 0.3, bz1 = G.d + 6.8;
-          const b = Mesh(); boxMesh(b, bx0 + 0.02, by0 + 0.02, bz0, bx1 - 0.02, by1 - 0.02, bz1); add(b, { k: 3, col: [0.12, 0.12, 0.14] });
+          const b = Mesh();
+          boxMesh(b, bx0 + 0.02, by0 + 0.02, bz0, bx1 - 0.02, by1 - 0.02, bz1);
+          boxMesh(b, bx0 - 0.12, by1 - 0.65, bz0 - 0.08, bx1 + 0.12, by1 + 0.15, bz1 + 0.12);   // フタの縁
+          cylMesh(b, G.outX + 5.2, bz0 + 2.5, by0 - 3.6, by0 + 0.2, 2.3, 18);   // 下のモーター張り出し
+          cylMesh(b, G.outX + 5.5, bz0 + 1.2, by1 + 0.1, by1 + 0.75, 0.88, 14);   // 流量ダイヤル
+          add(b, { k: 3, col: [0.12, 0.12, 0.15] });
           const fm = Mesh();
           eqQuad(fm, [bx0 + 0.04, by0 + 0.04, bz0 - 0.04], [bx1 - 0.04, by0 + 0.04, bz0 - 0.04], [bx1 - 0.04, by1 - 0.04, bz0 - 0.04], [bx0 + 0.04, by1 - 0.04, bz0 - 0.04], [0, 0, -1], 0, 0, 1, 1);
           eqQuad(fm, [bx1 - 0.04, by0 + 0.04, bz1 + 0.04], [bx0 + 0.04, by0 + 0.04, bz1 + 0.04], [bx0 + 0.04, by1 - 0.04, bz1 + 0.04], [bx1 - 0.04, by1 - 0.04, bz1 + 0.04], [0, 0, 1], 0, 0, 1, 1);
           addEq(fm, 'hang', { bright: 0.35 });
-          const q = Mesh(); boxMesh(q, G.outX - 3.6, G.h - 1.6, G.d - 2.2, G.outX + 4.4, G.h - 0.6, G.d + 0.4); add(q, { k: 3, col: [0.14, 0.14, 0.16] });
+          // 受け皿シュート（両側壁＋ななめ排水プレート＋丸みのある先端リップ）
+          const q = Mesh(), lx0 = G.outX - 3.1, lx1 = G.outX + 3.1, lipZ = G.d - 2.3, lipY = G.h - 0.95;
+          boxMesh(q, lx0, lipY, lipZ, lx1, lipY + 0.28, G.d + 0.35);
+          boxMesh(q, lx0 - 0.28, lipY, lipZ, lx0, G.h + 0.45, G.d + 0.35);
+          boxMesh(q, lx1, lipY, lipZ, lx1 + 0.28, G.h + 0.45, G.d + 0.35);
+          add(q, { k: 3, col: [0.15, 0.16, 0.18] });
+          // 落ちる水のカーテン＋水面泡・波紋＋水中へまきこむ泡
+          const fallY0 = lipY + 0.05, fallY1 = Math.min(G.yW - 0.1, lipY - 0.6);
+          if (fallY0 > G.yW + 0.05) {
+            const wf = Mesh(); waterfallMesh(wf, G.outX, fallY0, G.yW - 0.15, lipZ + 0.05, 0.95, 5.9, 0.18);
+            addFlow(wf, 11, { a: 0.95 });
+          }
+          const impZ = lipZ - 0.95, rmw = Mesh(); rippleMesh(rmw, G.outX, impZ, G.yW + 0.03, 7.6, 5.2);
+          addFlow(rmw, 12, { a: 0.95, foam: 1 });
+          st.flowBub = { k: 'fall', x: G.outX, yW: G.yW, z: impZ, W: 5.8 };
         }
         if (t.filter === 'top') {
           const tx0 = 2.5, tx1 = G.w - 2.5, ty0 = G.h + 0.3, ty1 = G.h + 7.4, tz0 = G.d * 0.48, tz1 = G.d - 0.5;
           const b = Mesh();
           boxMesh(b, tx0 + 0.12, ty0 + 0.02, tz0 + 0.06, tx1 - 0.12, ty1 - 1.25, tz1 - 0.06);
           boxMesh(b, tx0, ty1 - 1.3, tz0, tx1, ty1, tz1);
-          add(b, { k: 3, col: [0.14, 0.15, 0.17] });
+          // フタの補強リブ・取っ手・左右ガラス縁マウント爪
+          for (let i = 1; i <= 3; i++) { const xx = lerp(tx0, tx1, i / 4); boxMesh(b, xx - 0.35, ty1, tz0 + 1.0, xx + 0.35, ty1 + 0.25, tz1 - 1.0); }
+          boxMesh(b, G.w * 0.5 - 3.6, ty1 + 0.05, (tz0 + tz1) * 0.5 - 0.5, G.w * 0.5 + 3.6, ty1 + 0.55, (tz0 + tz1) * 0.5 + 0.5);
+          for (const bx of [0.1, G.w - 0.7]) boxMesh(b, bx, G.h - 0.35, tz0 + 0.4, bx + 0.6, G.h + 0.85, tz1 - 0.4);
+          add(b, { k: 3, col: [0.14, 0.15, 0.18] });
           const fm = Mesh();
           eqQuad(fm, [tx0 + 0.04, ty0 + 0.04, tz0 - 0.04], [tx1 - 0.04, ty0 + 0.04, tz0 - 0.04], [tx1 - 0.04, ty1 - 0.04, tz0 - 0.04], [tx0 + 0.04, ty1 - 0.04, tz0 - 0.04], [0, 0, -1], 0, 0, 1, 1);
           eqQuad(fm, [tx1 - 0.04, ty0 + 0.04, tz1 + 0.04], [tx0 + 0.04, ty0 + 0.04, tz1 + 0.04], [tx0 + 0.04, ty1 - 0.04, tz1 + 0.04], [tx1 - 0.04, ty1 - 0.04, tz1 + 0.04], [0, 0, 1], 0, 0, 1, 1);
           addEq(fm, 'top', { bright: 0.35 });
+          // 上部フィルターの排水シュート＋落ちる水のカーテン＋泡・波紋
+          const q = Mesh(), lx0 = G.outX - 3.6, lx1 = G.outX + 3.6, lipZ = tz0 - 1.25, lipY = ty0 - 0.1;
+          boxMesh(q, lx0, lipY, lipZ, lx1, lipY + 0.28, tz0 + 0.15);
+          boxMesh(q, lx0 - 0.28, lipY, lipZ, lx0, lipY + 0.9, tz0 + 0.15);
+          boxMesh(q, lx1, lipY, lipZ, lx1 + 0.28, lipY + 0.9, tz0 + 0.15);
+          add(q, { k: 3, col: [0.16, 0.17, 0.20] });
+          if (lipY > G.yW + 0.05) {
+            const wf = Mesh(); waterfallMesh(wf, G.outX, lipY + 0.05, G.yW - 0.15, lipZ + 0.05, 1.0, 6.9, 0.20);
+            addFlow(wf, 11, { a: 0.95 });
+          }
+          const impZ = lipZ - 1.0, rmw = Mesh(); rippleMesh(rmw, G.outX, impZ, G.yW + 0.03, 8.2, 5.4);
+          addFlow(rmw, 12, { a: 0.95, foam: 1 });
+          st.flowBub = { k: 'fall', x: G.outX, yW: G.yW, z: impZ, W: 6.8 };
         }
       }
-      // 4) エアストーン（3D横向き多孔質セラミック円柱＋接続ニップル＋うしろのふちを越えるエアーチューブ）
+      // 4) エアストーン（3D横向き多孔質セラミック円柱＋接続ニップル＋なめらかなエアーチューブ＋吸盤）
       if (S.gear.air && t.airOn) {
         const y0 = G.subAt(G.airX, G.airZ) + 0.72, am = Mesh();
         eqCylX(am, G.airX - 2.2, G.airX + 1.1, y0, G.airZ, 0.72, 20, 0.02, 0.71, 0.14, 0.86, true);
@@ -14951,13 +15152,12 @@ function build(t) {
         const np = Mesh();
         eqCylX(np, G.airX + 1.1, G.airX + 2.35, y0, G.airZ, 0.36, 12, 0.73, 0.98, 0.30, 0.70, true);
         addEq(np, 'airstone', { bright: 0.25 });
-        const tb = Mesh();
-        tube3(tb, G.airX + 2.25, G.airZ, y0, G.h + 1.0, 0.16, 10);
-        boxMesh(tb, G.airX + 2.09, G.h + 0.84, G.airZ - 0.16, G.airX + 2.41, G.h + 1.16, G.d + 0.82);
-        tube3(tb, G.airX + 2.25, G.d + 0.66, G.h - 3.5, G.h + 1.0, 0.16, 10);
+        const tb = Mesh(), txA = G.airX + 2.25, aR = (G.d + 0.72 - G.airZ) * 0.5, aCz = (G.airZ + G.d + 0.72) * 0.5;
+        tubeSweep(tb, [[txA, y0, G.airZ], [txA, G.h + 0.7, G.airZ], ...arcPts(txA, G.h + 0.7, aCz, aR, [0, 0, -1], [0, 1, 0], 0, Math.PI, 10), [txA, G.h - 3.6, aCz + aR]], 0.16, 10, true);
+        cylMeshZ(tb, txA, G.h - 6.0, G.d - 0.26, G.d - 0.06, 0.50, 12);
         add(tb, { k: 3, col: [0.74, 0.82, 0.84] });
       }
-      // 5) LEDライト（equip.webp のアルミ放熱フィン前後面＋濃灰端キャップ＋立体3Dステンレス脚）
+      // 5) LEDライト（equip.webp のアルミ放熱フィン前後面＋濃灰端キャップ＋ガラス縁クランプ＋立体ステンレス脚）
       if (t.filter !== 'top') {
         const L0 = TANKTEX.eq.light, z0 = G.d * 0.36, z1 = G.d * 0.64;
         const barH = 2.4, sBarH = L0.barY1 - L0.barY0, fullH = barH / sBarH, yTop = G.h + 5.8 + barH;
@@ -14966,6 +15166,10 @@ function build(t) {
         const cap = Mesh();
         boxMesh(cap, -0.4, barY - 0.1, z0 - 0.15, capW * 0.85, yTop + 0.1, z1 + 0.15);
         boxMesh(cap, G.w - capW * 0.85, barY - 0.1, z0 - 0.15, G.w + 0.4, yTop + 0.1, z1 + 0.15);
+        // ガラス縁に乗せるコの字マウントレール
+        for (const [xA, xB] of [[-0.45, 0.75], [G.w - 0.75, G.w + 0.45]]) {
+          boxMesh(cap, xA, G.h - 0.35, z0 + 0.5, xB, G.h + 0.45, z1 - 0.5);
+        }
         add(cap, { k: 3, col: [0.18, 0.19, 0.21] });
         const lm = Mesh();
         for (const [zz, nz, flip] of [[z0 - 0.06, -1, 0], [z1 + 0.06, 1, 1]]) {
@@ -14978,7 +15182,9 @@ function build(t) {
         }
         addEq(lm, 'light', { glass: 1, a: 1, bright: 0.7, lightUv: 1 });
         const leg = Mesh();
-        for (const lx of [0.25, G.w - 0.55]) for (const lz of [z0 + 1.0, z1 - 1.4]) boxMesh(leg, lx, G.h - 0.2, lz, lx + 0.3, barY + 0.2, lz + 0.3);
+        for (const [lx0, lx1] of [[0.2, 0.55], [G.w - 0.2, G.w - 0.55]]) for (const lz of [z0 + 1.1, z1 - 1.1]) {
+          tubeSweep(leg, [[lx0, G.h + 0.25, lz], [lx0, barY - 0.9, lz], [lx1, barY + 0.15, lz]], 0.15, 8, true);
+        }
         add(leg, { k: 3, col: [0.78, 0.80, 0.82] });
         const gm = Mesh(); boxMesh(gm, capW, barY - 0.05, z0 + 0.5, G.w - capW, barY + 0.05, z1 - 0.5); add(gm, { k: 9, col: [1, 1, 1], lamp: 1 });
       }
@@ -15245,15 +15451,25 @@ function frame(ts, dt) {
   far.sort((a, b) => (b.back ? 1 : 0) - (a.back ? 1 : 0));
   for (const p of far) if (!p.back || backA > 0.01) { if (p.back) gl.depthMask(true); drawPane(p); gl.depthMask(false); }
   gl.depthMask(true);
-  // 3b) 生成AIの半透明ガラス器具・LEDライト前後面（equip.webp）
-  if (st.eqTx && st.eqGlass && st.eqGlass.length) {
-    gl.useProgram(so.p); gl.activeTexture(gl.TEXTURE10); gl.bindTexture(gl.TEXTURE_2D, st.eqTx);
-    gl.depthMask(false); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    for (const s of st.eqGlass) {
-      gl.uniform1i(U.uK, 10); gl.uniform4f(U.uBox, G.w, G.d, G.yW, 0);
-      gl.uniform3fv(U.uCol, s.lightUv && uvOn(t) ? [0.78, 0.62, 1.0] : s.col); gl.uniform4fv(U.uRect, s.rect); gl.uniform1f(U.uA, s.a == null ? 0.95 : s.a);
-      gl.uniform4f(U.uPane, 1, 1, s.bright || 0.4, s.heat && heating ? 0.07 : 0);
-      gl.bindVertexArray(s.vao); gl.drawElements(gl.TRIANGLES, s.n, gl.UNSIGNED_INT, 0); calls++;
+  // 3b) 生成AIの半透明ガラス器具・LEDライト前後面・3D落ちる水と水面波紋
+  if ((st.eqTx && st.eqGlass && st.eqGlass.length) || (st.eqFlow && st.eqFlow.length)) {
+    gl.useProgram(so.p); gl.depthMask(false); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    if (st.eqTx && st.eqGlass) {
+      gl.activeTexture(gl.TEXTURE10); gl.bindTexture(gl.TEXTURE_2D, st.eqTx);
+      for (const s of st.eqGlass) {
+        gl.uniform1i(U.uK, 10); gl.uniform4f(U.uBox, G.w, G.d, G.yW, 0);
+        gl.uniform3fv(U.uCol, s.lightUv && uvOn(t) ? [0.78, 0.62, 1.0] : s.col); gl.uniform4fv(U.uRect, s.rect); gl.uniform1f(U.uA, s.a == null ? 0.95 : s.a);
+        gl.uniform4f(U.uPane, 1, 1, s.bright || 0.4, s.heat && heating ? 0.07 : 0);
+        gl.bindVertexArray(s.vao); gl.drawElements(gl.TRIANGLES, s.n, gl.UNSIGNED_INT, 0); calls++;
+      }
+    }
+    if (st.eqFlow && st.eqFlow.length) {
+      for (const s of st.eqFlow) {
+        gl.uniform1i(U.uK, s.k); gl.uniform4f(U.uBox, G.w, G.d, G.yW, 0);
+        gl.uniform1f(U.uA, s.a == null ? 0.9 : s.a);
+        gl.uniform4f(U.uPane, 1, 1, s.foam || 0, 0);
+        gl.bindVertexArray(s.vao); gl.drawElements(gl.TRIANGLES, s.n, gl.UNSIGNED_INT, 0); calls++;
+      }
     }
     gl.depthMask(true);
   }
@@ -15271,9 +15487,31 @@ function frame(ts, dt) {
     else { if (typeof F3P !== 'undefined' && F3P.wait(f) === 1) continue; if (!Number.isFinite(A.yaw)) continue; const TT = f3texFor(f, f.L * pxcm, false); if (!TT) continue; list.push({ k: 'f', f, A, T: TT, d, pxcm }); }
   }
   list.sort((a, b) => b.d - a.d);
-  // 泡・えさ（遠い順）
+  // 泡・えさ（遠い順）＋ろ過機の落ちる水/スポンジの泡（3Dアニメ）
   let nd = 0; const dots = [];
   for (const b of BUBBLES) { if (!Number.isFinite(b.x + b.y + b.z) || b.y > G.yW + 0.3) continue; dots.push([b.x, b.y, b.z, (b.r || 0.08) * 2, 0.9, 0.97, 1, -clamp(1 - (b.s || 0) * 0.5, 0.2, 1)]); }
+  if (st.flowBub) {
+    const fb = st.flowBub, T0s = ts / 1000;
+    if (fb.k === 'fall') {
+      const fl = clamp(1 - t.dirt / 220, 0.2, 1);
+      for (let i = 0; i < 28; i++) {
+        const s0 = (i * 0.618034) % 1, p = (T0s * (0.65 + (i % 5) * 0.14) + s0) % 1;
+        const ox = (((i * 73) % 100) / 100 - 0.5) * fb.W * (0.75 + p * 0.55);
+        const oz = (((i * 37) % 100) / 100 - 0.5) * (1.8 + p * 2.2);
+        const yB = fb.yW - (2.2 + (i % 4) * 1.1) * Math.sin(Math.min(1, p * 1.15) * Math.PI * 0.8);
+        const rB = (0.09 + (i % 3) * 0.06) * (0.85 + (1 - p) * 0.25);
+        dots.push([fb.x + ox, yB, fb.z + oz, rB * 2, 0.92, 0.98, 1, -clamp(fl * (1 - p) * 0.92, 0.12, 0.92)]);
+      }
+    } else if (fb.k === 'sponge') {
+      for (let i = 0; i < 16; i++) {
+        const s0 = (i * 0.381966) % 1, p = (T0s * (0.8 + (i % 4) * 0.18) + s0) % 1;
+        const yy = lerp(fb.y, fb.yW - 0.1, p);
+        const ox = Math.sin(T0s * 3.5 + i * 1.7) * 0.35 + (((i * 41) % 100) / 100 - 0.5) * 0.55;
+        const oz = -p * 1.1 + (((i * 29) % 100) / 100 - 0.5) * 0.45;
+        dots.push([fb.x + ox, yy, fb.z + oz, (0.11 + (i % 3) * 0.05) * 2, 0.92, 0.98, 1, -clamp((1 - p * 0.35) * 0.88, 0.2, 0.9)]);
+      }
+    }
+  }
   for (const p of FOOD) { if (p.gone || !Number.isFinite(p.x + p.y + p.z)) continue; const c = p.col && p.col[0] === '#' ? [1, 3, 5].map(i => parseInt(p.col.slice(i, i + 2), 16) / 255) : [0.62, 0.42, 0.24]; dots.push([p.x, p.y, p.z, Math.max(0.08, (p.size || 0.2) * 0.9), c[0], c[1], c[2], 1]); }
   dots.forEach(q => { q.d = Math.hypot(q[0] - eye[0], q[1] - eye[1], q[2] - eye[2]); }); dots.sort((a, b) => b.d - a.d);
   if (st.dots.length < dots.length * 8) st.dots = new Float32Array(Math.ceil(dots.length * 1.5) * 8);
@@ -15424,7 +15662,7 @@ window.v360auto = function () { V360.cam.auto = !V360.cam.auto; V360.cam.idle = 
 // ============================================================================
 // game.html：セーブ・時計・天気・画面・手入れ・お店・魚の一覧・図鑑・設定・コイン連携・起動
 // ============================================================================
-const GAME_VERSION = 'v0.12.12';
+const GAME_VERSION = 'v0.12.13';
 const GAME_TITLE = 'おてんきアクアリウム';
 const SAVE_KEY = 'aqua_save';
 const ID_KEY = 'aqua_id';
