@@ -889,11 +889,11 @@ function filterBioCap(t, clean) {   // clean：フィルターがよごれてい
 function makeTank(size, H, sea) {
   const t = {
     size, filter: 'hang', heater: 'auto', set: 26, fanOn: false, airOn: false, feederOn: false,
-    lightOn: 10, lightOff: 20, lightMode: 'auto', back: 'mist',
+    lightOn: 10, lightOff: 20, lightMode: 'auto', lightCol: 'white', back: 'mist',
     seed: newSeed(), startH: H, lastH: H,
     T: 20, lvl: 1, tan: 0, no2: 0, no3: 0.2, kh: TAP_KH, o2: 8.5, ph: 7.1,
     bacA: 0.004, bacN: 0.002, left: 0, digest: 0, mulm: 0, dirt: 0,
-    cloud: 0.35, tannin: 0.45, alg: { glass: 0, film: 0, green: 0, diatom: 0 },
+    cloud: 0.35, tannin: 0.45, alg: { glass: 0, film: 0, green: 0, diatom: 0, deco: 0 },
     med: { ich: 0, rot: 0, blue: 0, yellow: 0 }, ichLoad: 0, shock: 0, cl: 0,
     nest: 0, eggs: [], fish: [], plants: [], log: [], nextId: 1, scrapeSeed: 1
   };
@@ -1153,12 +1153,14 @@ function simStep(t, H, rep, gear, roomMode) {
     const sp = SPECIES[f.sp];
     const rate = sp.algae || (f.sp === 'platy' ? 0.03 : 0);
     if (!rate) continue;
-    const avail = t.alg.glass + t.alg.film + t.alg.diatom;
+    t.alg.deco = t.alg.deco || 0;
+    const avail = t.alg.glass + t.alg.film + t.alg.diatom + t.alg.deco;
     const eat = Math.min(rate * q, avail * 0.02 + 0.01);
     const share = avail > 0 ? 1 / avail : 0;
     t.alg.glass = Math.max(0, t.alg.glass - eat * t.alg.glass * share);
     t.alg.film = Math.max(0, t.alg.film - eat * t.alg.film * share);
     t.alg.diatom = Math.max(0, t.alg.diatom - eat * t.alg.diatom * share);
+    t.alg.deco = Math.max(0, t.alg.deco - eat * t.alg.deco * share);
     if (sp.algae) f.full = Math.min(100, f.full + (avail > 3 ? 4.5 : avail * 0.8) * q * (sp.sea ? 0.35 : 1));   // ハギはコケのほかに、ふつうのえさも食べる
   }
   for (const f of live) if (SPECIES[f.sp].crit) f.full = Math.min(100, f.full + 1.6 * q);
@@ -1255,8 +1257,9 @@ function simStep(t, H, rep, gear, roomMode) {
   const nutA = clamp(t.no3 / 6 + t.mulm / (V * 60) + t.tan * 2 + 0.25, 0, 2.5);
   const comp = 1 / (1 + plantMass(t) * 0.45);
   const lightA = lightI * (gear.led2 ? 1.15 : 1) + daylight * 1.5;
-  t.alg.glass = Math.min(100, t.alg.glass + 0.4 * lightA * nutA * comp);
-  t.alg.film = Math.min(100, t.alg.film + 0.22 * lightA * nutA * comp);
+  t.alg.glass = Math.min(100, t.alg.glass + 0.42 * lightA * nutA * comp);
+  t.alg.film = Math.min(100, t.alg.film + 0.24 * lightA * nutA * comp);
+  t.alg.deco = Math.min(100, (t.alg.deco || 0) + 0.36 * lightA * nutA * comp);
   if (tankAgeD < 18) t.alg.diatom = Math.min(100, t.alg.diatom + 0.55 * (lightA + 0.3) * (1 - tankAgeD / 18));
   else t.alg.diatom = Math.max(0, t.alg.diatom - 0.15);
   if (t.no3 > 9 && lightA > 1.2 && plantMass(t) < 1.5) t.alg.green = Math.min(1, t.alg.green + 0.004);
@@ -6378,13 +6381,76 @@ function uvDraw(g, t, no2d) {
       const sx = p.X * kk + ex, sy = p.Y * kk + ey, rad = Math.max(14, co.w * G.ppc * p.s * kk * 0.56), sd0 = co.seed % 3;
       const rgb = co.k === 'starpoly' ? '45,255,110' : co.k === 'anemone' ? (sd0 === 1 ? '45,255,145' : '255,70,150') : co.k === 'acropora' ? (sd0 === 0 ? '40,225,255' : sd0 === 1 ? '255,80,170' : '90,255,120') : co.k === 'lps' ? (sd0 === 1 ? '255,65,125' : '45,255,195') : '160,245,180';
       const gr = g.createRadialGradient(sx, sy, 0, sx, sy, rad);
-      gr.addColorStop(0, `rgba(${rgb},0.34)`); gr.addColorStop(0.55, `rgba(${rgb},0.12)`); gr.addColorStop(1, `rgba(${rgb},0)`);
+      gr.addColorStop(0, `rgba(${rgb},0.20)`); gr.addColorStop(0.55, `rgba(${rgb},0.07)`); gr.addColorStop(1, `rgba(${rgb},0)`);
       g.fillStyle = gr; g.beginPath(); g.arc(sx, sy, rad, 0, 6.283); g.fill();
     }
   }
   g.restore();
 }
-// ライトを消したときの水槽の色のかけ算（2026-12-17、「ライトを消すと何も見えなくなってしまう」と言われて）：
+// カラーライト（ホワイト・RGB鮮やか・ブルー・サンセット・ネイチャー・UV）。見た目だけ（水の計算は通常点灯と同じ）
+const LIGHT_COLS = {
+  white:  { name: 'ホワイト', icon: '💡', led: '255,253,244', aura: '232,248,255', mul: [1, 1, 1] },
+  rgb:    { name: 'RGB鮮やか', icon: '🌈', led: '255,232,244', aura: '255,205,235', mul: [1.0, 0.96, 1.0] },
+  blue:   { name: 'ブルー', icon: '🔵', led: '115,195,255', aura: '65,155,255', mul: [0.56, 0.78, 1.0] },
+  sunset: { name: 'サンセット', icon: '🌅', led: '255,196,120', aura: '255,155,80', mul: [1.0, 0.80, 0.58] },
+  green:  { name: 'ネイチャー', icon: '🌿', led: '190,255,210', aura: '110,235,160', mul: [0.78, 1.0, 0.84] },
+  uv:     { name: 'ブラックライト', icon: '🔮', led: '170,115,255', aura: '110,60,255', mul: [0.35, 0.24, 0.84] }
+};
+const LIGHT_COL_ORDER = ['white', 'rgb', 'blue', 'sunset', 'green', 'uv'];
+function lightColOf(t) {
+  if (!t) return 'white';
+  if (uvOn(t)) return 'uv';
+  return t.lightCol && LIGHT_COLS[t.lightCol] && t.lightCol !== 'uv' ? t.lightCol : 'white';
+}
+function colorLightDraw(g, t, light, no2d) {
+  const mode = lightColOf(t);
+  if (mode === 'white' || mode === 'uv' || light <= 0.04) return;
+  const c = g.canvas, W = c.width, H = c.height, k = clamp(light, 0, 1);
+  g.save(); g.setTransform(1, 0, 0, 1, 0, 0);
+  if (mode === 'rgb') {
+    // ADA Solar RGB 風：赤・緑・青の彩度と透明感を鮮やかに引き立てる
+    const fw = Math.max(16, Math.round(W * Math.min(1, 960 / Math.max(W, 1)))), fh = Math.max(16, Math.round(H * Math.min(1, 960 / Math.max(W, 1))));
+    if (!UVL.f || UVL.f.width !== fw || UVL.f.height !== fh) { UVL.f = makeCanvas(fw, fh); UVL.fg = UVL.f.getContext('2d'); }
+    const f = UVL.fg;
+    f.globalCompositeOperation = 'copy'; f.globalAlpha = 1; f.filter = 'saturate(1.42) contrast(1.06)';
+    f.drawImage(c, 0, 0, fw, fh); f.filter = 'none';
+    if (!no2d && G) {
+      const [m, ex, ey] = viewMatrix(), x0 = m * G.TX0 + ex, y0 = m * G.TY0 + ey, w = m * G.TW, h = m * G.TH;
+      g.beginPath(); g.roundRect(x0, y0, w, h, 10 * m); g.clip();
+    }
+    g.globalAlpha = 0.78 * k; g.drawImage(UVL.f, 0, 0, W, H);
+    g.globalCompositeOperation = 'screen'; g.globalAlpha = 0.08 * k;
+    const gr = g.createLinearGradient(0, 0, W, 0);
+    gr.addColorStop(0, 'rgb(255,110,145)'); gr.addColorStop(0.5, 'rgb(115,245,155)'); gr.addColorStop(1, 'rgb(110,180,255)');
+    g.fillStyle = gr; g.fillRect(0, 0, W, H);
+  } else {
+    const info = LIGHT_COLS[mode];
+    const [mr, mg, mb] = info.mul;
+    const rr = Math.round(lerp(255, mr * 255, k)), gg = Math.round(lerp(255, mg * 255, k)), bb = Math.round(lerp(255, mb * 255, k));
+    g.globalCompositeOperation = 'multiply';
+    g.fillStyle = `rgb(${rr},${gg},${bb})`; g.fillRect(0, 0, W, H);
+    if (!no2d && G) {
+      const [m, ex, ey] = viewMatrix(), x0 = m * G.TX0 + ex, y0 = m * (G.TY0 + G.TH * 0.04) + ey, w = m * G.TW, h = m * G.TH * 0.92;
+      g.globalCompositeOperation = 'lighter'; g.globalAlpha = 1;
+      const top = g.createLinearGradient(0, y0, 0, y0 + h * 0.55);
+      const a0 = mode === 'blue' ? 0.16 : 0.11;
+      top.addColorStop(0, `rgba(${info.aura},${a0 * k})`); top.addColorStop(1, `rgba(${info.aura},0)`);
+      g.fillStyle = top; g.fillRect(x0, y0, w, h * 0.55);
+      // ブルー（マリンLED）時は海水サンゴの蛍光色をやさしく引き立てる
+      if (mode === 'blue' && t.salt && typeof SCENE_LAYOUT !== 'undefined' && SCENE_LAYOUT && SCENE_LAYOUT.corals && SCENE_LAYOUT.corals.length) {
+        for (const co of SCENE_LAYOUT.corals) {
+          const p = G.proj(co.x, G.subAt(clamp(co.x, 0, G.w), clamp(co.z, 0, G.d)) + co.h * 0.45, co.z);
+          const sx = p.X * m + ex, sy = p.Y * m + ey, rad = Math.max(12, co.w * G.ppc * p.s * m * 0.52), sd0 = co.seed % 3;
+          const rgb = co.k === 'starpoly' ? '45,255,110' : co.k === 'anemone' ? (sd0 === 1 ? '45,255,145' : '255,75,150') : co.k === 'acropora' ? (sd0 === 0 ? '45,225,255' : '255,85,170') : co.k === 'lps' ? '45,255,195' : '160,245,180';
+          const gr = g.createRadialGradient(sx, sy, 0, sx, sy, rad);
+          gr.addColorStop(0, `rgba(${rgb},${0.16 * k})`); gr.addColorStop(1, `rgba(${rgb},0)`);
+          g.fillStyle = gr; g.beginPath(); g.arc(sx, sy, rad, 0, 6.283); g.fill();
+        }
+      }
+    }
+  }
+  g.restore();
+}
 //   前は部屋の明かりの42%（夜の電灯で 0.23・深夜は 0.05）で、魚も水草もほとんど黒かった。
 //   本物の目は暗さになれるので、ライトを消しても中は見える：部屋の電灯で約6割、深夜でも4割（月あかりの青）。360度（view360.html）も同じ
 function tankDim(light, RL) {
@@ -6398,7 +6464,21 @@ function tankDim(light, RL) {
 // ---------------------------------------------------------------------------
 const TANKTEX = {
   im: {}, ld: {}, base: 'tank/',
-  ver: { wall_plaster: 'c533a3', wood_walnut: '9849ef', light_alu: '0c4449', back_frost: 'c4e2b0', equip: '72f28d' },
+  ver: { wall_plaster: 'c533a3', wood_walnut: '9849ef', light_alu: '0c4449', back_frost: 'c4e2b0', equip: '72f28d', tool_scraper: 'ecc9a0', tool_net: 'f32104', corals: 'b6d52c' },
+  tools: {
+    scraper: { w: 94, h: 340, bladeY: 0.009, gripY: 0.8456 },
+    net: { w: 131, h: 360, gripY: 0.0715, hoopY: 0.802, hoopTopY: 0.6531 }
+  },
+  corals: {
+    w: 954, h: 189,
+    r: {
+      anemone: [6, 20, 184, 163],
+      starpoly: [196, 45, 184, 138],
+      leather: [386, 17, 184, 166],
+      acropora: [576, 6, 182, 177],
+      lps: [764, 43, 184, 140]
+    }
+  },
   eq: {
     w: 800, h: 592,
     r: {
@@ -8540,11 +8620,12 @@ function drawThermometer(g, t) {
 // ライトの背後の壁へのやわらかい光の広がり（ろ過機より奥に描いて、黒いろ過機が白っぽくならないようにする）
 function drawLightHalo(g, t, lvl, RL) {
   if (lvl <= 0.02) return;
+  const lc = LIGHT_COLS[lightColOf(t)] || LIGHT_COLS.white;
   const uv = !!(RL && RL.uv);
-  const auraRGB = uv ? '110,60,255' : '232,248,255';
+  const auraRGB = uv ? '110,60,255' : lc.aura;
   const y = G.TY0 - Math.max(7.5, 2.35 * G.ppc);
   const wg = g.createRadialGradient(G.TX0 + G.TW * 0.5, y, 0, G.TX0 + G.TW * 0.5, y - 2, G.TW * 0.65);
-  wg.addColorStop(0, `rgba(${auraRGB},${(uv ? 0.24 : 0.16) * lvl})`);
+  wg.addColorStop(0, `rgba(${auraRGB},${(uv ? 0.24 : 0.18) * lvl})`);
   wg.addColorStop(1, `rgba(${auraRGB},0)`);
   g.fillStyle = wg; g.fillRect(0, 0, G.LW, G.TY0 + 4);
 }
@@ -8596,9 +8677,9 @@ function drawLightFixture(g, t, lvl, now, RL) {
     // 光る拡散パネル＋下の水面への照り返し（ブラックライト対応）
     const px0 = x0 + lCapDW, pw = midDW;
     if (lvl > 0.02) {
-      const stripH = Math.max(1.6, barH * 0.16);
-      const rgb = uv ? '170,115,255' : '255,253,244';
-      const glowRGB = uv ? '130,85,255' : '255,251,234';
+      const stripH = Math.max(1.6, barH * 0.16), lc = LIGHT_COLS[lightColOf(t)] || LIGHT_COLS.white;
+      const rgb = uv ? '170,115,255' : lc.led;
+      const glowRGB = uv ? '130,85,255' : lc.aura;
       g.fillStyle = `rgba(${rgb},${0.96 * lvl})`;
       g.fillRect(px0, barBotY - stripH * 0.85, pw, stripH);
       const glow = g.createLinearGradient(0, barBotY, 0, Math.min(G.TY0 + 10, barBotY + Math.max(8, 2.2 * G.ppc)));
@@ -8672,9 +8753,10 @@ function algaeCanvas(t) {
       const n = fbm(x / 26, y / 26, sd, 4);
       const n2 = vnoise(x / 3.5, y / 3.5, sd + 3);
       const yy = y / H;
-      // 緑のコケ：光に近い上の方・水面近くに多い
-      const gA = clamp((v / 100) * (0.6 + n * 0.9) * (0.75 + (1 - yy) * 0.4) - 0.1, 0, 0.9) * (0.8 + n2 * 0.4);
-      const bA = clamp((dv / 100) * (0.5 + n * 0.8) - 0.08, 0, 0.75);
+      // 緑のコケ：光に近い上の方・水面近くに多い（魚や流木のコケも透けて見える、自然なまだら膜）
+      const vk = Math.pow(clamp(v / 100, 0, 1), 0.86), dk = Math.pow(clamp(dv / 100, 0, 1), 0.88);
+      const gA = clamp(vk * (0.58 + n * 0.92) * (0.68 + (1 - yy) * 0.45) - 0.14, 0, 0.72) * (0.72 + n2 * 0.45);
+      const bA = clamp(dk * (0.50 + n * 0.82) - 0.12, 0, 0.56);
       const i = (y * W + x) * 4;
       const tot = gA + bA;
       a[i] = (gA * 70 + bA * 120) / (tot || 1); a[i + 1] = (gA * 130 + bA * 95) / (tot || 1); a[i + 2] = (gA * 50 + bA * 50) / (tot || 1);
@@ -9399,7 +9481,7 @@ function placeSingle(items, it, key, box, F, ov) {
     if (DSTAT) DSTAT.og++;
   }
 }
-// 2D 海水サンゴ・イソギンチャク（水流でゆらぐ・接地影・UV蛍光発光・DECO_HIT登録）
+// 2D 海水サンゴ・イソギンチャク（生成AI実写 corals.webp＋水流スライスゆらぎ＋接地影＋UV蛍光。読込前は手順描画で補完）
 function drawCoral2D(g, o, t, now) {
   const it = o.it, r = rng32((o.seed ^ 0xC08A) >>> 0), T = now / 1000, uv = uvOn(t);
   const bx = o.x, bz = o.z, by = G.subAt(clamp(bx, 0, G.w), clamp(bz, 0, G.d));
@@ -9407,8 +9489,42 @@ function drawCoral2D(g, o, t, now) {
   const flow = 0.75 + 0.35 * (FILTERS[t.filter] ? FILTERS[t.filter].flow : 1);
   // 砂・ライブロックへのやわらかな接地影
   g.save();
-  g.fillStyle = 'rgba(8,14,18,0.34)';
+  g.fillStyle = 'rgba(8,14,18,0.36)';
   g.beginPath(); g.ellipse(X, Y + U * 0.14, W * 0.56, Math.max(2, U * 0.42), 0, 0, 6.283); g.fill();
+  const corIm = TANKTEX.get('corals'), rect = TANKTEX.corals && TANKTEX.corals.r && TANKTEX.corals.r[o.k];
+  if (corIm && rect) {
+    const [sx, sy, sw, sh] = rect;
+    const dw = W * 1.12, dh = dw * (sh / sw), flip = (o.seed & 1) ? -1 : 1;
+    const swayCfg = o.k === 'anemone' ? [0.068, 1.25] : o.k === 'starpoly' ? [0.044, 1.55] : o.k === 'leather' ? [0.028, 0.85] : [0, 0];
+    const ph = (o.seed % 17) * 0.73;
+    const drawPhoto = () => {
+      if (swayCfg[0] > 0) {
+        const N = 8, shStrip = sh / N, dhStrip = dh / N;
+        for (let i = 0; i < N; i++) {
+          const v = 1 - (i + 0.5) / N;   // 底 = 0（砂に固定）、先端 = 1（水流でゆらぐ）
+          const dx = (Math.sin(T * swayCfg[1] + ph + v * 2.1) + Math.sin(T * swayCfg[1] * 1.85 + ph) * 0.32) * swayCfg[0] * dw * v * v * flow;
+          g.drawImage(corIm, sx, sy + i * shStrip, sw, shStrip + 0.8, -dw * 0.5 + dx, -dh + i * dhStrip - 0.3, dw, dhStrip + 0.9);
+        }
+      } else {
+        g.drawImage(corIm, sx, sy, sw, sh, -dw * 0.5, -dh, dw, dh);
+      }
+    };
+    g.save();
+    g.translate(X, Y + U * 0.16);
+    g.scale(flip, 1);
+    drawPhoto();
+    // UV ブラックライト時の自然な輪郭蛍光（白飛びせず、質感と発色を両立）
+    if (uv) {
+      g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.22;
+      g.filter = 'saturate(1.7) brightness(0.95)';
+      drawPhoto();
+      g.filter = 'none';
+    }
+    g.restore();
+    g.restore();
+    DECO_HIT.push({ it, L: { boxOnly: 1 }, z: o.z, x0: X - dw * 0.5, y0: Y - dh, x1: X + dw * 0.5, y1: Y + U * 0.4 });
+    return;
+  }
   const sd0 = (o.seed % 3);
   if (o.k === 'anemone') {
     const green = sd0 === 1;
@@ -9573,6 +9689,44 @@ function drawCoral2D(g, o, t, now) {
   g.restore();
   DECO_HIT.push({ it, L: { boxOnly: 1 }, z: o.z, x0: X - W * 0.55, y0: Y - H * 1.05, x1: X + W * 0.55, y1: Y + U * 0.4 });
 }
+function drawDecoAlgae(g, o, t, ox, oy, k) {
+  if (!t || !t.alg) return;
+  const dv = t.alg.deco != null ? t.alg.deco : Math.max((t.alg.glass || 0) * 0.85, (t.alg.diatom || 0) * 0.9);
+  const aK = clamp((dv + (t.alg.diatom || 0) * 0.28) / 48, 0, 1);
+  if (aK < 0.06) return;
+  const r = rng32(((o.it && o.it.seed) || 77) ^ 0xA16AE);
+  const brow = clamp(((t.alg.diatom || 0) - dv * 0.4) / 60, 0, 0.75);
+  const col = brow > 0.35 ? `108,92,42` : `58,108,38`;
+  g.save();
+  g.globalCompositeOperation = 'source-over';
+  if (o.br && o.br.length) {
+    // 流木の上向きの枝に、やわらかな緑〜茶のコケのふさ
+    for (const br of o.br) {
+      for (let i = 1; i < br.length; i += Math.max(1, Math.floor(br.length / 4))) {
+        if (r() > 0.72) continue;
+        const pt = br[i], q = G.proj(pt[0], pt[1] + pt[3] * 0.55, pt[2]);
+        const sx = ox + (q.X - ox) * k, sy = oy + (q.Y - oy) * k;
+        const rad = Math.max(3.5, pt[3] * G.ppc * q.s * k * (1.3 + r() * 1.1));
+        const gr = g.createRadialGradient(sx, sy, 0, sx, sy, rad);
+        gr.addColorStop(0, `rgba(${col},${0.46 * aK})`); gr.addColorStop(0.55, `rgba(${col},${0.20 * aK})`); gr.addColorStop(1, `rgba(${col},0)`);
+        g.fillStyle = gr; g.beginPath(); g.ellipse(sx, sy, rad * 1.35, rad * 0.62, (r() - 0.5) * 0.5, 0, 6.283); g.fill();
+      }
+    }
+  } else if (o.w && o.h) {
+    // 石の上部・光があたる面にうっすらコケ膜
+    const pTop = G.proj(o.x, G.subAt(clamp(o.x, 0, G.w), clamp(o.z, 0, G.d)) + o.h * 0.66, o.z);
+    const rx = o.w * G.ppc * pTop.s * k * 0.42, ry = o.h * G.ppc * pTop.s * k * 0.24;
+    for (let i = 0; i < 6; i++) {
+      const mx = ox + (pTop.X - ox) * k + (r() - 0.5) * rx * 1.4;
+      const my = oy + (pTop.Y - oy) * k + (r() - 0.35) * ry * 1.1;
+      const rad = Math.max(4, (rx * 0.32 + r() * rx * 0.26));
+      const gr = g.createRadialGradient(mx, my, 0, mx, my, rad);
+      gr.addColorStop(0, `rgba(${col},${0.42 * aK})`); gr.addColorStop(0.6, `rgba(${col},${0.16 * aK})`); gr.addColorStop(1, `rgba(${col},0)`);
+      g.fillStyle = gr; g.beginPath(); g.ellipse(mx, my, rad * 1.2, rad * 0.65, (r() - 0.5) * 0.4, 0, 6.283); g.fill();
+    }
+  }
+  g.restore();
+}
 function drawDeco(g, t, o, res) {
   const it = o.it;
   if (DECO_DRAG && DECO_DRAG.it === it && DECO_DRAG.layer && DECO_DRAG.tank === t) {
@@ -9580,12 +9734,14 @@ function drawDeco(g, t, o, res) {
     g.save(); g.translate(p1.X, p1.Y); g.scale(k, k); g.translate(-p0.X, -p0.Y);
     drawLayer(g, DECO_DRAG.layer);
     g.restore();
+    drawDecoAlgae(g, o, t, p1.X, p1.Y, k);
     const b = DECO_DRAG.layer.bb, rr = DECO_DRAG.layer.res;
     if (b) DECO_HIT.push({ it, L: DECO_DRAG.layer, z: o.z, x0: p1.X + (b.x / rr - p0.X) * k, y0: p1.Y + (b.y / rr - p0.Y) * k, x1: p1.X + ((b.x + b.w) / rr - p0.X) * k, y1: p1.Y + ((b.y + b.h) / rr - p0.Y) * k });
     return;
   }
   const Ly = decoLayer(t, o, res);
   drawLayer(g, Ly);
+  drawDecoAlgae(g, o, t, 0, 0, 1);
   const b = Ly.bb;
   if (b) DECO_HIT.push({ it, L: Ly, z: o.z, x0: b.x / Ly.res, y0: b.y / Ly.res, x1: (b.x + b.w) / Ly.res, y1: (b.y + b.h) / Ly.res });
 }
@@ -15022,10 +15178,19 @@ function camera(eye, tgt, fovY, asp) {
 //   uK：0 砂利 1 流木 2 石 3 色だけ 4 砂利の断面 5 ガラス 6 水面 7 バックスクリーン 8 部屋の床 9 光るもの
 const SOLID_VS = `#version 300 es
 layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2) in vec3 aU;
-uniform mat4 uVP; uniform vec4 uBox, uOut; uniform float uT; out vec3 vP, vN, vU;
+uniform mat4 uVP; uniform vec4 uBox, uOut, uCard, uCardSz; uniform vec3 uCam; uniform float uT; out vec3 vP, vN, vU;
 void main() {
-  vec3 p = aP;
-  if (uBox.w > 2.5) {
+  vec3 p = aP, n = aN, uv = aU;
+  if (uCardSz.x > 0.0) {
+    vec2 tc = uCam.xz - uCard.xz; float tl = length(tc); vec2 dir = tl > 0.001 ? tc / tl : vec2(0.0, -1.0);
+    vec3 right = vec3(-dir.y, 0.0, dir.x), fwd = vec3(dir.x, 0.0, dir.y);
+    float v = aP.y, sw = v * v * uCardSz.z;
+    float spd = uCardSz.w > 100.0 ? 0.85 : uCardSz.z > 0.05 ? 1.25 : 1.55;
+    float dx = (sin(uT * spd + uCardSz.w + v * 2.1) + sin(uT * spd * 1.85 + uCardSz.w) * 0.32) * sw * uCardSz.x;
+    p = uCard.xyz + right * (aP.x * uCardSz.x + dx) + vec3(0.0, v * uCardSz.y, 0.0) + fwd * (aP.z * uCardSz.x * 0.14);
+    n = normalize(fwd * 0.82 + vec3(0.0, 0.56, 0.0));
+    uv = vec3(uCard.w > 0.0 ? (0.5 - aP.x) : (aP.x + 0.5), 1.0 - v, v);
+  } else if (uBox.w > 2.5) {
     float sw = aU.x * aU.x;
     p.x += (sin(uT * 1.25 + aU.y) * 0.55 + sin(uT * 2.4 + aU.y * 1.7) * 0.16) * sw;
     p.z += cos(uT * 1.05 + aU.y * 1.3) * 0.34 * sw;
@@ -15041,13 +15206,13 @@ void main() {
     }
     p.y += dy;
   } else if (uBox.w > 0.5) { p.x = clamp(p.x, 0.1, uBox.x - 0.1); p.z = clamp(p.z, 0.1, uBox.y - 0.1); }
-  vP = p; vN = aN; vU = aU; gl_Position = uVP * vec4(p, 1.0);
+  vP = p; vN = n; vU = uv; gl_Position = uVP * vec4(p, 1.0);
 }`;
 const SOLID_FS = `#version 300 es
 precision highp float; precision highp sampler2DArray;
 in vec3 vP, vN, vU;
-uniform int uK, uNp, uNrip; uniform vec3 uCam, uCol, uCol2, uMean, uRoom, uWt; uniform vec4 uRect, uFog, uPane, uCa, uBox, uRip[6], uOut; uniform float uCm, uCell, uT, uA, uFine, uLit, uLift, uHasRefr, uUv; uniform vec2 uRefrRes;
-uniform sampler2D uTx; uniform sampler2DArray uCs; uniform vec3 uPal[16]; uniform sampler2D uGr; uniform sampler2D uEq; uniform sampler2D uRefr; uniform vec2 uGt;
+uniform int uK, uNp, uNrip; uniform vec3 uCam, uCol, uCol2, uMean, uRoom, uWt, uLCol; uniform vec4 uRect, uFog, uPane, uCa, uBox, uRip[6], uOut, uAlg; uniform float uCm, uCell, uT, uA, uFine, uLit, uLift, uHasRefr, uUv; uniform vec2 uRefrRes;
+uniform sampler2D uTx; uniform sampler2DArray uCs; uniform vec3 uPal[16]; uniform sampler2D uGr; uniform sampler2D uEq; uniform sampler2D uCoral; uniform sampler2D uRefr; uniform vec2 uGt;
 out vec4 o;
 float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 vec2 h22(vec2 p) { return vec2(h21(p), h21(p + 17.7)); }
@@ -15100,9 +15265,20 @@ void main() {
         wmSh = exp(-pow((dy + 0.18) / 0.14, 2.0)) * 0.28;
       }
       float uwTint = (uPane.z < 3.5 && vP.y < uBox.z) ? 0.012 : 0.0;
+      float algA = 0.0; vec3 algC = vec3(0.24, 0.44, 0.16);
+      if (uPane.z < 2.5 && vP.y < uBox.z && (uAlg.x > 0.01 || uAlg.y > 0.01)) {
+        float n1 = vn2(vec2(vU.x, vU.y) * 0.16 + vec2(uAlg.w * 0.07, 1.3));
+        float n2 = vn2(vec2(vU.x, vU.y) * 0.65 + vec2(3.1, uAlg.w * 0.11));
+        float yy = clamp(vP.y / max(uBox.z, 1.0), 0.0, 1.0);
+        float gA = clamp(pow(uAlg.x, 0.78) * (0.55 + n1 * 0.9) * (0.72 + yy * 0.48) - 0.07, 0.0, 0.68) * (0.75 + n2 * 0.45);
+        float bA = clamp(pow(uAlg.y, 0.80) * (0.48 + n1 * 0.8) - 0.06, 0.0, 0.56);
+        algA = clamp(gA + bA, 0.0, 0.72);
+        algC = (vec3(0.27, 0.51, 0.19) * gA + vec3(0.47, 0.37, 0.19) * bA) / max(gA + bA, 0.001);
+      }
       a = clamp(0.008 + uwTint + 0.62 * rim + 0.38 * topLip + 0.14 * fr + spec * 0.55 + streak + wm + wmSh, 0.0, 0.88);
       vec3 baseG = mix(uWt * 0.45 + vec3(0.18, 0.24, 0.24), vec3(0.06, 0.34, 0.29), rim * 0.88);
       col = baseG + vec3(0.68, 0.90, 0.86) * (hi * 0.48 + topLip * 0.55) + vec3(1.0) * (spec + streak) + vec3(0.84, 0.98, 1.0) * wm - vec3(0.12, 0.18, 0.20) * wmSh;
+      if (algA > 0.005) { col = mix(col, algC * (0.45 + 0.55 * uLit), clamp(algA / max(a + algA, 0.01), 0.0, 0.94)); a = clamp(a + algA * (1.0 - a), 0.0, 0.86); }
     }
     else {
       // 3D 物理ベース水面：実画面屈折（uRefr）＋水の本当のフレネル（F0=0.02）＋頭上LEDのゆらぐ鏡面反射＋スネルの窓
@@ -15302,7 +15478,7 @@ void main() {
     o = vec4(vec3(0.02, 0.04, 0.04) * a, a); return;
   }
   if (uK == 15) {
-    // 3D 海水サンゴ・イソギンチャク（軟らかな質感＋縁の透け感＋UV蛍光発光）
+    // 3D 海水サンゴ・イソギンチャク（読込前の手順モデル補完）
     float tTip = clamp(vU.z, 0.0, 1.0);
     vec3 baseC = mix(uCol2, uCol, tTip);
     float wrap = max(0.0, dot(N, L) * 0.65 + 0.35);
@@ -15312,15 +15488,42 @@ void main() {
     q = mix(q, uFog.rgb, uFog.a * (1.0 - exp(-length(uCam - vP) / 360.0)));
     o = vec4(clamp(q, 0.0, 1.0), 1.0); return;
   }
+  if (uK == 16) {
+    // 3D 実写サンゴ・イソギンチャク（corals.webp Y軸ビルボード＋アルファ抜き奥行き書き込み＋UV蛍光発光）
+    vec4 tx = texture(uCoral, uRect.xy + clamp(vU.xy, 0.004, 0.996) * uRect.zw);
+    if (tx.a < 0.30) discard;
+    float wrap = max(0.0, dot(N, L) * 0.55 + 0.45);
+    float topGrad = mix(0.76, 1.08, vU.z);
+    vec3 q = tx.rgb * (0.46 + 0.62 * wrap) * topGrad;
+    if (uUv > 0.5) {
+      float fluor = clamp(max(tx.g - tx.r * 0.30, max(tx.r - tx.g * 0.42, tx.b - tx.r * 0.35)) * 1.45, 0.0, 1.0);
+      vec3 glowC = tx.rgb * vec3(1.12, 1.24, 1.18) * (0.52 + 0.65 * fluor);
+      q = max(q * 0.56, glowC);
+    }
+    q = mix(q, uFog.rgb, uFog.a * (1.0 - exp(-length(uCam - vP) / 360.0)));
+    o = vec4(clamp(q, 0.0, 1.0), 1.0); return;
+  }
   if (dot(N, V) < 0.0) N = -N;
   if (uK == 0) { if (uGt.y > 0.5) c = gravel(vP.xz); else c = pebble(vP.xz / uCell, N, 1.0); cs = 1.0; }
   else if (uK == 4) { vec3 n0 = N; if (uGt.y > 0.5) { c = gravel(vec2(vU.x, vP.y * 1.25)) * 0.72; ao = 0.85; } else { c = pebble(vec2(vU.x, vP.y) / (uCell * 0.8), N, -1.0) * 0.8; ao = 0.85; } N = n0; }
-  else if (uK == 1) {   // 流木：木はだの写真（まわり・長さ 12cm で1枚）
+  else if (uK == 1) {   // 流木：木はだの写真（まわり・長さ 12cm で1枚）＋上向きのコケ膜
     vec2 q = vec2(vU.x, vU.y) / 12.0; vec3 t = texture(uTx, q).rgb / uMean; c = uCol * max(vec3(0.12), 1.0 + (t - 1.0) * 0.8);
+    if (uAlg.z > 0.03 && N.y > 0.05) {
+      float mn = vn2(vP.xz * 0.55 + vec2(uAlg.w * 0.03, 0.7)) * vn2(vP.xy * 1.35 + vec2(1.9, 0.4));
+      float mk = clamp(smoothstep(0.05, 0.72, N.y) * smoothstep(0.12, 0.55, mn) * clamp(uAlg.z * 1.5, 0.0, 1.0), 0.0, 0.74);
+      vec3 mc = mix(vec3(0.19, 0.36, 0.12), vec3(0.38, 0.32, 0.14), clamp((uAlg.y - uAlg.z * 0.4) * 1.4, 0.0, 0.75));
+      c = mix(c, mc, mk);
+    }
     ao = 0.5 + 0.5 * smoothstep(vU.z, vU.z + 1.8, vP.y); cs = 0.8;
-  } else if (uK == 2) {  // 石：3つの向きから写真をはって混ぜる
+  } else if (uK == 2) {  // 石：3つの向きから写真をはって混ぜる＋上向きのコケ膜
     vec3 w = pow(abs(N), vec3(4.0)); w /= w.x + w.y + w.z; vec3 q = vP / uCm;
     vec3 t = (photo(q.zy) * w.x + photo(q.xz) * w.y + photo(q.xy) * w.z) / uMean; c = uCol * clamp(t, 0.1, 2.2);
+    if (uAlg.z > 0.03 && N.y > 0.05) {
+      float mn = vn2(vP.xz * 0.48 + vec2(2.3, uAlg.w * 0.04)) * vn2(vP.yz * 1.2 + vec2(0.5, 1.7));
+      float mk = clamp(smoothstep(0.05, 0.70, N.y) * smoothstep(0.14, 0.58, mn) * clamp(uAlg.z * 1.5, 0.0, 1.0), 0.0, 0.72);
+      vec3 mc = mix(vec3(0.20, 0.38, 0.13), vec3(0.39, 0.33, 0.15), clamp((uAlg.y - uAlg.z * 0.4) * 1.4, 0.0, 0.75));
+      c = mix(c, mc, mk);
+    }
     ao = (0.55 + 0.45 * smoothstep(vU.z, vU.z + 1.5, vP.y)) * vU.y; sp = pow(max(dot(N, normalize(L + V)), 0.0), 24.0) * 0.06; cs = 0.8;
   } else if (uK == 8) {  // 部屋の床：木の板のすじ
     float b = floor(vP.x / 14.0), s = h21(vec2(b, 3.0)); c = uCol * (0.86 + 0.22 * s) * (0.94 + 0.06 * sin(vP.z * 0.7 + s * 40.0));
@@ -15721,7 +15924,7 @@ function gravelTile(t) {
 }
 // ---- 場面を作る（水槽が変わった・飾り・水草・底砂が変わったときだけ） ----
 function keyOf(t) {
-  return [S.cur, roomTheme(), t.size, t.seed, t.sub, t.subV || 0, t.decoV || 0, t.filter, t.back, S.gear.lid ? 1 : 0, S.gear.air && t.airOn ? 1 : 0, boxOn(t) ? 1 : 0, Math.round(t.lvl * 40), TANKTEX.im.equip ? 1 : 0,
+  return [S.cur, roomTheme(), t.size, t.seed, t.sub, t.subV || 0, t.decoV || 0, t.filter, t.back, S.gear.lid ? 1 : 0, S.gear.air && t.airOn ? 1 : 0, boxOn(t) ? 1 : 0, Math.round(t.lvl * 40), TANKTEX.im.equip ? 1 : 0, TANKTEX.im.corals ? 1 : 0,
     t.plants.map(p => p.k + (p.wid || '') + Math.round(p.x * 200) + ',' + Math.round(p.z * 200) + ',' + p.g.toFixed(1)).join(';')].join('|');
 }
 function build(t) {
@@ -15743,10 +15946,22 @@ function build(t) {
     { const g0 = gravelTile(t); st.grTx = g0 ? texImg(gl, st, g0.c, true) : null; st.grTile = g0 ? g0.cm : 0; }
     { const gp = st.plant, U = gp.U; gl.useProgram(gp.p); gl.uniform1i(U.uT, 6); gl.uniform1f(U.uF, 1); gl.uniform1f(U.uZm, 0); gl.uniform2f(U.uD, 1 / lim.naturalWidth, 1 / lim.naturalHeight);
       const M = new Float32Array(96); P3.cells.forEach((c, i) => { if (i < 32) for (let k = 0; k < 3; k++) M[i * 3 + k] = P3.R[c][5 + k] / 255; }); gl.uniform3fv(U.uM, M); }
-    { const U = st.solid.U; gl.useProgram(st.solid.p); gl.uniform1i(U.uTx, 5); gl.uniform1i(U.uCs, 7); gl.uniform1i(U.uGr, 4); if (U.uEq) gl.uniform1i(U.uEq, 10); if (U.uRefr) gl.uniform1i(U.uRefr, 13); }
-    // 生成AIの器具アトラス（equip.webp）を3D側でも共用（追加通信 0 KB）
+    { const U = st.solid.U; gl.useProgram(st.solid.p); gl.uniform1i(U.uTx, 5); gl.uniform1i(U.uCs, 7); gl.uniform1i(U.uGr, 4); if (U.uEq) gl.uniform1i(U.uEq, 10); if (U.uCoral) gl.uniform1i(U.uCoral, 12); if (U.uRefr) gl.uniform1i(U.uRefr, 13); }
+    // 生成AIの器具アトラス（equip.webp）・サンゴアトラス（corals.webp）を3D側でも共用
     const eqIm = TANKTEX.im.equip || (TANKTEX.get('equip'), null);
     st.eqTx = eqIm ? texImg(gl, st, eqIm, false) : null;
+    const corIm = TANKTEX.im.corals || (TANKTEX.get('corals'), null);
+    st.coralTx = corIm ? texImg(gl, st, corIm, false) : null;
+    st.coralCards = [];
+    if (st.coralTx && TANKTEX.corals && (L.corals || []).length) {
+      const cm = Mesh(), NX = 8, NY = 6;
+      for (let j = 0; j <= NY; j++) for (let i = 0; i <= NX; i++) {
+        const u = i / NX - 0.5, v = j / NY, z = Math.cos(u * Math.PI) * Math.sin(v * Math.PI);
+        pt(cm, [u, v, z], [0, 0.5, 0.85], [u + 0.5, 1 - v, v]);
+      }
+      for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) { const k0 = j * (NX + 1) + i; cm.I.push(k0, k0 + 1, k0 + NX + 1, k0 + 1, k0 + NX + 2, k0 + NX + 1); }
+      st.cardMesh = upload(gl, cm, st);
+    }
     st.eqGlass = [];
     const eqRect = k => { const E = TANKTEX.eq, r = E.r[k]; return [r[0] / E.w, r[1] / E.h, r[2] / E.w, r[3] / E.h]; };
     const eqQuad = (m, a, b, c, d, n, u0, v0, u1, v1) => {
@@ -15866,6 +16081,14 @@ function build(t) {
     };
     for (const co of L.corals || []) {
       const r = rng32((co.seed ^ 0xC08A) >>> 0), bx = co.x, bz = co.z, by = G.subAt(clamp(bx, 0, G.w), clamp(bz, 0, G.d)), W = co.w, H = co.h, sd0 = co.seed % 3;
+      const cMeta = TANKTEX.corals && TANKTEX.corals.r && TANKTEX.corals.r[co.k];
+      if (st.coralTx && st.cardMesh && cMeta) {
+        const [sx, sy, sw, sh] = cMeta, dw = W * 1.12, dh = dw * (sh / sw);
+        const sway = co.k === 'anemone' ? 0.068 : co.k === 'starpoly' ? 0.044 : co.k === 'leather' ? 0.028 : 0;
+        const ph = (co.k === 'leather' ? 120 : 0) + (co.seed % 17) * 0.73;
+        st.coralCards.push({ pos: [bx, by - 0.12, bz], sz: [dw, dh, sway, ph], flip: (co.seed & 1) ? 1 : 0, rect: [sx / TANKTEX.corals.w, sy / TANKTEX.corals.h, sw / TANKTEX.corals.w, sh / TANKTEX.corals.h] });
+        continue;
+      }
       const m = Mesh();
       if (co.k === 'anemone') {
         const green = sd0 === 1;
@@ -16466,6 +16689,14 @@ function frame(ts, dt) {
   if (st.grTx) { gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, st.grTx); } gl.uniform2f(U.uGt, st.grTile || 1, st.grTx ? 1 : 0);
   gl.uniform3fv(U.uPal, st.pal); gl.uniform1i(U.uNp, st.np); gl.uniform1f(U.uCell, st.cell); gl.uniform1f(U.uFine, st.fine); gl.uniform1f(U.uT, (ts % 3600000) / 1000); gl.uniform1f(U.uA, 1);
   if (U.uWt) gl.uniform3fv(U.uWt, wt); if (U.uLit) gl.uniform1f(U.uLit, light); if (U.uLift) gl.uniform1f(U.uLift, subLift); if (U.uUv) gl.uniform1f(U.uUv, uvOn(t) ? 1 : 0);
+  if (U.uCardSz) gl.uniform4f(U.uCardSz, 0, 0, 0, 0);
+  if (U.uAlg) {
+    const dvA = t.alg ? (t.alg.deco != null ? t.alg.deco : Math.max((t.alg.glass || 0) * 0.85, (t.alg.diatom || 0) * 0.9)) : 0;
+    gl.uniform4f(U.uAlg, t.alg ? (t.alg.glass || 0) / 100 : 0, t.alg ? (t.alg.diatom || 0) / 100 : 0, dvA / 100, (t.seed || 0) % 911);
+  }
+  const lcInfo = (typeof LIGHT_COLS !== 'undefined' && typeof lightColOf === 'function') ? (LIGHT_COLS[lightColOf(t)] || LIGHT_COLS.white) : { led: '255,253,244' };
+  const lcRgb = lcInfo.led.split(',').map(Number).map(v => v / 255);
+  if (U.uLCol) gl.uniform3fv(U.uLCol, lcRgb);
   if (U.uHasRefr) gl.uniform1f(U.uHasRefr, 0);
   if (U.uRefrRes) gl.uniform2f(U.uRefrRes, W, H);
   if (U.uOut) { if (st.flowBub && st.flowBub.k === 'fall') gl.uniform4f(U.uOut, st.flowBub.x, st.flowBub.z, (st.flowBub.W || 5.8) * 0.5, 1); else gl.uniform4f(U.uOut, 0, 0, 1, 0); }
@@ -16480,12 +16711,24 @@ function frame(ts, dt) {
   if (st.eqTx) { gl.activeTexture(gl.TEXTURE10); gl.bindTexture(gl.TEXTURE_2D, st.eqTx); }
   for (const s of st.S) {
     gl.uniform1i(U.uK, s.k); gl.uniform4f(U.uBox, G.w, G.d, G.yW, s.sway ? 3 : s.box ? 1 : 0);
-    gl.uniform3fv(U.uCol, s.lamp ? (uvOn(t) ? [0.68, 0.45, 1.0] : [0.4 + light * 0.6, 0.42 + light * 0.58, 0.45 + light * 0.55]).map((v, k) => v * (light > 0.05 ? 1 : room[k])) : (s.heat && s.k === 9) ? (heating ? [1.0, 0.42, 0.14] : [0.24, 0.08, 0.06]) : s.col);
+    gl.uniform3fv(U.uCol, s.lamp ? (uvOn(t) ? [0.68, 0.45, 1.0] : lcRgb.map((v, k) => (0.38 + light * 0.62 * v) * (light > 0.05 ? 1 : room[k]))) : (s.heat && s.k === 9) ? (heating ? [1.0, 0.42, 0.14] : [0.24, 0.08, 0.06]) : s.col);
     if (s.k === 15 && s.col2) gl.uniform3fv(U.uCol2, s.col2);
     if (s.k === 1 || s.k === 2) { gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, s.k === 1 ? st.woodTx : st.stoneTx); }
     if (s.k === 1) gl.uniform3fv(U.uMean, st.woodMean); if (s.k === 2) { gl.uniform3fv(U.uMean, s.mean); gl.uniform4fv(U.uRect, s.rect); gl.uniform1f(U.uCm, s.cm); }
     if (s.k === 10) { gl.uniform4fv(U.uRect, s.rect); gl.uniform1f(U.uA, s.a == null ? 1 : s.a); gl.uniform4f(U.uPane, 1, 1, s.bright || 0.35, s.heat && heating ? 0.07 : 0); }
     gl.bindVertexArray(s.vao); gl.drawElements(gl.TRIANGLES, s.n, gl.UNSIGNED_INT, 0); calls++;
+  }
+  // 1a) 実写サンゴ・イソギンチャク（Y軸ビルボード・奥行きバッファ書き込みで魚と自然に交差）
+  if (st.coralTx && st.cardMesh && st.coralCards && st.coralCards.length) {
+    gl.activeTexture(gl.TEXTURE12); gl.bindTexture(gl.TEXTURE_2D, st.coralTx);
+    gl.uniform1i(U.uK, 16); gl.bindVertexArray(st.cardMesh.vao);
+    for (const cc of st.coralCards) {
+      gl.uniform4f(U.uCard, cc.pos[0], cc.pos[1], cc.pos[2], cc.flip);
+      gl.uniform4f(U.uCardSz, cc.sz[0], cc.sz[1], cc.sz[2], cc.sz[3]);
+      gl.uniform4fv(U.uRect, cc.rect);
+      gl.drawElements(gl.TRIANGLES, st.cardMesh.n, gl.UNSIGNED_INT, 0); calls++;
+    }
+    gl.uniform4f(U.uCardSz, 0, 0, 0, 0);
   }
   // 1b) 砂利の接地AO（石・流木・水草・スポンジの下）と部屋（水槽と台のあとに描く）
   if (st.ao && st.ao.length) {
@@ -16761,7 +17004,7 @@ window.v360auto = function () { V360.cam.auto = !V360.cam.auto; V360.cam.idle = 
 // ============================================================================
 // game.html：セーブ・時計・天気・画面・手入れ・お店・魚の一覧・図鑑・設定・コイン連携・起動
 // ============================================================================
-const GAME_VERSION = 'v0.15.0';
+const GAME_VERSION = 'v0.16.0';
 const GAME_TITLE = 'おてんきアクアリウム';
 const SAVE_KEY = 'aqua_save';
 const ID_KEY = 'aqua_id';
@@ -17342,10 +17585,15 @@ function toolScale(mode) {
 function toolHead(mode, p) {
   const sc = toolScale(mode);
   if (mode === 'scrape') {
-    const ang = -0.32;
-    return { x: p.x + 70 * Math.sin(ang) * sc, y: p.y - 70 * Math.cos(ang) * sc, sc, ang };
+    const ang = -0.32, T = typeof TANKTEX !== 'undefined' && TANKTEX.tools ? TANKTEX.tools.scraper : null;
+    const dist = (T && TANKTEX.im.tool_scraper) ? (108 * (T.gripY - T.bladeY)) : 70;
+    return { x: p.x + dist * Math.sin(ang) * sc, y: p.y - dist * Math.cos(ang) * sc, sc, ang };
   }
-  if (mode === 'net') return { x: p.x, y: p.y + 58 * sc, sc, ang: 0 };
+  if (mode === 'net') {
+    const T = typeof TANKTEX !== 'undefined' && TANKTEX.tools ? TANKTEX.tools.net : null;
+    const dist = (T && TANKTEX.im.tool_net) ? (126 * (T.hoopY - T.gripY)) : 58;
+    return { x: p.x, y: p.y + dist * sc, sc, ang: 0 };
+  }
   return { x: p.x, y: p.y, sc, ang: 0 };
 }
 // 道具のオフスクリーン画像キャッシュ（毎フレームのグラデーション・網目描画をなくし、スマホでも軽く動作）
@@ -17532,48 +17780,65 @@ function renderLoop(ts) {
     updateBubbles(t, G, dt, ts, S.gear.air && t.airOn, light);
     updateMotes(t, G, dt, ts);
   }
-  // ブラックライト（2026-12-17）：明るいすりガラスは紫外線で白く光ってしまうので、黒のバックスクリーンで描いて、最後にむらさきの光（draw.html の uvDraw）
-  const uv = !liveOn && uvOn(t), back0 = t.back;
+  // ブラックライト・カラーライト：ブラックライトは黒のバックスクリーンで描いて最後にむらさきの光（draw.html の uvDraw）
+  const uv = !liveOn && uvOn(t), back0 = t.back, lCol = !liveOn && typeof lightColOf === 'function' ? lightColOf(t) : 'white';
   if (uv) t.back = 'black';
+  let drew3d = false;
   try {
     // 360度で見る（view360.html）：用意ができるまで（はじめの1コマ・写真を読んでいるあいだ）は、ふつうの絵
-    if (!liveOn && typeof V360 !== 'undefined' && V360.on && G && SCENE_LAYOUT && SCENE_LAYOUT.t === t && v360frame(ts, dt)) { if (uv) uvDraw(cg, t, true); return; }
-    drawScene(cg, t, { now: ts, ms, res, W: LW, H: LH });
+    if (!liveOn && typeof V360 !== 'undefined' && V360.on && G && SCENE_LAYOUT && SCENE_LAYOUT.t === t && v360frame(ts, dt)) { drew3d = true; }
+    else drawScene(cg, t, { now: ts, ms, res, W: LW, H: LH });
   } finally { t.back = back0; }
-  if (uv) uvDraw(cg, t);
+  if (uv) uvDraw(cg, t, drew3d);
+  else if (!liveOn && lCol !== 'white' && typeof colorLightDraw === 'function') colorLightDraw(cg, t, lightLevel(t, ms), drew3d);
+  if (drew3d) return;
   drawTool(cg, ts);
   drawFX(cg, ts);
   if (liveOn) liveDraw(cg);   // 配信モード：名前の魚の名札・ギフトをくれた人の名前
 }
 
-// 道具の絵（事前キャッシュした高精細スクレーパー・網を1〜2枚描画で軽く。指の位置＝持ち手グリップ）
+// 道具の絵（生成AIの実写WebPを優先使用し、読み込み前のみ軽量キャッシュ版で補完。指の位置＝持ち手グリップ）
 function drawScraper(g, fx, fy, sway, pressing, ts) {
-  const spr = ensureScraperSprite(), sc = toolScale('scrape');
-  const ang = -0.32 + clamp(sway * 0.009, -0.14, 0.14);
+  const sc = toolScale('scrape'), ang = -0.32 + clamp(sway * 0.009, -0.14, 0.14);
   const algAmt = S && S.tank && S.tank.alg ? clamp((S.tank.alg.glass + S.tank.alg.diatom * 0.7) / 45, 0, 1) : 0;
+  const im = typeof TANKTEX !== 'undefined' ? TANKTEX.get('tool_scraper') : null;
   g.save();
   g.translate(fx, fy); g.rotate(ang); g.scale(sc, sc);
-  g.translate(0, -70);   // 指の位置が黒グリップ中央（y=70）に合う
-  g.drawImage(spr.c, -spr.ox, -spr.oy, spr.w, spr.h);
-  if (pressing) {
-    g.fillStyle = 'rgba(235,252,255,0.45)'; g.fillRect(-19, -7.2, 38, 1.8);
-  }
-  if (algAmt > 0.05) {
-    g.fillStyle = `rgba(68,112,48,${0.55 * algAmt})`; g.fillRect(-17.5, -6.1, 35, 1.8);
+  if (im && TANKTEX.tools && TANKTEX.tools.scraper) {
+    const T = TANKTEX.tools.scraper, dh = 108, dw = dh * (T.w / T.h), gy = dh * T.gripY, by = dh * T.bladeY;
+    g.save(); g.translate(2.5, 3.5); g.globalAlpha = 0.28; g.filter = 'brightness(0)'; g.drawImage(im, -dw / 2, -gy, dw, dh); g.restore();
+    g.drawImage(im, -dw / 2, -gy, dw, dh);
+    if (pressing) { g.fillStyle = 'rgba(235,252,255,0.48)'; g.fillRect(-dw * 0.44, by - gy - 1.0, dw * 0.88, 1.8); }
+    if (algAmt > 0.05) { g.fillStyle = `rgba(68,112,48,${0.55 * algAmt})`; g.fillRect(-dw * 0.42, by - gy, dw * 0.84, 1.8); }
+  } else {
+    const spr = ensureScraperSprite();
+    g.translate(0, -70);
+    g.drawImage(spr.c, -spr.ox, -spr.oy, spr.w, spr.h);
+    if (pressing) { g.fillStyle = 'rgba(235,252,255,0.45)'; g.fillRect(-19, -7.2, 38, 1.8); }
+    if (algAmt > 0.05) { g.fillStyle = `rgba(68,112,48,${0.55 * algAmt})`; g.fillRect(-17.5, -6.1, 35, 1.8); }
   }
   g.restore();
 }
 function drawFishNet(g, fx, fy, sway, ts) {
-  ensureNetSprites();
   const sc = toolScale('net'), tilt = clamp(sway * 0.015, -0.22, 0.22);
-  const shear = clamp(-sway * 0.022, -0.28, 0.28) + Math.sin(ts / 680) * 0.04;
+  const im = typeof TANKTEX !== 'undefined' ? TANKTEX.get('tool_net') : null;
   g.save();
   g.translate(fx, fy); g.rotate(tilt); g.scale(sc, sc);
-  g.translate(0, 58);   // 指の位置が持ち手グリップ（y=-58）に合うので、網の輪が指の下にくっきり見える
-  g.save(); g.transform(1, 0, shear, 1, 0, 0);
-  g.drawImage(SPR_NET_POUCH.c, -SPR_NET_POUCH.ox, -SPR_NET_POUCH.oy, SPR_NET_POUCH.w, SPR_NET_POUCH.h);
-  g.restore();
-  g.drawImage(SPR_NET_FRAME.c, -SPR_NET_FRAME.ox, -SPR_NET_FRAME.oy, SPR_NET_FRAME.w, SPR_NET_FRAME.h);
+  if (im && TANKTEX.tools && TANKTEX.tools.net) {
+    const T = TANKTEX.tools.net, dh = 126, dw = dh * (T.w / T.h), gy = dh * T.gripY;
+    const shear = clamp(-sway * 0.012, -0.14, 0.14) + Math.sin(ts / 680) * 0.025;
+    g.save(); g.translate(2.5, 4); g.globalAlpha = 0.22; g.transform(1, 0, shear * 0.35, 1, 0, 0); g.drawImage(im, -dw / 2, -gy, dw, dh); g.restore();
+    g.transform(1, 0, shear * 0.35, 1, 0, 0);
+    g.drawImage(im, -dw / 2, -gy, dw, dh);
+  } else {
+    ensureNetSprites();
+    const shear = clamp(-sway * 0.022, -0.28, 0.28) + Math.sin(ts / 680) * 0.04;
+    g.translate(0, 58);
+    g.save(); g.transform(1, 0, shear, 1, 0, 0);
+    g.drawImage(SPR_NET_POUCH.c, -SPR_NET_POUCH.ox, -SPR_NET_POUCH.oy, SPR_NET_POUCH.w, SPR_NET_POUCH.h);
+    g.restore();
+    g.drawImage(SPR_NET_FRAME.c, -SPR_NET_FRAME.ox, -SPR_NET_FRAME.oy, SPR_NET_FRAME.w, SPR_NET_FRAME.h);
+  }
   g.restore();
 }
 function drawTool(g, ts) {
@@ -17677,7 +17942,7 @@ function renderActions() {
     mk('🍤', 'えさ', 'openFeed()') + mk('💧', '水かえ', 'openWater()') + mk('🧽', MODE === 'scrape' ? 'おわる' : 'コケとり', "setMode('scrape')", MODE === 'scrape') +
     mk('🥅', MODE === 'net' ? 'おわる' : 'あみ', "setMode('net')", MODE === 'net') + mk('🧪', '水質', 'openTest()') + mk('🧴', '用品', 'openUse()');
   const lb = document.getElementById('light-btn');
-  if (lb) lb.textContent = uvOn(t) ? '🔮' : t.lightMode === 'on' ? '💡' : t.lightMode === 'off' ? '🌑' : '🕒';
+  if (lb) lb.textContent = t.lightMode === 'off' ? '🌑' : t.lightMode === 'auto' ? '🕒' : (typeof LIGHT_COLS !== 'undefined' && LIGHT_COLS[lightColOf(t)] ? LIGHT_COLS[lightColOf(t)].icon : '💡');
 }
 function setMode(m) {
   if (m !== 'view' && typeof V360 !== 'undefined' && V360.on) v360set(false);   // 手入れの道具・飾りは、ふつうの絵で
@@ -17685,6 +17950,7 @@ function setMode(m) {
   TOOLP = null; TOOL_IDLE = false; TOOL_LAST = null; TOOL_SWAY = 0; TOOL_DOWN = false; SCRAPE_LAST = null; DECO_SEL = null; DECO_DRAG = null;
   if (MODE === 'deco') closeModal();
   if ((MODE === 'scrape' || MODE === 'net') && G) {
+    if (typeof TANKTEX !== 'undefined') TANKTEX.get(MODE === 'scrape' ? 'tool_scraper' : 'tool_net');
     // 指でさわる前から見えるように、今見えている水槽のまん中あたりに置いておく（ゆらゆら動かして知らせる）
     TOOLP = { x: clamp(VIEW.cx + 30 / VIEW.zoom, G.TX0 + 20, G.TX0 + G.TW - 20), y: clamp(VIEW.cy - 20 / VIEW.zoom, G.TY0 + G.TH * 0.25, G.TY0 + G.TH * 0.8) };
     TOOL_IDLE = true;
@@ -18633,7 +18899,9 @@ function openGear() {
   const spare = (cat, k) => S.tankN > 1 ? `（${ownCount(cat, k)}つ持っている）` : '';
   const sel = (id, list, cur, names) => `<select id="${id}">${list.map(k => `<option value="${k}" ${k === cur ? 'selected' : ''}>${names(k)}</option>`).join('')}</select>`;
   openModal(`<h2>🔧 器具${S.tankN > 1 ? `（${S.cur + 1}番の水槽）` : ''}</h2>
-    <div class="row"><label>💡 ライト</label>${sel('gr-light', ['auto', 'on'].concat(S.gear.uv ? ['uv'] : [], ['off']), uvOn(t) ? 'uv' : t.lightMode, k => ({ auto: 'タイマー', on: 'いつもつける', uv: '🔮 ブラックライト', off: '消す' })[k])}</div>
+    <div class="row"><label>💡 ライト</label>${sel('gr-light', ['auto', 'on', 'off'], t.lightMode === 'off' ? 'off' : t.lightMode === 'on' ? 'on' : 'auto', k => ({ auto: 'タイマー', on: 'いつもつける', off: '消す' })[k])}</div>
+    <div class="row"><label>🎨 カラー</label>${sel('gr-lcol', LIGHT_COL_ORDER.filter(k => k !== 'uv' || S.gear.uv), lightColOf(t), k => LIGHT_COLS[k].icon + ' ' + LIGHT_COLS[k].name)}</div>
+    <div class="note" style="margin-top:-2px;">RGB鮮やか（赤緑青の演色）／ブルー（サンゴ向け）／サンセット／ネイチャーを自由に選べます。</div>
     <div class="row"><label>⏰ 時間</label><select id="gr-on">${Array.from({ length: 24 }, (_, h) => `<option ${h === t.lightOn ? 'selected' : ''}>${h}</option>`).join('')}</select>時〜<select id="gr-off">${Array.from({ length: 24 }, (_, h) => `<option ${h === t.lightOff ? 'selected' : ''}>${h}</option>`).join('')}</select>時</div>
     <div class="note">ライトは1日8〜10時間がめやす。長いとコケがふえます。</div>
     <div class="row"><label>🌡️ ヒーター</label>${sel('gr-heat', Object.keys(own.heaters).filter(k => k === t.heater || freeCount('heaters', k, t) > 0), t.heater, k => HEATERS[k].name + spare('heaters', k))}</div>
@@ -18688,7 +18956,7 @@ function seaSwitch() {
 function saveGear() {
   const t = S.tank;
   const v = id => document.getElementById(id);
-  { const lm = v('gr-light').value; t.uv = lm === 'uv'; t.lightMode = lm === 'uv' ? 'on' : lm; } t.lightOn = Number(v('gr-on').value); t.lightOff = Number(v('gr-off').value);
+  { const lm = v('gr-light').value, lc = v('gr-lcol') ? v('gr-lcol').value : 'white'; t.lightCol = lc === 'uv' ? (t.lightCol || 'white') : lc; t.uv = lc === 'uv' && !!S.gear.uv; t.lightMode = t.uv ? 'on' : lm; } t.lightOn = Number(v('gr-on').value); t.lightOff = Number(v('gr-off').value);
   if (t.lightOff <= t.lightOn) t.lightOff = Math.min(24, t.lightOn + 8);
   t.heater = v('gr-heat').value;
   t.set = t.heater === 'adj' && v('gr-set') ? Number(v('gr-set').value) : 26;
@@ -19032,12 +19300,14 @@ function toggleWatch() {
   if (document.body.classList.contains('watch')) toast('👁 画面をタップするともどります');
 }
 function cycleLight() {
-  // タイマー → つける →（ブラックライトを持っていれば）ブラックライト → 消す
-  const t = S.tank, list = ['auto', 'on'].concat(S.gear.uv ? ['uv'] : [], ['off']), cur = uvOn(t) ? 'uv' : t.lightMode;
+  // タイマー → 点灯（設定カラー）→（持っていれば）ブラックライト → 消す。色は「器具」でRGB/ブルー等に変更
+  const t = S.tank, lc = t.lightCol && t.lightCol !== 'uv' ? t.lightCol : 'white';
+  const list = ['auto', 'on'].concat(S.gear.uv ? ['uv'] : [], ['off']), cur = uvOn(t) ? 'uv' : t.lightMode;
   const nx = list[(list.indexOf(cur) + 1) % list.length];
   t.uv = nx === 'uv'; t.lightMode = nx === 'uv' ? 'on' : nx;
   save(); renderActions();
-  toast({ auto: `🕒 ライト：タイマー（${t.lightOn}〜${t.lightOff}時）`, on: '💡 ライト：つける', uv: '🔮 ブラックライト', off: '🌑 ライト：消す' }[nx]);
+  const info = LIGHT_COLS[lc] || LIGHT_COLS.white;
+  toast({ auto: `🕒 ライト：タイマー（${t.lightOn}〜${t.lightOff}時・${info.name}）`, on: `${info.icon} ライト：${info.name}（器具で色変更可）`, uv: '🔮 ブラックライト', off: '🌑 ライト：消す' }[nx]);
 }
 function openModal(html) { document.getElementById('modal-body').innerHTML = html; document.getElementById('modal').classList.add('open'); }
 function closeModal() { document.getElementById('modal').classList.remove('open'); cardFish = null; }
