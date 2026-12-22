@@ -9696,69 +9696,116 @@ function drawDecoAlgae(g, o, t, ox, oy, k) {
   if (aK < 0.06) return;
   const r = rng32(((o.it && o.it.seed) || 77) ^ 0xA16AE);
   const brow = clamp(((t.alg.diatom || 0) - dv * 0.4) / 60, 0, 0.75);
-  const col = brow > 0.35 ? `108,92,42` : `58,108,38`;
+  const cDark = brow > 0.35 ? '76,62,28' : '32,58,20';
+  const cMid  = brow > 0.35 ? '104,88,38' : '52,88,28';
+  const cTip  = brow > 0.35 ? '128,108,48' : '74,116,38';
   g.save();
-  g.globalCompositeOperation = 'source-over';
+  g.lineCap = 'round';
+  const drawPatch = (cx, cy, spreadX, spreadY) => {
+    const cnt = Math.round(14 + 26 * aK);
+    for (let i = 0; i < cnt; i++) {
+      const a = r() * 6.283, d = Math.sqrt(r());
+      const x = cx + Math.cos(a) * d * spreadX, y = cy + Math.sin(a) * d * spreadY;
+      const len = 1.2 + r() * 2.8, ang = -1.57 + (r() - 0.5) * 1.9;
+      g.strokeStyle = `rgba(${r() < 0.45 ? cDark : r() < 0.8 ? cMid : cTip},${(0.32 + r() * 0.42) * aK})`;
+      g.lineWidth = 0.65 + r() * 0.75;
+      g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(ang) * len, y + Math.sin(ang) * len); g.stroke();
+    }
+  };
   if (o.br && o.br.length) {
-    // 流木の上向きの枝に、やわらかな緑〜茶のコケのふさ
     for (const br of o.br) {
-      for (let i = 1; i < br.length; i += Math.max(1, Math.floor(br.length / 4))) {
-        if (r() > 0.72) continue;
-        const pt = br[i], q = G.proj(pt[0], pt[1] + pt[3] * 0.55, pt[2]);
+      for (let i = 1; i < br.length; i += Math.max(1, Math.floor(br.length / 5))) {
+        if (r() > 0.76) continue;
+        const pt = br[i], q = G.proj(pt[0], pt[1] + pt[3] * 0.52, pt[2]);
         const sx = ox + (q.X - ox) * k, sy = oy + (q.Y - oy) * k;
-        const rad = Math.max(3.5, pt[3] * G.ppc * q.s * k * (1.3 + r() * 1.1));
-        const gr = g.createRadialGradient(sx, sy, 0, sx, sy, rad);
-        gr.addColorStop(0, `rgba(${col},${0.46 * aK})`); gr.addColorStop(0.55, `rgba(${col},${0.20 * aK})`); gr.addColorStop(1, `rgba(${col},0)`);
-        g.fillStyle = gr; g.beginPath(); g.ellipse(sx, sy, rad * 1.35, rad * 0.62, (r() - 0.5) * 0.5, 0, 6.283); g.fill();
+        const rad = Math.max(3, pt[3] * G.ppc * q.s * k * 1.15);
+        drawPatch(sx, sy, rad * 1.45, rad * 0.48);
       }
     }
   } else if (o.w && o.h) {
-    // 石の上部・光があたる面にうっすらコケ膜
-    const pTop = G.proj(o.x, G.subAt(clamp(o.x, 0, G.w), clamp(o.z, 0, G.d)) + o.h * 0.66, o.z);
-    const rx = o.w * G.ppc * pTop.s * k * 0.42, ry = o.h * G.ppc * pTop.s * k * 0.24;
-    for (let i = 0; i < 6; i++) {
-      const mx = ox + (pTop.X - ox) * k + (r() - 0.5) * rx * 1.4;
-      const my = oy + (pTop.Y - oy) * k + (r() - 0.35) * ry * 1.1;
-      const rad = Math.max(4, (rx * 0.32 + r() * rx * 0.26));
-      const gr = g.createRadialGradient(mx, my, 0, mx, my, rad);
-      gr.addColorStop(0, `rgba(${col},${0.42 * aK})`); gr.addColorStop(0.6, `rgba(${col},${0.16 * aK})`); gr.addColorStop(1, `rgba(${col},0)`);
-      g.fillStyle = gr; g.beginPath(); g.ellipse(mx, my, rad * 1.2, rad * 0.65, (r() - 0.5) * 0.4, 0, 6.283); g.fill();
+    const pTop = G.proj(o.x, G.subAt(clamp(o.x, 0, G.w), clamp(o.z, 0, G.d)) + o.h * 0.68, o.z);
+    const rx = o.w * G.ppc * pTop.s * k * 0.40, ry = o.h * G.ppc * pTop.s * k * 0.22;
+    for (let i = 0; i < 4; i++) {
+      const mx = ox + (pTop.X - ox) * k + (r() - 0.5) * rx * 1.35;
+      const my = oy + (pTop.Y - oy) * k + (r() - 0.35) * ry * 0.95;
+      drawPatch(mx, my, rx * 0.38, ry * 0.36);
     }
   }
   g.restore();
 }
-function drawDecoBaseMoss(g, o, t, ox, oy, k) {
-  if (!t || t.salt) return;   // 海水ライブロックには淡水のモスをつけない
-  const r = rng32(((o.it && o.it.seed) || 91) ^ 0xB45E5);
-  g.save();
-  const drawTuft = (sx, sy, rad) => {
-    const n = 5 + Math.floor(r() * 4);
-    for (let i = 0; i < n; i++) {
-      const ox2 = (r() - 0.5) * rad * 1.4, oy2 = -r() * rad * 0.42;
-      const rw = rad * (0.42 + r() * 0.36), rh = rad * (0.28 + r() * 0.24);
-      g.fillStyle = r() < 0.45 ? 'rgba(38,66,24,0.66)' : r() < 0.80 ? 'rgba(56,90,32,0.58)' : 'rgba(74,108,38,0.44)';
-      g.beginPath(); g.ellipse(sx + ox2, sy + oy2, rw, rh, (r() - 0.5) * 0.6, 0, 6.283); g.fill();
+// 繊細なウィローモス（羽状の枝葉を持つ房）のスプライト4種を1回だけ生成（追加通信 0 KB。2D/3D共用）
+let MOSS_SPR = null;
+function getMossSpr() {
+  if (MOSS_SPR) return MOSS_SPR;
+  const cw = 96, ch = 56, c = makeCanvas(cw * 4, ch), g = c.getContext('2d');
+  g.lineCap = 'round'; g.lineJoin = 'round';
+  for (let s = 0; s < 4; s++) {
+    const r = rng32((0x4D055 + s * 997) >>> 0), ox = s * cw;
+    const bx = ox + cw * 0.5, by = ch - 3;
+    const drawFrond = (x0, y0, ang, len, lw, depth) => {
+      const n = depth === 0 ? 7 : 4;
+      let cx = x0, cy = y0, ca = ang;
+      for (let i = 1; i <= n; i++) {
+        ca += (r() - 0.5) * 0.34;
+        const step = len / n, nx = cx + Math.cos(ca) * step, ny = cy + Math.sin(ca) * step;
+        const k = i / n;
+        g.strokeStyle = k < 0.35 ? '#1c2f10' : k < 0.72 ? '#2f4e18' : '#466c24';
+        g.lineWidth = Math.max(0.7, lw * (1 - k * 0.55));
+        g.beginPath(); g.moveTo(cx, cy); g.lineTo(nx, ny); g.stroke();
+        // 左右に細くとがった小さなモス葉を交互に生やす
+        for (const sd of [-1, 1]) {
+          if (r() < 0.14) continue;
+          const la = ca + sd * (0.68 + r() * 0.52), ll = (3.2 + r() * 3.8) * (1 - k * 0.32);
+          g.strokeStyle = r() < 0.30 ? '#233a14' : r() < 0.76 ? '#395e1e' : '#58802b';
+          g.lineWidth = 0.85 + r() * 0.55;
+          g.beginPath(); g.moveTo(nx, ny);
+          g.lineTo(nx + Math.cos(la) * ll, ny + Math.sin(la) * ll); g.stroke();
+        }
+        if (depth === 0 && i >= 2 && i <= 5 && r() < 0.72) {
+          drawFrond(nx, ny, ca + (r() < 0.5 ? -1 : 1) * (0.45 + r() * 0.42), len * (0.36 + r() * 0.24), lw * 0.65, 1);
+        }
+        cx = nx; cy = ny;
+      }
+    };
+    const stems = 11 + Math.floor(r() * 4);
+    for (let i = 0; i < stems; i++) {
+      const f = i / (stems - 1) - 0.5;
+      const sx = bx + f * 36 + (r() - 0.5) * 6;
+      const sy = by - r() * 3;
+      const ang = -1.57 + f * 1.45 + (r() - 0.5) * 0.32;
+      drawFrond(sx, sy, ang, 18 + r() * 19 - Math.abs(f) * 6, 1.5 + r() * 0.5, 0);
     }
+  }
+  return MOSS_SPR = { c, cw, ch, n: 4, w: cw * 4, h: ch };
+}
+function drawDecoBaseMoss(g, o, t, ox, oy, k) {
+  if (!t || t.salt) return;
+  const sp = getMossSpr(), r = rng32(((o.it && o.it.seed) || 91) ^ 0xB45E5);
+  g.save();
+  const put = (sx, sy, w) => {
+    const idx = Math.floor(r() * sp.n), h = w * (sp.ch / sp.cw);
+    const fl = r() < 0.5 ? -1 : 1, rot = (r() - 0.5) * 0.22;
+    g.save(); g.translate(sx, sy + h * 0.14); g.rotate(rot); g.scale(fl, 1);
+    g.drawImage(sp.c, idx * sp.cw, 0, sp.cw, sp.ch, -w * 0.5, -h, w, h);
+    g.restore();
   };
   if (o.br && o.br.length) {
-    // 砂に接している流木の根元・低い枝のきわに小さなモス
     for (const br of o.br) {
       for (let i = 0; i < br.length; i++) {
         const pt = br[i], sy0 = G.subAt(clamp(pt[0], 0, G.w), clamp(pt[2], 0, G.d));
         if (pt[1] - sy0 > 1.35 || (i > 0 && r() > 0.55)) continue;
-        const q = G.proj(pt[0], sy0 + 0.08, pt[2]);
-        drawTuft(ox + (q.X - ox) * k, oy + (q.Y - oy) * k, Math.max(3.2, pt[3] * G.ppc * q.s * k * 1.15));
+        const q = G.proj(pt[0], sy0 + 0.04, pt[2]);
+        put(ox + (q.X - ox) * k, oy + (q.Y - oy) * k, Math.max(12, pt[3] * G.ppc * q.s * k * 4.2));
       }
     }
   } else if (o.w && o.h) {
-    // 石と砂の境界（左右・手前のきわ）をなじませるモス
     const y0 = G.subAt(clamp(o.x, 0, G.w), clamp(o.z, 0, G.d));
-    const pC = G.proj(o.x, y0, o.z), U = G.ppc * pC.s * k, rx = o.w * U * 0.40;
+    const pC = G.proj(o.x, y0, o.z), U = G.ppc * pC.s * k, rx = o.w * U * 0.36;
     for (let i = 0; i < 4; i++) {
-      const a = (i / 3 - 0.5) * 2.1 + (r() - 0.5) * 0.35;
+      const a = (i / 3 - 0.5) * 1.9 + (r() - 0.5) * 0.3;
       const sx = ox + (pC.X - ox) * k + Math.sin(a) * rx;
-      const sy = oy + (pC.Y - oy) * k + Math.cos(a) * U * 0.14;
-      drawTuft(sx, sy, Math.max(3.0, U * (0.48 + r() * 0.32)));
+      const sy = oy + (pC.Y - oy) * k + Math.cos(a) * U * 0.10;
+      put(sx, sy, Math.max(11, U * (1.85 + r() * 0.95)));
     }
   }
   g.restore();
@@ -15553,13 +15600,13 @@ void main() {
     o = vec4(clamp(q, 0.0, 1.0), 1.0); return;
   }
   if (uK == 16) {
-    // 3D 実写サンゴ・イソギンチャク（corals.webp Y軸ビルボード＋アルファ抜き奥行き書き込み＋UV蛍光発光）
+    // 3D 実写サンゴ（corals.webp）＆淡水の羽状モス（MOSS_SPR）の Y軸ビルボード（アルファ抜き奥行き書き込み）
     vec4 tx = texture(uCoral, uRect.xy + clamp(vU.xy, 0.004, 0.996) * uRect.zw);
     if (tx.a < 0.30) discard;
     float wrap = max(0.0, dot(N, L) * 0.55 + 0.45);
     float topGrad = mix(0.76, 1.08, vU.z);
     vec3 q = tx.rgb * (0.46 + 0.62 * wrap) * topGrad;
-    if (uUv > 0.5) {
+    if (uUv > 0.5 && uA > 0.95) {
       float fluor = clamp(max(tx.g - tx.r * 0.30, max(tx.r - tx.g * 0.42, tx.b - tx.r * 0.35)) * 1.45, 0.0, 1.0);
       vec3 glowC = tx.rgb * vec3(1.12, 1.24, 1.18) * (0.52 + 0.65 * fluor);
       q = max(q * 0.56, glowC);
@@ -15570,22 +15617,22 @@ void main() {
   if (dot(N, V) < 0.0) N = -N;
   if (uK == 0) { if (uGt.y > 0.5) c = gravel(vP.xz); else c = pebble(vP.xz / uCell, N, 1.0); cs = 1.0; }
   else if (uK == 4) { vec3 n0 = N; if (uGt.y > 0.5) { c = gravel(vec2(vU.x, vP.y * 1.25)) * 0.72; ao = 0.85; } else { c = pebble(vec2(vU.x, vP.y) / (uCell * 0.8), N, -1.0) * 0.8; ao = 0.85; } N = n0; }
-  else if (uK == 1) {   // 流木：木はだの写真（まわり・長さ 12cm で1枚）＋上向きのコケ膜
+    else if (uK == 1) {   // 流木：木はだの写真（まわり・長さ 12cm で1枚）＋上向きの細かいコケ膜
     vec2 q = vec2(vU.x, vU.y) / 12.0; vec3 t = texture(uTx, q).rgb / uMean; c = uCol * max(vec3(0.12), 1.0 + (t - 1.0) * 0.8);
     if (uAlg.z > 0.03 && N.y > 0.05) {
-      float mn = vn2(vP.xz * 0.55 + vec2(uAlg.w * 0.03, 0.7)) * vn2(vP.xy * 1.35 + vec2(1.9, 0.4));
-      float mk = clamp(smoothstep(0.05, 0.72, N.y) * smoothstep(0.12, 0.55, mn) * clamp(uAlg.z * 1.5, 0.0, 1.0), 0.0, 0.74);
-      vec3 mc = mix(vec3(0.19, 0.36, 0.12), vec3(0.38, 0.32, 0.14), clamp((uAlg.y - uAlg.z * 0.4) * 1.4, 0.0, 0.75));
+      float mn = vn2(vP.xz * 0.88 + vec2(uAlg.w * 0.03, 0.7)) * vn2(vP.xy * 2.4 + vec2(1.9, 0.4));
+      float mk = clamp(smoothstep(0.05, 0.72, N.y) * smoothstep(0.14, 0.52, mn) * clamp(uAlg.z * 1.5, 0.0, 1.0), 0.0, 0.74);
+      vec3 mc = mix(vec3(0.17, 0.32, 0.10), vec3(0.36, 0.30, 0.13), clamp((uAlg.y - uAlg.z * 0.4) * 1.4, 0.0, 0.75));
       c = mix(c, mc, mk);
     }
     ao = 0.5 + 0.5 * smoothstep(vU.z, vU.z + 1.8, vP.y); cs = 0.8;
-  } else if (uK == 2) {  // 石：3つの向きから写真をはって混ぜる＋上向きのコケ膜
+  } else if (uK == 2) {  // 石：3つの向きから写真をはって混ぜる＋上向きの細かいコケ膜
     vec3 w = pow(abs(N), vec3(4.0)); w /= w.x + w.y + w.z; vec3 q = vP / uCm;
     vec3 t = (photo(q.zy) * w.x + photo(q.xz) * w.y + photo(q.xy) * w.z) / uMean; c = uCol * clamp(t, 0.1, 2.2);
     if (uAlg.z > 0.03 && N.y > 0.05) {
-      float mn = vn2(vP.xz * 0.48 + vec2(2.3, uAlg.w * 0.04)) * vn2(vP.yz * 1.2 + vec2(0.5, 1.7));
-      float mk = clamp(smoothstep(0.05, 0.70, N.y) * smoothstep(0.14, 0.58, mn) * clamp(uAlg.z * 1.5, 0.0, 1.0), 0.0, 0.72);
-      vec3 mc = mix(vec3(0.20, 0.38, 0.13), vec3(0.39, 0.33, 0.15), clamp((uAlg.y - uAlg.z * 0.4) * 1.4, 0.0, 0.75));
+      float mn = vn2(vP.xz * 0.82 + vec2(2.3, uAlg.w * 0.04)) * vn2(vP.yz * 2.2 + vec2(0.5, 1.7));
+      float mk = clamp(smoothstep(0.05, 0.70, N.y) * smoothstep(0.16, 0.54, mn) * clamp(uAlg.z * 1.5, 0.0, 1.0), 0.0, 0.72);
+      vec3 mc = mix(vec3(0.18, 0.34, 0.11), vec3(0.37, 0.31, 0.14), clamp((uAlg.y - uAlg.z * 0.4) * 1.4, 0.0, 0.75));
       c = mix(c, mc, mk);
     }
     ao = (0.55 + 0.45 * smoothstep(vU.z, vU.z + 1.5, vP.y)) * vU.y; sp = pow(max(dot(N, normalize(L + V)), 0.0), 24.0) * 0.06; cs = 0.8;
@@ -16020,8 +16067,8 @@ function build(t) {
     st.backTx = bfIm ? texImg(gl, st, bfIm, false) : null;
     const corIm = TANKTEX.im.corals || (TANKTEX.get('corals'), null);
     st.coralTx = corIm ? texImg(gl, st, corIm, false) : null;
-    st.coralCards = [];
-    if (st.coralTx && TANKTEX.corals && (L.corals || []).length) {
+    st.coralCards = []; st.mossCards = [];
+    if ((st.coralTx && TANKTEX.corals && (L.corals || []).length) || (!t.salt && typeof getMossSpr === 'function')) {
       const cm = Mesh(), NX = 8, NY = 6;
       for (let j = 0; j <= NY; j++) for (let i = 0; i <= NX; i++) {
         const u = i / NX - 0.5, v = j / NY, z = Math.cos(u * Math.PI) * Math.sin(v * Math.PI);
@@ -16030,6 +16077,7 @@ function build(t) {
       for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) { const k0 = j * (NX + 1) + i; cm.I.push(k0, k0 + 1, k0 + NX + 1, k0 + 1, k0 + NX + 2, k0 + NX + 1); }
       st.cardMesh = upload(gl, cm, st);
     }
+    st.mossTx = (!t.salt && typeof getMossSpr === 'function') ? texImg(gl, st, getMossSpr().c, false) : null;
     st.eqGlass = [];
     const eqRect = k => { const E = TANKTEX.eq, r = E.r[k]; return [r[0] / E.w, r[1] / E.h, r[2] / E.w, r[3] / E.h]; };
     const eqQuad = (m, a, b, c, d, n, u0, v0, u1, v1) => {
@@ -16208,18 +16256,20 @@ function build(t) {
         add(m, { k: 15, col: pal[0], col2: pal[1] });
       }
     }
-    // 淡水の石・流木の「際（きわ）」をなじませる小さなモスのふさ
-    if (!t.salt) {
-      const mm = Mesh();
-      const addMoss = (cx, cz, rx, ry, rz, r0) => {
-        const y0 = G.subAt(clamp(cx, 0.08, G.w - 0.08), clamp(cz, 0.08, G.d - 0.08));
-        cDome(mm, cx, y0 - 0.06, cz, rx, ry, rz, 0, clamp(0.35 + r0() * 0.55, 0, 1));
+    // 淡水の石・流木の「際（きわ）」をなじませる繊細な羽状モス（丸玉ではなくアルファ抜きビルボード）
+    if (!t.salt && st.mossTx && st.cardMesh) {
+      const sp = getMossSpr();
+      const addMossCard = (cx, cz, dw, r0) => {
+        const x = clamp(cx, 0.12, G.w - 0.12), z = clamp(cz, 0.12, G.d - 0.12);
+        const y0 = G.subAt(x, z) - 0.10, dh = dw * (sp.ch / sp.cw);
+        const idx = Math.floor(r0() * sp.n);
+        st.mossCards.push({ pos: [x, y0, z], sz: [dw, dh, 0.012, r0() * 6.28], flip: r0() < 0.5 ? 1 : 0, rect: [idx / sp.n, 0, 1 / sp.n, 1] });
       };
       for (const R of L.rocks || []) {
-        const r = rng32(((R.it && R.it.seed) || 33) ^ 0xB45E5), rad = Math.max(1.2, R.w * 0.42);
+        const r = rng32(((R.it && R.it.seed) || 33) ^ 0xB45E5), rad = Math.max(1.2, R.w * 0.40);
         for (let i = 0; i < 6; i++) {
           const a = i / 6 * 6.2832 + r() * 0.5, d = rad * (0.72 + r() * 0.25);
-          addMoss(R.x + Math.cos(a) * d, R.z + Math.sin(a) * d * 0.78, 0.55 + r() * 0.55, 0.28 + r() * 0.26, 0.48 + r() * 0.48, r);
+          addMossCard(R.x + Math.cos(a) * d, R.z + Math.sin(a) * d * 0.78, 2.2 + r() * 1.4, r);
         }
       }
       for (const w of L.woods || []) if (w.br && w.br.length) {
@@ -16228,10 +16278,9 @@ function build(t) {
           const p = br[i], sy0 = G.subAt(clamp(p[0], 0.08, G.w - 0.08), clamp(p[2], 0.08, G.d - 0.08));
           if (p[1] - sy0 > 1.35 || (i > 0 && r() > 0.52)) continue;
           const cnt = i === 0 ? 4 : 2;
-          for (let j = 0; j < cnt; j++) addMoss(p[0] + (r() - 0.5) * p[3] * 2.2, p[2] + (r() - 0.5) * p[3] * 1.8, 0.52 + r() * 0.52, 0.26 + r() * 0.26, 0.45 + r() * 0.45, r);
+          for (let j = 0; j < cnt; j++) addMossCard(p[0] + (r() - 0.5) * p[3] * 2.2, p[2] + (r() - 0.5) * p[3] * 1.8, 2.1 + r() * 1.5, r);
         }
       }
-      if (mm.I.length) add(mm, { k: 15, col: [0.24, 0.44, 0.14], col2: [0.09, 0.21, 0.07] });
     }
     // 器具：すべて本当の立体形状（円柱・なめらかな曲げ管・ストレーナー・滝・波紋）に equip.webp を貼り付け
     st.eqFlow = []; st.flowBub = null;
@@ -16811,15 +16860,27 @@ function frame(ts, dt) {
     if (s.k === 10) { gl.uniform4fv(U.uRect, s.rect); gl.uniform1f(U.uA, s.a == null ? 1 : s.a); gl.uniform4f(U.uPane, 1, 1, s.bright || 0.35, s.heat && heating ? 0.07 : 0); }
     gl.bindVertexArray(s.vao); gl.drawElements(gl.TRIANGLES, s.n, gl.UNSIGNED_INT, 0); calls++;
   }
-  // 1a) 実写サンゴ・イソギンチャク（Y軸ビルボード・奥行きバッファ書き込みで魚と自然に交差）
-  if (st.coralTx && st.cardMesh && st.coralCards && st.coralCards.length) {
-    gl.activeTexture(gl.TEXTURE12); gl.bindTexture(gl.TEXTURE_2D, st.coralTx);
+  // 1a) 実写サンゴ・イソギンチャク＆淡水の羽状モス（Y軸ビルボード・奥行きバッファ書き込み）
+  if (st.cardMesh && ((st.coralTx && st.coralCards && st.coralCards.length) || (st.mossTx && st.mossCards && st.mossCards.length))) {
     gl.uniform1i(U.uK, 16); gl.bindVertexArray(st.cardMesh.vao);
-    for (const cc of st.coralCards) {
-      gl.uniform4f(U.uCard, cc.pos[0], cc.pos[1], cc.pos[2], cc.flip);
-      gl.uniform4f(U.uCardSz, cc.sz[0], cc.sz[1], cc.sz[2], cc.sz[3]);
-      gl.uniform4fv(U.uRect, cc.rect);
-      gl.drawElements(gl.TRIANGLES, st.cardMesh.n, gl.UNSIGNED_INT, 0); calls++;
+    if (st.coralTx && st.coralCards && st.coralCards.length) {
+      gl.activeTexture(gl.TEXTURE12); gl.bindTexture(gl.TEXTURE_2D, st.coralTx); gl.uniform1f(U.uA, 1);
+      for (const cc of st.coralCards) {
+        gl.uniform4f(U.uCard, cc.pos[0], cc.pos[1], cc.pos[2], cc.flip);
+        gl.uniform4f(U.uCardSz, cc.sz[0], cc.sz[1], cc.sz[2], cc.sz[3]);
+        gl.uniform4fv(U.uRect, cc.rect);
+        gl.drawElements(gl.TRIANGLES, st.cardMesh.n, gl.UNSIGNED_INT, 0); calls++;
+      }
+    }
+    if (st.mossTx && st.mossCards && st.mossCards.length) {
+      gl.activeTexture(gl.TEXTURE12); gl.bindTexture(gl.TEXTURE_2D, st.mossTx); gl.uniform1f(U.uA, 0.85);
+      for (const mc of st.mossCards) {
+        gl.uniform4f(U.uCard, mc.pos[0], mc.pos[1], mc.pos[2], mc.flip);
+        gl.uniform4f(U.uCardSz, mc.sz[0], mc.sz[1], mc.sz[2], mc.sz[3]);
+        gl.uniform4fv(U.uRect, mc.rect);
+        gl.drawElements(gl.TRIANGLES, st.cardMesh.n, gl.UNSIGNED_INT, 0); calls++;
+      }
+      gl.uniform1f(U.uA, 1);
     }
     gl.uniform4f(U.uCardSz, 0, 0, 0, 0);
   }
@@ -17103,7 +17164,7 @@ window.v360auto = function () { V360.cam.auto = !V360.cam.auto; V360.cam.idle = 
 // ============================================================================
 // game.html：セーブ・時計・天気・画面・手入れ・お店・魚の一覧・図鑑・設定・コイン連携・起動
 // ============================================================================
-const GAME_VERSION = 'v0.17.0';
+const GAME_VERSION = 'v0.17.1';
 const GAME_TITLE = 'おてんきアクアリウム';
 const SAVE_KEY = 'aqua_save';
 const ID_KEY = 'aqua_id';
