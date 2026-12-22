@@ -359,7 +359,7 @@ const SPECIES = {
     L: [14, 18], tOk: [26, 32], tBest: [28, 30], ph: [5.5, 7.0], sens: 1.6, school: 1, zone: 'mid', space: 1.3,
     life: 365 * 10, gk: 0.016, mk: 34, price: 4000, sell: 2600, sexed: false, unlock: 4,
     shopL: [6.0, 7.5], minW: 60, nitrateSens: 1, shrimpEater: true,
-    eggs: { where: 'wood', days: 3, brood: [6, 14], rest: 28, tMin: 27, no3Max: 30 },
+    eggs: { where: 'wood', days: 3, brood: [6, 14], rest: 28, tMin: 27, phMax: 6.8, no3Max: 30 },
     facts: ['「熱帯魚の王様」。高い水温（28〜30℃）ときれいな水が必要。', '体の模様は1匹ずつまったくちがう。', '落ち着かないと体にたての黒いしま（ストレスバー）が出る。', '親は体の表面から「ディスカスミルク」を出して子を育てる。'],
     varieties: [['turquoise', 'ターコイズ', 0.34], ['pigeon', 'ピジョンブラッド', 0.24], ['bluediamond', 'ブルーダイヤモンド', 0.14], ['redmelon', 'レッドメロン', 0.14], ['heckel', 'ヘッケル（ワイルド）', 0.1], ['snowwhite', 'スノーホワイト', 0.04]]
   },
@@ -404,7 +404,7 @@ const SPECIES = {
     L: [15, 18], tOk: [25, 31], tBest: [27, 30], ph: [4.5, 6.8], sens: 1.6, school: 1, zone: 'mid', space: 1.6,
     life: 365 * 10, gk: 0.016, mk: 30, price: 12000, sell: 7000, sexed: false, unlock: 3, stock: [0, 1],
     shopL: [5.0, 6.0], minH: 45, preda: true,
-    eggs: { where: 'leaf', days: 3, brood: [6, 14], rest: 28, phMax: 6.5 },
+    eggs: { where: 'leaf', days: 3, brood: [6, 14], rest: 28, phMax: 6.5, tMin: 26 },
     facts: ['エンゼルフィッシュのなかまでいちばん大きく、ヒレまでの高さは40cmにもなる。背の高い水槽（高さ45cm以上）が必要。', 'おでこに、くぼみ（ノッチ）がある。', 'ほとんどが野生でとられた魚で、とても高価。水温は高め、水はやわらかい酸性が好き。', '大きくなると、ネオンテトラのような小さな魚を食べる。'],
     varieties: [['orinoco', 'オリノコ', 0.82], ['negro', 'リオネグロ', 0.18]]
   },
@@ -413,7 +413,7 @@ const SPECIES = {
     L: [7, 9], tOk: [25, 31], tBest: [27, 30], ph: [6.0, 7.5], sens: 1.2, school: 1, zone: 'bottom', space: 1.0,
     life: 365 * 15, gk: 0.012, mk: 20, price: 20000, sell: 12000, sexed: false, unlock: 3, stock: [0, 1],
     shopL: [3.5, 4.5], bottom: true,
-    eggs: { where: 'cave', days: 6, brood: [3, 7], rest: 35 },
+    eggs: { where: 'cave', days: 6, brood: [3, 7], rest: 35, tMin: 26 },
     facts: ['白と黒のしま模様は、1匹ずつまったくちがう。', '口が吸盤になっていて、流木や石にはりつく。コケより、しずむえさ（タブレット）や冷凍アカムシを食べる。', '自然の川ではダムの工事で数がへってしまい、ブラジルの外へ出すことが禁止されている。お店にいるのは、人の手で殖やされたもの。', '石のすきまや流木のかげにかくれるのが好き。'],
     varieties: [['zebra', 'インペリアルゼブラ', 1]]
   },
@@ -779,7 +779,9 @@ function isMature(f) { return f.L >= f.Lmax * 0.68; }
 function aliveFish(t) { return t.fish.filter(f => !f.dead); }
 // 遊離アンモニアの割合（pH と水温で変わる。pH が高く温かいほど毒が強い）
 function nh3Frac(ph, T, sal) {
-  const pKa = 0.09018 + 2729.92 / (T + 273.15) + 0.0029 * (sal || 0);   // 海の水は少しだけ遊離アンモニアになりにくい
+  // Emerson et al. (1975) freshwater + Khoo et al. (1977) / Bower & Bidwell (1978) seawater ionic-strength shift
+  const s = sal || 0;
+  const pKa = 0.09018 + 2729.92 / (T + 273.15) + (s ? (s / 35) * (0.1552 - 0.0003142 * T) : 0);
   return 1 / (1 + Math.pow(10, pKa - ph));
 }
 function o2Sat(T, sal) { return (14.62 - 0.3898 * T + 0.006969 * T * T - 0.00005897 * T * T * T) * (1 - (sal || 0) * 0.0055); }   // 海の水は酸素がとけにくい（35‰で約2割少ない）
@@ -1110,7 +1112,6 @@ function simStep(t, H, rep, gear, roomMode) {
     const mk = metaK(m);
     tanAdd += m * 0.0007 * q * mk;
     o2Use += m * 0.32 * q * mk * (f.stress > 50 ? 1.3 : 1);
-    if (f.boxed) continue;
   }
   // 食べたものが少しずつフンとアンモニアになる
   const rel = t.digest * 0.09; t.digest -= rel; tanAdd += rel;
@@ -1125,7 +1126,7 @@ function simStep(t, H, rep, gear, roomMode) {
   // 底の魚が食べ残しを食べる
   for (const f of live) {
     const sp = SPECIES[f.sp];
-    if (sp.crit) continue;
+    if (sp.crit || f.boxed) continue;
     if (!sp.bottom && !(isFry(f) && t.left > 0)) continue;
     if (t.left <= 0) break;
     const want = (100 - f.full) / 100 * fishCap(f) * (sp.bottom ? 0.9 : 0.3);
@@ -1298,7 +1299,7 @@ function simStep(t, H, rep, gear, roomMode) {
     if ((sp.minH && tk.h < sp.minH && f.L > 7) || (sp.minW && tk.w < sp.minW && f.L > 9)) d.space = 0.05;
     d.fight = 0;
     if (sp.oneMale) { const mm = males.filter(x => x.sp === f.sp); if (mm.length > 1) d.fight = 0.5 * (mm.indexOf(f) > 0 ? 1.4 : 0.6); }
-    if (f.sp === 'guppy' && f.sex === 'm' && males.length > 0) d.fight = 0.12;
+    if (f.sp === 'guppy' && f.sex === 'm' && males.some(x => x.sp === 'betta')) d.fight = 0.12;
     d.ich = f.ich * 0.01;
     d.rot = f.rot * 0.011;
     d.med = (t.med.ich > 0 || t.med.rot > 0) ? 0.05 * (sp.medSens || 0.5) : 0;
@@ -1420,9 +1421,10 @@ function simStep(t, H, rep, gear, roomMode) {
       const shrimp = SPECIES[f.sp].crit === 'shrimp';
       const hunters = adults.filter(a => a.L > f.L * 2.2 && !SPECIES[a.sp].crit).length;
       const hide = shrimp ? Math.min(0.92, cover * 1.5 + (t.plants.some(p => p.k === 'moss' && p.hp > 0) ? 0.25 : 0)) : cover;
-      const risk = Math.min(0.04, 0.0035 * hunters) * (1 - hide) + FILTERS[t.filter].suck * (f.L < 1 ? 0.4 : 0.1) * (shrimp ? 1.5 : 1);
+      const fRisk = FILTERS[t.filter].suck * (f.L < 1 ? 0.4 : 0.1) * (shrimp ? 1.5 : 1);
+      const risk = Math.min(0.04, 0.0035 * hunters) * (1 - hide) + fRisk;
       if (Math.random() < risk) {
-        const byFilter = Math.random() < FILTERS[t.filter].suck / Math.max(0.0001, risk);
+        const byFilter = Math.random() < fRisk / Math.max(0.0001, risk);
         removeFish(t, f, H, byFilter ? 'filter' : 'eaten', rep);
       }
       continue;
@@ -1543,7 +1545,7 @@ function makeFish(sp, o) {
   const d = SPECIES[sp];
   const seed = o.seed || newSeed();
   const r = rng32(seed ^ 0x5bd1e995);
-  const sex = o.sex || (d.sexed ? (r() < 0.5 ? 'm' : 'f') : (sp === 'betta' ? 'm' : (r() < 0.5 ? 'm' : 'f')));
+  const sex = o.sex || (d.sexed ? (r() < 0.5 ? 'm' : 'f') : (sp === 'betta' || sp === 'clown' ? 'm' : (r() < 0.5 ? 'm' : 'f')));
   const range = (sex === 'f' && d.Lf) ? d.Lf : d.L;
   const gen = o.gen || makeGenome(sp, o.v, seed, sex);
   const Lmax = range[0] + (range[1] - range[0]) * (gen.size != null ? gen.size : r());
@@ -4952,21 +4954,22 @@ function updateSwim(t, G, dt, now, light) {
       const w = LIVE_LURE.want(f, A, now, G);
       if (w && Number.isFinite(w[0] + w[1] + w[2])) { want = w; wantV = maxV * 0.55; A.rest = 0; }
     }
-    // 群れ（ネオンテトラ）
+    // 群れ（Partridge 1982 / Faucher et al. 2010：ラミーノーズは最も密に整列、ネオン・カージナルは中〜密）
     let fx = 0, fy = 0, fz = 0;
     if (sp.school && !night) {
       const mates = bySp[f.sp] || [];
+      const sch = f.sp === 'rummy' ? { rep: 0.72, coh: 0.62, ali: 2.8, rad: 20 } : f.sp === 'chromis' ? { rep: 1.05, coh: 0.42, ali: 2.0, rad: 20 } : { rep: 0.85, coh: 0.52, ali: 2.4, rad: 18 };
       let cx = 0, cyy = 0, cz = 0, ax = 0, az = 0, n = 0;
       for (const m of mates) {
         if (m === f) continue;
         const B = ANIM.get(m.id); if (!B) continue;
         const dx = B.x - A.x, dy = B.y - A.y, dz = B.z - A.z, dd = Math.hypot(dx, dy, dz);
-        if (dd > 14) continue;
+        if (dd > sch.rad) continue;
         cx += B.x; cyy += B.y; cz += B.z; ax += Math.cos(B.yaw); az += Math.sin(B.yaw); n++;
-        if (dd < f.L * 0.9 && dd > 0.01) { fx -= dx / dd * 1.5; fy -= dy / dd * 1.5; fz -= dz / dd * 1.5; }
+        if (dd < f.L * sch.rep && dd > 0.01) { const rk = 2.6 * (1 - dd / (f.L * sch.rep) * 0.4); fx -= dx / dd * rk; fy -= dy / dd * rk; fz -= dz / dd * rk; }
       }
       if (n) {
-        fx += (cx / n - A.x) * 0.12 + ax / n * 0.8; fy += (cyy / n - A.y) * 0.12; fz += (cz / n - A.z) * 0.12 + az / n * 0.8;
+        fx += (cx / n - A.x) * sch.coh + ax / n * sch.ali; fy += (cyy / n - A.y) * sch.coh; fz += (cz / n - A.z) * sch.coh + az / n * sch.ali;
       }
     }
     // 群れない魚どうし：近すぎると少しはなれる（ベタ・グラミー・エンゼルなどが重なってかたまらないように。2026-12-11）
@@ -4984,7 +4987,7 @@ function updateSwim(t, G, dt, now, light) {
         if (m === f || m.L < f.L * 2.2) continue;
         const B = ANIM.get(m.id); if (!B) continue;
         const dx = A.x - B.x, dy = A.y - B.y, dz = A.z - B.z, dd = Math.hypot(dx, dy, dz);
-        if (dd < 4 + m.L * 0.3) { fx += dx / dd * 4; fy += dy / dd * 2; fz += dz / dd * 4; wantV = Math.max(wantV, maxV * 0.6); }
+        if (dd < 4 + m.L * 0.3 && dd > 0.01) { fx += dx / dd * 4; fy += dy / dd * 2; fz += dz / dd * 4; wantV = Math.max(wantV, maxV * 0.6); }
       }
     }
     // やすむ
@@ -5004,9 +5007,14 @@ function updateSwim(t, G, dt, now, light) {
     const big = f.L >= 6, look = 1.5 + A.v * 0.5 + (big ? f.L * 0.25 : 0);
     const nx = A.x + Math.cos(A.yaw) * look, nz = A.z + Math.sin(A.yaw) * look;
     if (big) {
-      const rp = Math.max(1, f.L * 0.25), ex0 = margin + 1, ez0 = margin * 0.6 + 0.6;
-      dx += 1.5 * clamp((ex0 + rp - nx) / rp, 0, 1) - 1.5 * clamp((nx - (G.w - ex0 - rp)) / rp, 0, 1);
-      dz += 1.5 * clamp((ez0 + rp - nz) / rp, 0, 1) - 1.5 * clamp((nz - (G.d - ez0 - rp)) / rp, 0, 1);
+      const rp = Math.max(1.2, f.L * 0.25), ex0 = Math.min(G.w * 0.35, margin + 1 + f.L * 0.18), ez0 = Math.min(G.d * 0.36, margin * 0.6 + 0.6 + f.L * 0.22);
+      dx += 1.6 * clamp((ex0 + rp - nx) / rp, 0, 1) - 1.6 * clamp((nx - (G.w - ex0 - rp)) / rp, 0, 1);
+      dz += 1.6 * clamp((ez0 + rp - nz) / rp, 0, 1) - 1.6 * clamp((nz - (G.d - ez0 - rp)) / rp, 0, 1);
+      // 奥行きより長い魚（アロワナ成魚など）：前後ガラスへ直角に向かわず、水槽の横長に沿って優雅に泳ぐ
+      if (f.L > G.d * 0.85) {
+        const sy = Math.sin(A.yaw);
+        if (Math.abs(sy) > 0.35) { dz -= Math.sign(A.z - G.d * 0.5) * 0.9 * Math.abs(sy); dx += (Math.cos(A.yaw) >= 0 ? 1 : -1) * 0.8; }
+      }
     } else {
       if (nx < margin + 1) dx += 1.5; if (nx > G.w - margin - 1) dx -= 1.5;
       if (nz < margin * 0.6 + 0.6) dz += 1.5; if (nz > G.d - margin * 0.6 - 0.6) dz -= 1.5;
@@ -5059,20 +5067,23 @@ function updateSwim(t, G, dt, now, light) {
         A.sdx = null;
       }
     } else A.decoStk = Math.max(0, (A.decoStk || 0) - dt * 2);
-    // 水槽の中におさめる（壁や産卵箱で押されて流木に入った場合も、もう一度外へ出す）
+    // 水槽の中におさめる（頭の先がガラスを突き抜けないよう向きに応じた余裕を見る。壁や産卵箱で押されて流木に入った場合も再チェック）
     const clampTank = () => {
-      A.x = clamp(A.x, margin * 0.6, G.w - margin * 0.6);
-      A.z = clamp(A.z, 0.5, G.d - 0.5);
+      const extX = Math.min(G.w * 0.4, Math.max(margin * 0.6, Math.abs(Math.cos(A.yaw)) * f.L * 0.45 + 0.15));
+      const extZ = Math.min(G.d * 0.42, Math.max(0.5, Math.abs(Math.sin(A.yaw)) * f.L * 0.45 + 0.15));
+      A.x = clamp(A.x, extX, G.w - extX);
+      A.z = clamp(A.z, extZ, G.d - extZ);
       A.y = clamp(A.y, G.subAt(A.x, A.z) + 0.25, yTop - 0.15);
     };
     clampTank();
     boxKeepOut(t, f, A, G, dt);   // 産卵箱の中には入らない
     if (DL) { decoAvoid(A, f, DL); clampTank(); }
-    // 尾の振り・胸びれ
+    // 尾の振り・胸びれ（Bainbridge 1958 / Videler 1993：静止・張りつき時は尾びれをほぼ止め、泳速に応じて振動数を上げる）
     const vk = clamp(A.v / maxV, 0, 1);
-    const beatF = sp.beat * (0.35 + vk * 1.5) / Math.sqrt(sizeK) * (f.hp < 30 ? 0.6 : 1);
+    const still = A.rest > 0 || (vk < 0.03 && (f.sp === 'oto' || d.bottom));
+    const beatF = (still ? sp.beat * 0.06 : sp.beat * (0.1 + vk * 1.25)) / Math.sqrt(sizeK) * (f.hp < 30 ? 0.6 : 1);
     A.phase += Math.PI * 2 * beatF * dt;
-    A.amp = lerp(A.amp, (0.035 + vk * 0.09 + Math.abs(A.yawRate) * 0.03) * (A.rest > 0 ? 0.4 : 1) + (A.gulpT > 0 ? 0.04 : 0), clamp(dt * 4, 0, 1));
+    A.amp = lerp(A.amp, (still ? 0.01 : 0.03 + vk * 0.09 + Math.abs(A.yawRate) * 0.03) + (A.gulpT > 0 ? 0.04 : 0), clamp(dt * 4, 0, 1));
     A.bend = lerp(A.bend, -A.yawRate * 0.16 + (A.display ? Math.sin(now / 160) * 0.12 : 0), clamp(dt * 5, 0, 1));
     A.pphase += dt * (lowO2 ? 16 : 7 + vk * 6);
     A.gulpT = Math.max(0, A.gulpT - dt);
@@ -5419,6 +5430,7 @@ function turnTo(a, want, max) { return a + clamp(angDiff(want, a), -max, max); }
 function updateCrit(t, f, A, G, dt, now, live) {
   const d = SPECIES[f.sp], sw = SWIM[f.sp];
   const shrimp = d.crit === 'shrimp';
+  const DL = typeof SCENE_LAYOUT !== 'undefined' && SCENE_LAYOUT && SCENE_LAYOUT.t === t ? SCENE_LAYOUT : null;
   const yB = G.subAt(A.x, A.z);
   if (!A.crit) {
     A.crit = true; A.mode = 'pick'; A.leg = Math.random() * 6; A.pick = Math.random() * 6; A.ple = 0; A.walkK = 0; A.pickK = 0; A.swimK = 0; A.tT = Math.random() * 3; A.surf = 'bottom'; A.hd = 0; A.pitch = 0;
@@ -5486,7 +5498,13 @@ function updateCrit(t, f, A, G, dt, now, live) {
         const r = Math.random();
         if (r < 0.1) { A.mode = 'swim'; A.tx = clamp(A.x + (Math.random() - 0.5) * 22, 2, G.w - 2); A.tz = clamp(A.z + (Math.random() - 0.5) * 10, 1, G.d - 1); A.ty = yB + 3 + Math.random() * 9; A.tT = 5; }
         else if (r < 0.55) { A.mode = 'pick'; A.tT = 2 + Math.random() * 8; }
-        else { A.mode = 'walk'; A.tx = clamp(A.x + (Math.random() - 0.5) * 14, 1.2, G.w - 1.2); A.tz = clamp(A.z + (Math.random() - 0.5) * 8, 0.8, G.d - 0.8); A.tT = 3 + Math.random() * 6; }
+        else {
+          for (let k = 0; k < 6; k++) {
+            const tx = clamp(A.x + (Math.random() - 0.5) * 14, 1.2, G.w - 1.2), tz = clamp(A.z + (Math.random() - 0.5) * 8, 0.8, G.d - 0.8);
+            if (!DL || !decoAvoid1({ x: tx, y: G.subAt(tx, tz) + f.L * 0.17, z: tz }, f, DL, clamp(f.L * 0.14, 0.22, 0.55)) || k === 5) { A.mode = 'walk'; A.tx = tx; A.tz = tz; break; }
+          }
+          A.tT = 3 + Math.random() * 6;
+        }
       }
       if (A.mode === 'walk') goal = [A.tx, A.tz, 0.5];
     }
@@ -5514,6 +5532,7 @@ function updateCrit(t, f, A, G, dt, now, live) {
   A.ple += dt * (3 + 15 * A.swimK);
   A.x = clamp(A.x, 0.6, G.w - 0.6); A.z = clamp(A.z, 0.5, G.d - 0.5);
   A.y = clamp(A.y, G.subAt(A.x, A.z) + f.L * 0.1, G.yW - 0.6);
+  if (DL) { decoAvoid1(A, f, DL, clamp(f.L * 0.14, 0.22, 0.55)); A.x = clamp(A.x, 0.6, G.w - 0.6); A.z = clamp(A.z, 0.5, G.d - 0.5); A.y = clamp(A.y, G.subAt(A.x, A.z) + f.L * 0.1, G.yW - 0.6); }
 }
 function updateSnail(t, f, A, G, dt, now, yB) {
   const sw = SWIM[f.sp];
@@ -5547,7 +5566,11 @@ function updateSnail(t, f, A, G, dt, now, yB) {
     if (A.goBack && A.z >= G.d - 0.75) { A.surf = 'back'; A.goBack = false; A.z = G.d - 0.35; A.y = G.subAt(A.x, A.z) + 0.6; A.hd = Math.PI / 2; A.tT = 0; }
   }
   A.x = clamp(A.x, 0.8, G.w - 0.8);
-  if (A.surf === 'bottom') A.z = clamp(A.z, 0.6, G.d - 0.6);
+  if (A.surf === 'bottom') {
+    A.z = clamp(A.z, 0.6, G.d - 0.6);
+    const DL = typeof SCENE_LAYOUT !== 'undefined' && SCENE_LAYOUT && SCENE_LAYOUT.t === t ? SCENE_LAYOUT : null;
+    if (DL) { decoAvoid1(A, f, DL, clamp(f.L * 0.22, 0.25, 0.6)); A.x = clamp(A.x, 0.8, G.w - 0.8); A.z = clamp(A.z, 0.6, G.d - 0.6); }
+  }
 }
 // 死んだ魚：はじめは底にしずみ、くさってガスがたまると腹を上にして浮く
 function updateDead(f, A, G, dt, now) {
@@ -15775,7 +15798,7 @@ window.v360auto = function () { V360.cam.auto = !V360.cam.auto; V360.cam.idle = 
 // ============================================================================
 // game.html：セーブ・時計・天気・画面・手入れ・お店・魚の一覧・図鑑・設定・コイン連携・起動
 // ============================================================================
-const GAME_VERSION = 'v0.12.17';
+const GAME_VERSION = 'v0.12.18';
 const GAME_TITLE = 'おてんきアクアリウム';
 const SAVE_KEY = 'aqua_save';
 const ID_KEY = 'aqua_id';
