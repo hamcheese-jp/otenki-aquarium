@@ -6280,14 +6280,24 @@ function uvFilter() {
   if (document.getElementById('uvfx')) return 'url(#uvfx)';
   const ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg');
   svg.setAttribute('width', '0'); svg.setAttribute('height', '0'); svg.style.cssText = 'position:absolute;width:0;height:0;pointer-events:none';
-  // chl：葉緑素（緑がほかの色よりずっと強いところ）→ 暗めの深い赤。wht：とても明るいところ（明るさ 0.68 より上：白い砂・泡・水面・白いもの）→ 青白い光。2つを足す
+  // 本物のアクチニック／ブラックライトLEDで魚が鮮やかに浮かび上がるよう、
+  // 彩度の高い赤・オレンジ・黄・シアン青の魚色素を背景（茶色い流木・砂利・岩・壁）から切り分けて発色させる
   const m = (a, b, c, e) => [a, b, c, 0, e].join(' ');
-  const K = 2.4, T = 0.68, L = [0.3, 0.59, 0.11];
-  const W = (k) => m(L[0] * K * k, L[1] * K * k, L[2] * K * k, -T * K * k);
+  const K = 2.6, T = 0.74, L = [0.3, 0.59, 0.11];
+  const W = k => m(L[0] * K * k, L[1] * K * k, L[2] * K * k, -T * K * k);
+  const R = (s, e) => m(2.6 * s, -1.43 * s, -1.17 * s, e * s);        // 赤・オレンジ魚（茶木・砂利は ~0 で光らない）
+  const Y = (s, e) => m(1.35 * s, 1.35 * s, -2.7 * s, e * s);         // 黄色・金魚（黄ハギ・グッピー尾など）
+  const C = (s, e) => m(-2.3 * s, 0.90 * s, 1.70 * s, e * s);         // シアン・青の光沢（ネオン・カージナル・青ラム・ナンヨウハギ）
   svg.innerHTML = `<filter id="uvfx" color-interpolation-filters="sRGB" x="0" y="0" width="100%" height="100%">
-    <feColorMatrix in="SourceGraphic" type="matrix" result="chl" values="${m(-0.62, 0.96, -0.42, 0)}  ${m(-0.012, 0.019, -0.008, 0)}  ${m(-0.05, 0.08, -0.035, 0)}  0 0 0 0 1"/>
-    <feColorMatrix in="SourceGraphic" type="matrix" result="wht" values="${W(0.42)}  ${W(0.48)}  ${W(1)}  0 0 0 0 1"/>
-    <feComposite in="chl" in2="wht" operator="arithmetic" k1="0" k2="1" k3="1" k4="0"/>
+    <feColorMatrix in="SourceGraphic" type="matrix" result="chl" values="${m(-0.65, 0.95, -0.45, -0.04)}  ${m(-0.015, 0.022, -0.01, 0)}  ${m(-0.05, 0.08, -0.04, 0)}  0 0 0 0 1"/>
+    <feColorMatrix in="SourceGraphic" type="matrix" result="wht" values="${W(0.45)}  ${W(0.55)}  ${W(1.0)}  0 0 0 0 1"/>
+    <feColorMatrix in="SourceGraphic" type="matrix" result="red" values="${R(1.0, -0.36)}  ${R(0.32, -0.14)}  ${R(0.14, -0.07)}  0 0 0 0 1"/>
+    <feColorMatrix in="SourceGraphic" type="matrix" result="yel" values="${Y(0.95, -0.60)}  ${Y(0.84, -0.53)}  ${Y(0.10, -0.07)}  0 0 0 0 1"/>
+    <feColorMatrix in="SourceGraphic" type="matrix" result="cyn" values="${C(0.14, -0.04)}  ${C(0.82, -0.23)}  ${C(1.05, -0.30)}  0 0 0 0 1"/>
+    <feComposite in="chl" in2="wht" result="s1" operator="arithmetic" k1="0" k2="0.62" k3="0.92" k4="0"/>
+    <feComposite in="red" in2="yel" result="s2" operator="arithmetic" k1="0" k2="0.86" k3="0.62" k4="0"/>
+    <feComposite in="s1" in2="s2" result="s3" operator="arithmetic" k1="0" k2="1.0" k3="1.0" k4="0"/>
+    <feComposite in="s3" in2="cyn" operator="arithmetic" k1="0" k2="1.0" k3="1.15" k4="0"/>
   </filter>`;
   document.body.appendChild(svg);
   return 'url(#uvfx)';
@@ -6296,31 +6306,31 @@ function uvFilter() {
 function uvDraw(g, t, no2d) {
   const c = g.canvas, W = c.width, H = c.height;
   g.save(); g.setTransform(1, 0, 0, 1, 0, 0);
-  // 1) 蛍光：ふつうの光の絵から、自分で光るところだけを取り出す（1/3 の大きさ）
-  const fw = Math.max(16, Math.round(W / 3)), fh = Math.max(16, Math.round(H / 3));
+  // 1) 蛍光成分を高精細で取り出す（魚の模様・青い筋がぼやけて淡くならないよう上限960px）
+  const sc = Math.min(1, 960 / Math.max(W, 1));
+  const fw = Math.max(16, Math.round(W * sc)), fh = Math.max(16, Math.round(H * sc));
   if (!UVL.f || UVL.f.width !== fw || UVL.f.height !== fh) { UVL.f = makeCanvas(fw, fh); UVL.fg = UVL.f.getContext('2d'); }
   const f = UVL.fg;
   f.globalCompositeOperation = 'copy'; f.globalAlpha = 1; f.filter = uvFilter(); f.drawImage(c, 0, 0, fw, fh); f.filter = 'none';
-  // 2) 目に見える光は濃い青むらさきだけ
+  // 2) 背景は濃いロイヤルブルーバイオレットにしずめ、光る魚・泡・水草との対比をくっきり出す
   g.globalCompositeOperation = 'multiply';
-  g.fillStyle = 'rgb(104,66,255)'; g.fillRect(0, 0, W, H);
-  // 3) 蛍光を足す（のばすとやわらかくにじむ）
+  g.fillStyle = 'rgb(88,62,214)'; g.fillRect(0, 0, W, H);
+  // 3) 蛍光成分をくっきり重ねる（魚が暗く沈まず、アクアリウムのUV照明のように鮮やかに発色）
   g.globalCompositeOperation = 'lighter'; g.imageSmoothingEnabled = true;
-  g.globalAlpha = 0.9; g.drawImage(UVL.f, 0, 0, W, H);
-  // 4) 水にとけたしぶ・よごれの、うすい青のもや（水槽の水の中だけ）
+  g.globalAlpha = 1.0; g.drawImage(UVL.f, 0, 0, W, H);
+  // 4) 水にとけたしぶ・よごれの、ごくうすい青のもや（水槽の水の中だけ）
   if (!no2d && G && t) {
     const [k, ex, ey] = viewMatrix(), x0 = k * G.TX0 + ex, y0 = k * (G.TY0 + G.TH * 0.06) + ey, w = k * G.TW, h = k * G.TH * 0.9;
-    const dom = clamp(0.035 + (t.tannin || 0) * 0.25 + (t.cloud || 0) * 0.3, 0.03, 0.12);
-    const gr = g.createLinearGradient(0, y0, 0, y0 + h); gr.addColorStop(0, `rgba(70,80,255,${dom * 1.3})`); gr.addColorStop(1, `rgba(40,50,200,${dom * 0.6})`);
+    const dom = clamp(0.025 + (t.tannin || 0) * 0.22 + (t.cloud || 0) * 0.26, 0.02, 0.10);
+    const gr = g.createLinearGradient(0, y0, 0, y0 + h); gr.addColorStop(0, `rgba(65,95,255,${dom * 1.25})`); gr.addColorStop(1, `rgba(32,48,195,${dom * 0.55})`);
     g.globalAlpha = 1; g.fillStyle = gr; g.fillRect(x0, y0, w, h);
   }
-  // 5) 明るいところのにじみ（光のぼけ）
-  const w = Math.max(16, Math.round(W / 6)), h = Math.max(16, Math.round(H / 6));
-  if (!UVL.c || UVL.c.width !== w || UVL.c.height !== h) { UVL.c = makeCanvas(w, h); UVL.g = UVL.c.getContext('2d'); }
+  // 5) 蛍光している魚・泡・水面だけのやわらかいにじみ（背景の壁や砂利を白っぽくしない）
+  const bw = Math.max(16, Math.round(W / 5)), bh = Math.max(16, Math.round(H / 5));
+  if (!UVL.c || UVL.c.width !== bw || UVL.c.height !== bh) { UVL.c = makeCanvas(bw, bh); UVL.g = UVL.c.getContext('2d'); }
   const b = UVL.g;
-  b.globalCompositeOperation = 'copy'; b.globalAlpha = 1; b.drawImage(c, 0, 0, w, h);
-  b.globalCompositeOperation = 'multiply'; b.drawImage(UVL.c, 0, 0); b.drawImage(UVL.c, 0, 0);
-  g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.8;
+  b.globalCompositeOperation = 'copy'; b.globalAlpha = 1; b.drawImage(UVL.f, 0, 0, bw, bh);
+  g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.34;
   g.drawImage(UVL.c, 0, 0, W, H);
   g.restore();
 }
@@ -16424,7 +16434,7 @@ window.v360auto = function () { V360.cam.auto = !V360.cam.auto; V360.cam.idle = 
 // ============================================================================
 // game.html：セーブ・時計・天気・画面・手入れ・お店・魚の一覧・図鑑・設定・コイン連携・起動
 // ============================================================================
-const GAME_VERSION = 'v0.14.1';
+const GAME_VERSION = 'v0.14.2';
 const GAME_TITLE = 'おてんきアクアリウム';
 const SAVE_KEY = 'aqua_save';
 const ID_KEY = 'aqua_id';
@@ -16939,7 +16949,7 @@ function setupInput() {
     try { cv.setPointerCapture(e.pointerId); } catch (err) {}
     pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
     moved = false;
-    if (MODE === 'scrape' || MODE === 'net') { TOOLP = toLogical(e.clientX, e.clientY); TOOL_IDLE = false; }
+    if (MODE === 'scrape' || MODE === 'net') { TOOLP = toLogical(e.clientX, e.clientY); TOOL_IDLE = false; TOOL_DOWN = true; }
     if (pts.size === 1) {
       start = { x: e.clientX, y: e.clientY, cx: VIEW.cx, cy: VIEW.cy, t: performance.now() };
       if (MODE === 'scrape') scrapeMove(e);
@@ -16983,6 +16993,7 @@ function setupInput() {
         else { lastTap = now; tapScene(e); }
       }
       if (MODE === 'scrape') scrapeEnd();
+      TOOL_DOWN = false;
       if (DECO_DRAG) decoDragEnd();
       start = null;
     }
@@ -16995,7 +17006,7 @@ function setupInput() {
     zoomAt(VIEW.zoom * Math.exp(-e.deltaY * 0.0015), p.x, p.y);
   }, { passive: false });
 }
-let TOOLP = null, TOOL_IDLE = false;
+let TOOLP = null, TOOL_IDLE = false, TOOL_LAST = null, TOOL_SWAY = 0, TOOL_DOWN = false;
 function tapScene(e) {
   if (!S || !G) return;
   const p = toLogical(e.clientX, e.clientY);
@@ -17065,37 +17076,190 @@ function renderLoop(ts) {
   if (liveOn) liveDraw(cg);   // 配信モード：名前の魚の名札・ギフトをくれた人の名前
 }
 
-// 道具の絵（コケとりのスクレーパー・あみ）
+// 道具の絵（プロ仕様ステンレス製スクレーパー・細目ブラックメッシュのフィッシュネット）
+function drawScraper(g, x, y, sway, pressing, ts) {
+  const bw = G ? clamp(3.15 * G.ppc, 30, 48) : 38, sc = bw / 38;
+  const ang = -0.34 + clamp(sway * 0.012, -0.18, 0.18);
+  const algAmt = S && S.tank && S.tank.alg ? clamp((S.tank.alg.glass + S.tank.alg.diatom * 0.7) / 45, 0, 1) : 0;
+  g.save();
+  g.translate(x, y); g.rotate(ang); g.scale(sc, sc);
+  // ガラスに落ちるやわらかな影
+  g.save(); g.translate(pressing ? 1.8 : 4.2, pressing ? 2.5 : 5.5); g.globalAlpha = pressing ? 0.24 : 0.18;
+  g.fillStyle = '#071014';
+  g.beginPath(); g.roundRect(-20, -6.5, 40, 10, 1.5); g.fill();
+  g.beginPath(); g.moveTo(-14, 2); g.lineTo(14, 2); g.lineTo(10, 12); g.lineTo(-10, 12); g.closePath(); g.fill();
+  g.beginPath(); g.roundRect(-3.6, 11, 7.2, 86, 3.2); g.fill();
+  g.restore();
+  // ドラッグ中のガラス接地面のわずかな水膜のきらめき
+  if (pressing) {
+    const wg = g.createLinearGradient(0, -8.5, 0, -3.5);
+    wg.addColorStop(0, 'rgba(235,252,255,0)'); wg.addColorStop(0.6, 'rgba(235,252,255,0.42)'); wg.addColorStop(1, 'rgba(235,252,255,0)');
+    g.fillStyle = wg; g.fillRect(-20.5, -8.5, 41, 5);
+  }
+  // 1) 交換式ステンレス刃（両面ベベル研磨＋ヘアライン＋鋭い刃先ハイライト）
+  const bg = g.createLinearGradient(-19.5, -6, 19.5, 3);
+  bg.addColorStop(0, '#6a727a'); bg.addColorStop(0.18, '#cfd7de'); bg.addColorStop(0.36, '#f4f8fb');
+  bg.addColorStop(0.55, '#a2abb4'); bg.addColorStop(0.78, '#e3e9ee'); bg.addColorStop(1, '#687078');
+  g.fillStyle = bg;
+  g.beginPath(); g.moveTo(-19.2, -5.8); g.lineTo(19.2, -5.8); g.lineTo(19.6, 2.4); g.lineTo(-19.6, 2.4); g.closePath(); g.fill();
+  // 刃のヘアライン
+  g.strokeStyle = 'rgba(255,255,255,0.22)'; g.lineWidth = 0.45;
+  for (let i = -3; i <= 1; i += 1.3) { g.beginPath(); g.moveTo(-18.5, i); g.lineTo(18.5, i); g.stroke(); }
+  // 刃先の斜め研磨面（ベベル）
+  const bev = g.createLinearGradient(0, -6.2, 0, -3.4);
+  bev.addColorStop(0, '#f9fdff'); bev.addColorStop(0.45, '#cfd8e0'); bev.addColorStop(1, '#3b4249');
+  g.fillStyle = bev; g.fillRect(-19.2, -6.0, 38.4, 2.4);
+  g.strokeStyle = 'rgba(255,255,255,0.92)'; g.lineWidth = 0.65;
+  g.beginPath(); g.moveTo(-19.2, -5.85); g.lineTo(19.2, -5.85); g.stroke();
+  g.strokeStyle = 'rgba(20,26,32,0.55)'; g.lineWidth = 0.55;
+  g.beginPath(); g.moveTo(-19.2, -5.8); g.lineTo(19.2, -5.8); g.lineTo(19.6, 2.4); g.lineTo(-19.6, 2.4); g.closePath(); g.stroke();
+  // 削りとったコケが刃のふちにうっすらつく
+  if (algAmt > 0.05) {
+    const ag = g.createLinearGradient(0, -6.2, 0, -3.6);
+    ag.addColorStop(0, `rgba(68,112,48,${0.55 * algAmt})`); ag.addColorStop(1, `rgba(68,112,48,0)`);
+    g.fillStyle = ag; g.fillRect(-17.5, -6.1, 35, 2.6);
+  }
+  // 2) 削り出しステンレス・クランプヘッド（台形＋面取り＋プラスねじ2本）
+  const hg = g.createLinearGradient(-15, 0, 15, 0);
+  hg.addColorStop(0, '#4f565d'); hg.addColorStop(0.22, '#bcc4cc'); hg.addColorStop(0.40, '#eef3f7');
+  hg.addColorStop(0.68, '#939ba4'); hg.addColorStop(0.88, '#c8d0d8'); hg.addColorStop(1, '#464d54');
+  g.fillStyle = hg;
+  g.beginPath(); g.moveTo(-14.6, -0.4); g.lineTo(14.6, -0.4); g.lineTo(12.2, 8.2); g.quadraticCurveTo(11.6, 10.2, 9.2, 10.4);
+  g.lineTo(-9.2, 10.4); g.quadraticCurveTo(-11.6, 10.2, -12.2, 8.2); g.closePath(); g.fill();
+  g.strokeStyle = 'rgba(255,255,255,0.68)'; g.lineWidth = 0.7;
+  g.beginPath(); g.moveTo(-13.8, 0.2); g.lineTo(13.8, 0.2); g.stroke();
+  g.strokeStyle = 'rgba(18,22,28,0.58)'; g.lineWidth = 0.7;
+  g.beginPath(); g.moveTo(-14.6, -0.4); g.lineTo(14.6, -0.4); g.lineTo(12.2, 8.2); g.quadraticCurveTo(11.6, 10.2, 9.2, 10.4);
+  g.lineTo(-9.2, 10.4); g.quadraticCurveTo(-11.6, 10.2, -12.2, 8.2); g.closePath(); g.stroke();
+  for (const sx of [-7.6, 7.6]) {
+    const sy = 4.9, sr = 2.05;
+    const sg = g.createRadialGradient(sx - 0.6, sy - 0.6, 0.2, sx, sy, sr);
+    sg.addColorStop(0, '#f0f5f8'); sg.addColorStop(0.65, '#8a929b'); sg.addColorStop(1, '#333a42');
+    g.fillStyle = sg; g.beginPath(); g.arc(sx, sy, sr, 0, 6.283); g.fill();
+    g.strokeStyle = 'rgba(25,30,36,0.82)'; g.lineWidth = 0.65;
+    g.beginPath(); g.moveTo(sx - 1.05, sy); g.lineTo(sx + 1.05, sy); g.moveTo(sx, sy - 1.05); g.lineTo(sx, sy + 1.05); g.stroke();
+  }
+  // 3) 接続ナット＆スリムなステンレス丸棒シャフト（円柱グラデーション）
+  const ng = g.createLinearGradient(-4.6, 0, 4.6, 0);
+  ng.addColorStop(0, '#14171a'); ng.addColorStop(0.32, '#4a5058'); ng.addColorStop(0.65, '#25292e'); ng.addColorStop(1, '#0e1012');
+  g.fillStyle = ng; g.beginPath(); g.roundRect(-4.6, 9.8, 9.2, 5.2, 1.1); g.fill();
+  g.strokeStyle = 'rgba(255,255,255,0.22)'; g.lineWidth = 0.45; g.beginPath(); g.moveTo(-4, 10.6); g.lineTo(4, 10.6); g.stroke();
+  const shg = g.createLinearGradient(-2.7, 0, 2.7, 0);
+  shg.addColorStop(0, '#4f5760'); shg.addColorStop(0.28, '#eef3f7'); shg.addColorStop(0.55, '#a8b0b8'); shg.addColorStop(0.84, '#6e7680'); shg.addColorStop(1, '#3c434a');
+  g.fillStyle = shg;
+  g.beginPath(); g.moveTo(-2.7, 14.8); g.lineTo(2.7, 14.8); g.lineTo(2.3, 52); g.lineTo(-2.3, 52); g.closePath(); g.fill();
+  // 4) マットブラック・シリコンラバーグリップ（滑り止めリブ付き）
+  const gg2 = g.createLinearGradient(-4.5, 0, 4.5, 0);
+  gg2.addColorStop(0, '#121417'); gg2.addColorStop(0.28, '#3f444a'); gg2.addColorStop(0.58, '#202428'); gg2.addColorStop(1, '#0c0e10');
+  g.fillStyle = gg2;
+  g.beginPath(); g.roundRect(-4.1, 48, 8.2, 46, [2.4, 2.4, 4.0, 4.0]); g.fill();
+  for (let ry = 53; ry < 90; ry += 4.2) {
+    g.strokeStyle = 'rgba(0,0,0,0.55)'; g.lineWidth = 0.9; g.beginPath(); g.moveTo(-3.9, ry); g.lineTo(3.9, ry); g.stroke();
+    g.strokeStyle = 'rgba(255,255,255,0.12)'; g.lineWidth = 0.5; g.beginPath(); g.moveTo(-3.2, ry + 0.8); g.lineTo(2.2, ry + 0.8); g.stroke();
+  }
+  g.restore();
+}
+function drawFishNet(g, x, y, sway, ts) {
+  const hw = G ? clamp(2.55 * G.ppc, 22, 34) : 28, sc = hw / 28;
+  const tilt = clamp(sway * 0.018, -0.24, 0.24);
+  const bagLag = clamp(-sway * 0.65, -14, 14) + Math.sin(ts / 680) * 1.4;
+  g.save();
+  g.translate(x, y); g.rotate(tilt); g.scale(sc, sc);
+  const framePath = () => {
+    g.beginPath();
+    g.moveTo(-22, -13); g.lineTo(22, -13);
+    g.quadraticCurveTo(28, -13, 28, -6);
+    g.lineTo(27.2, 6.5);
+    g.quadraticCurveTo(26.5, 14.5, 17, 14.8);
+    g.lineTo(-17, 14.8);
+    g.quadraticCurveTo(-26.5, 14.5, -27.2, 6.5);
+    g.lineTo(-28, -6);
+    g.quadraticCurveTo(-28, -13, -22, -13);
+    g.closePath();
+  };
+  const pouchPath = () => {
+    g.beginPath();
+    g.moveTo(-27.2, -6);
+    g.quadraticCurveTo(-27.5, 18, -14 + bagLag * 0.65, 29.5);
+    g.quadraticCurveTo(bagLag, 34.5, 14 + bagLag * 0.65, 29.5);
+    g.quadraticCurveTo(27.5, 18, 27.2, -6);
+    g.quadraticCurveTo(26.8, -12.6, 21, -12.8);
+    g.lineTo(-21, -12.8);
+    g.quadraticCurveTo(-26.8, -12.6, -27.2, -6);
+    g.closePath();
+  };
+  // 水中のやわらかな落ち影
+  g.save(); g.translate(4, 7); g.globalAlpha = 0.14; g.fillStyle = '#061214'; pouchPath(); g.fill(); g.restore();
+  // 1) 立体的にたるむ細目ナイロンメッシュ袋（半透明で魚が透け、底ほど濃く折りたたまれる）
+  g.save();
+  pouchPath();
+  const ng = g.createLinearGradient(0, -11, bagLag * 0.4, 33);
+  ng.addColorStop(0, 'rgba(18,26,28,0.16)');
+  ng.addColorStop(0.55, 'rgba(20,30,32,0.28)');
+  ng.addColorStop(1, 'rgba(10,16,18,0.48)');
+  g.fillStyle = ng; g.fill();
+  g.clip();
+  // 袋の膨らみに沿って曲がる繊細な編み目（菱形ナイロン織）
+  g.strokeStyle = 'rgba(18,24,26,0.46)'; g.lineWidth = 0.58;
+  for (let i = -36; i <= 36; i += 3.1) {
+    g.beginPath(); g.moveTo(i - 18, -14); g.quadraticCurveTo(i * 0.88 + bagLag * 0.55, 13, i * 0.62 + bagLag + 18, 36); g.stroke();
+    g.beginPath(); g.moveTo(i + 18, -14); g.quadraticCurveTo(i * 0.88 + bagLag * 0.55, 13, i * 0.62 + bagLag - 18, 36); g.stroke();
+  }
+  // 濡れた繊維が光る微細な反射すじ
+  g.strokeStyle = 'rgba(210,228,232,0.12)'; g.lineWidth = 0.42;
+  for (let i = -30; i <= 30; i += 6.2) {
+    g.beginPath(); g.moveTo(i - 18, -14); g.quadraticCurveTo(i * 0.88 + bagLag * 0.55, 13, i * 0.62 + bagLag + 18, 36); g.stroke();
+  }
+  // 袋底の折りじわ（立体感）
+  const fg = g.createRadialGradient(bagLag * 0.7, 25, 2, bagLag * 0.5, 22, 24);
+  fg.addColorStop(0, 'rgba(255,255,255,0.08)'); fg.addColorStop(0.6, 'rgba(0,0,0,0)'); fg.addColorStop(1, 'rgba(0,0,0,0.34)');
+  g.fillStyle = fg; g.fillRect(-40, -14, 80, 52);
+  g.restore();
+  // 袋の外縁の極細ステッチ
+  g.strokeStyle = 'rgba(16,24,26,0.42)'; g.lineWidth = 0.75; pouchPath(); g.stroke();
+  // 2) フレーム（マットダークチャコール被膜の丸棒＋上のツヤ）
+  g.lineJoin = 'round'; g.lineCap = 'round';
+  framePath(); g.strokeStyle = '#121717'; g.lineWidth = 3.8; g.stroke();
+  framePath(); g.strokeStyle = '#2d3735'; g.lineWidth = 2.3; g.stroke();
+  g.strokeStyle = 'rgba(220,236,232,0.44)'; g.lineWidth = 0.75;
+  g.beginPath(); g.moveTo(-21, -13.6); g.lineTo(21, -13.6); g.stroke();
+  g.beginPath(); g.moveTo(-16.5, 14.1); g.lineTo(16.5, 14.1); g.stroke();
+  // 3) 2本より合わせステンレスワイヤーの首（リアルなねじれ）
+  const neckW = (dx, s) => {
+    g.strokeStyle = s ? '#dce5e9' : '#4a545b'; g.lineWidth = s ? 1.05 : 1.7;
+    g.beginPath(); g.moveTo(dx, -13.2); g.bezierCurveTo(dx * 0.35, -18, -dx * 0.25, -22, 0, -26.5); g.stroke();
+  };
+  neckW(-2.1, false); neckW(2.1, false); neckW(-2.1, true); neckW(2.1, true);
+  // 4) 熱収縮ブラックチューブの口金（フェルール）
+  const fg2 = g.createLinearGradient(-3.6, 0, 3.6, 0);
+  fg2.addColorStop(0, '#0e1112'); fg2.addColorStop(0.32, '#3c4347'); fg2.addColorStop(0.7, '#1d2124'); fg2.addColorStop(1, '#090b0c');
+  g.fillStyle = fg2; g.beginPath(); g.roundRect(-3.4, -36, 6.8, 10.5, 1.4); g.fill();
+  g.strokeStyle = 'rgba(255,255,255,0.20)'; g.lineWidth = 0.45; g.beginPath(); g.moveTo(-2.6, -26.2); g.lineTo(2.6, -26.2); g.stroke();
+  // 5) 長い細身コーティング柄（水面の上へ自然に伸びる円柱のツヤ）
+  const shaftTop = G && G.TY0 != null ? -Math.max(116, Math.min(260, (y - G.TY0 + 44) / sc)) : -116;
+  const hg = g.createLinearGradient(-2.1, 0, 2.1, 0);
+  hg.addColorStop(0, '#161b1c'); hg.addColorStop(0.32, '#5e6b6d'); hg.addColorStop(0.6, '#2d3536'); hg.addColorStop(1, '#101415');
+  g.fillStyle = hg;
+  g.beginPath(); g.moveTo(-2.1, -35.8); g.lineTo(2.1, -35.8); g.lineTo(2.0, shaftTop); g.lineTo(-2.0, shaftTop); g.closePath(); g.fill();
+  g.restore();
+}
 function drawTool(g, ts) {
   if (MODE === 'deco' && G) drawDecoSel(g, ts);
   if (!TOOLP || !G) return;
+  if (TOOL_LAST != null) {
+    const vx = clamp(TOOLP.x - TOOL_LAST, -24, 24);
+    TOOL_SWAY = TOOL_SWAY * 0.78 + vx * 0.22;
+  }
+  TOOL_LAST = TOOLP.x;
   if (TOOL_IDLE && (MODE === 'scrape' || MODE === 'net')) {
-    // まださわっていないとき：道具のまわりに広がる輪
     const k = (ts % 1400) / 1400;
-    g.strokeStyle = `rgba(255,255,255,${0.55 * (1 - k)})`; g.lineWidth = 1.5;
-    g.beginPath(); g.arc(TOOLP.x, TOOLP.y, 10 + k * 26, 0, Math.PI * 2); g.stroke();
+    g.strokeStyle = `rgba(255,255,255,${0.48 * (1 - k)})`; g.lineWidth = 1.4;
+    g.beginPath(); g.arc(TOOLP.x, TOOLP.y, 10 + k * 24, 0, Math.PI * 2); g.stroke();
   }
-  const bobX = TOOL_IDLE && MODE === 'scrape' ? Math.sin(ts / 260) * 9 : 0;
-  const bobY = TOOL_IDLE && MODE === 'net' ? Math.sin(ts / 420) * 5 : 0;
-  if (MODE === 'scrape') {
-    const x = TOOLP.x + bobX, y = TOOLP.y;
-    g.save();
-    g.translate(x, y); g.rotate(-0.5);
-    g.fillStyle = 'rgba(230,235,240,0.85)'; g.fillRect(-14, -2, 28, 4);
-    g.fillStyle = 'rgba(40,120,200,0.9)'; g.fillRect(-4, 2, 8, 34);
-    g.restore();
-  }
-  if (MODE === 'net') {
-    const x = TOOLP.x, y = TOOLP.y + bobY;
-    g.save();
-    g.strokeStyle = 'rgba(60,160,90,0.9)'; g.lineWidth = 1.5;
-    g.beginPath(); g.ellipse(x, y, 18, 12, 0, 0, Math.PI * 2); g.stroke();
-    g.strokeStyle = 'rgba(80,180,110,0.45)'; g.lineWidth = 0.5;
-    for (let i = -16; i <= 16; i += 4) { g.beginPath(); g.moveTo(x + i, y - 11); g.lineTo(x + i, y + 11); g.stroke(); }
-    for (let i = -10; i <= 10; i += 4) { g.beginPath(); g.moveTo(x - 17, y + i); g.lineTo(x + 17, y + i); g.stroke(); }
-    g.strokeStyle = 'rgba(200,200,205,0.9)'; g.lineWidth = 2; g.beginPath(); g.moveTo(x, y - 12); g.lineTo(x + 6, y - 80); g.stroke();
-    g.restore();
-  }
+  const bobX = TOOL_IDLE && MODE === 'scrape' ? Math.sin(ts / 320) * 8 : 0;
+  const bobY = TOOL_IDLE && MODE === 'net' ? Math.sin(ts / 480) * 4 : 0;
+  if (MODE === 'scrape') drawScraper(g, TOOLP.x + bobX, TOOLP.y, TOOL_SWAY, TOOL_DOWN && !TOOL_IDLE, ts);
+  if (MODE === 'net') drawFishNet(g, TOOLP.x, TOOLP.y + bobY, TOOL_SWAY + (TOOL_IDLE ? Math.sin(ts / 560) * 2.5 : 0), ts);
 }
 let FX = [];
 function addFX(type, x, y, data) { FX.push({ type, x, y, data, t0: performance.now() }); }
@@ -17185,7 +17349,7 @@ function renderActions() {
 function setMode(m) {
   if (m !== 'view' && typeof V360 !== 'undefined' && V360.on) v360set(false);   // 手入れの道具・飾りは、ふつうの絵で
   MODE = MODE === m ? 'view' : m;
-  TOOLP = null; TOOL_IDLE = false; DECO_SEL = null; DECO_DRAG = null;
+  TOOLP = null; TOOL_IDLE = false; TOOL_LAST = null; TOOL_SWAY = 0; TOOL_DOWN = false; DECO_SEL = null; DECO_DRAG = null;
   if (MODE === 'deco') closeModal();
   if ((MODE === 'scrape' || MODE === 'net') && G) {
     // 指でさわる前から見えるように、今見えている水槽のまん中あたりに置いておく（ゆらゆら動かして知らせる）
