@@ -17205,6 +17205,7 @@ window.v360set = function (on) {
   }
   document.body.classList.toggle('v360', V360.on);
   v360ui();
+  if (typeof soundTick === 'function') soundTick();
 };
 window.v360toggle = function () { v360set(!V360.on); };
 window.v360pov = function (m) {
@@ -17225,6 +17226,7 @@ window.v360pov = function (m) {
     toast('🔄 3人称（水槽全体）');
   }
   v360ui();
+  if (typeof soundTick === 'function') soundTick();
 };
 window.v360nextFish = function () {
   if (!S || !V360.on) return;
@@ -17313,7 +17315,7 @@ window.v360auto = function () { V360.cam.auto = !V360.cam.auto; V360.cam.idle = 
 // ============================================================================
 // game.html：セーブ・時計・天気・画面・手入れ・お店・魚の一覧・図鑑・設定・コイン連携・起動
 // ============================================================================
-const GAME_VERSION = 'v0.19.1';
+const GAME_VERSION = 'v0.20.0';
 const GAME_TITLE = 'おてんきアクアリウム';
 const SAVE_KEY = 'aqua_save';
 const ID_KEY = 'aqua_id';
@@ -18370,6 +18372,7 @@ function doFeedUI(amount) {
   S.inv[feedSel]--;
   const r = doFeed(t, feedSel, amount, nowH());
   if (G) dropFood(G, feedSel, r.mg > 0 ? r.eaten / r.mg : 0, r.mg);
+  if (typeof sndFX === 'function') sndFX('feed');
   closeModal();
   save(); renderAll();
   if (r.left > r.mg * 0.4) setTimeout(() => toast('🍤 食べ残しがしずんでいきます…'), 3000);
@@ -18405,6 +18408,7 @@ function doWaterUI() {
     S.inv.salt = (S.inv.salt || 0) - use; ssK = use / need;
   }
   const r = doWaterChange(t, p, { dechlor: dc, match: tm, vacuum: vc, seaSalt: ssK }, nowH());
+  if (typeof sndFX === 'function') sndFX('water');
   S.xp = (S.xp || 0) + 3;
   FOOD = FOOD.filter(f => f.state !== 'bottom' || Math.random() > p);
   closeModal(); save(); renderAll();
@@ -18470,11 +18474,13 @@ function useItem(k) {
   const shrimpWarn = (k === 'ichMed' || k === 'rotMed') && aliveFish(t).some(f => SPECIES[f.sp].crit === 'shrimp') ? '　🦐 エビは薬にとても弱いので、数日で弱ってしまいます' : '';
   if (k === 'ichMed') { doMedicine(t, 'ich'); toast('💊 白点病の薬を入れました（水が青くなります）' + shrimpWarn, 4500); }
   if (k === 'rotMed') { doMedicine(t, 'rot'); toast('💊 尾ぐされ病の薬を入れました（水が黄色くなります）' + shrimpWarn, 4500); }
+  if (typeof sndFX === 'function') sndFX('drop');
   closeModal(); save(); renderAll();
 }
 function cleanFilterUI(mode) {
   const t = S.tank;
   doCleanFilter(t, mode);
+  if (typeof sndFX === 'function') sndFX('clean');
   closeModal(); save(); renderAll();
   toast(mode === 'tap' ? '⚠️ ろ材のバクテリアがかなり死んでしまいました' : '🧹 フィルターをすすぎました', 3500);
 }
@@ -18488,11 +18494,13 @@ function scrapeMove(e) {
   const xcm = (hd.x - G.TX0) / G.ppc, ycm = G.h - (hd.y - G.TY0) / G.ppc;
   if (xcm < 0 || xcm > G.w || ycm < 0 || ycm > G.yW) return;
   scrapeAt(S.tank, xcm, ycm, 1.6);
+  if (typeof sndFX === 'function') sndFX('scrape', { pan: (xcm / G.w - 0.5) * 1.4 });
   scrapeN++;
 }
 function scrapeEnd() { SCRAPE_LAST = null; if (scrapeN) { save(); renderAll(); scrapeN = 0; } }
 // あみですくう
 function netFish(f, p) {
+  if (typeof sndFX === 'function') sndFX('net');
   if (f.dead) { showFarewell(f); return; }
   openFish(f.id, true);
 }
@@ -20375,37 +20383,36 @@ function movieShare() {
 
 <script>
 // ============================================================================
-// sound.html：水槽の音（Web Audio でその場で作る。録音は使わない）
-//   本物の水の音は「小さな泡がひとつずつ鳴る音」の集まり（泡は生まれた瞬間に、大きさで決まる高さで「ぴっ」と鳴る。
-//   小さな泡ほど高い）。なので、ざーという音だけでなく、泡の音を1つずつ鳴らして重ねる。
-//   ろ過器ごとに音がちがう：
-//     外掛け・上部 … 落ちた水が泡をまきこむ「ちょろちょろ・しゃー」。水が減って落ちる高さが高いほど大きい。
-//                    上部はろ過槽の穴から水がしたたる「ぽつぽつ」も
-//     外部フィルター … 水の中に水を出すので静か。モーターのかすかなうなりと、やわらかな水の流れ
-//     スポンジ     … エアーで大きな泡が「ぽこっ・ぽこっ」と上がって、水面ではじける
-//     オーバーフロー … 塔の中へ水が落ちる「ざー」と、ときどき「ごぼごぼ」。下のポンプのうなり
-//   エアーストーン … 細かい泡が水面ではじける「しゅわしゅわ」と、エアーポンプの「ぶーん」
-//   ヒーターが入る・切れるとき「カチッ」。外が雨なら、窓の外の雨の音。音は器具のある側（左右）から聞こえる
-//   最初のタップで始まる（ブラウザの決まり）。🔊 ボタンで消せる。見本は sndSample('hang') で wav にできる
+// sound.html：水槽の音 v2（0 KB・権利表記なし・物理モデル合成）
+//   本物の水の音は「気泡がちぎれた瞬間にMinnaert周波数で減衰振動＋上昇チャープする音」と
+//   「水面がはじける微細な帯域ノイズ」の集まり。
+//   ・泡（sndPing）：非線形チャープ＋穏やかな第2倍音（中〜大泡のみ）＋ごく淡い水面のしぶき成分
+//   ・部屋のリバーブ（sndRoom）：初期反射＋高域を丸めた温かい残響（生のホワイトノイズのシャカシャカ感を排除）
+//   ・ポンプ音（motor/buzz）：のこぎり波を廃止し、キャビネット越しのような丸いうなり（50/60Hz系）
+//   ・1/2人称 水中音響：3D視点の 1人称・2人称 ではローパスでなめらかに「水中の音」へ切替
+//   ・操作音（sndFX）：エサやり・水かえ・ろ過そうじ・コケとり・あみ・薬のしずく（控えめで心地よい音量）
+//   ※ 見本は sndSample('hang', 8, { lvl: 0.85, air: true, pov: 3 }) で wav にできる
 // ============================================================================
-const SND_VOL = 2.6;   // 全体の大きさ（前の音と同じくらいの大きさ＋9dB。スマホのスピーカーでも聞こえるように）
-const SND = { ctx: null, on: localStorage.getItem('aqua_sound') !== '0', nodes: null, heat: null, heatTank: null };
+const SND_VOL = 4.6;
+const SND = { ctx: null, on: localStorage.getItem('aqua_sound') !== '0', nodes: null, heat: null, heatTank: null, lastScrape: 0, lastPov: 3 };
 
-// ピンクノイズ（左右べつべつ）
+// ピンクノイズ（左右べつべつ・Paul Kellet 7次フィルタでなめらかに）
 function sndNoise(ctx, sec) {
   const b = ctx.createBuffer(2, Math.floor(ctx.sampleRate * sec), ctx.sampleRate);
   for (let ch = 0; ch < 2; ch++) {
     const d = b.getChannelData(ch);
-    let b0 = 0, b1 = 0, b2 = 0;
+    let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
     for (let i = 0; i < d.length; i++) {
       const w = Math.random() * 2 - 1;
-      b0 = 0.99765 * b0 + w * 0.099046; b1 = 0.963 * b1 + w * 0.2965164; b2 = 0.57 * b2 + w * 1.0526913;
-      d[i] = (b0 + b1 + b2 + w * 0.1848) * 0.2;
+      b0 = 0.99886 * b0 + w * 0.0555179; b1 = 0.99332 * b1 + w * 0.0750759; b2 = 0.96900 * b2 + w * 0.1538520;
+      b3 = 0.86650 * b3 + w * 0.3104856; b4 = 0.55000 * b4 + w * 0.5329522; b5 = -0.7616 * b5 - w * 0.0168980;
+      d[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + w * 0.5362) * 0.16;
+      b6 = w * 0.115926;
     }
   }
   return b;
 }
-// なめらかにゆれる値（-1〜1、1秒に hz 回くらい）。くりかえしてもつなぎ目が出ない
+// なめらかにゆれる制御信号（-1〜1、つなぎ目なし）
 function sndWobble(ctx, sec, hz) {
   const n = Math.floor(ctx.sampleRate * sec), b = ctx.createBuffer(1, n, ctx.sampleRate), d = b.getChannelData(0);
   const m = Math.max(3, Math.round(sec * hz)), P = [];
@@ -20416,97 +20423,159 @@ function sndWobble(ctx, sec, hz) {
   }
   return b;
 }
-// 部屋のひびき（短い）
+// 温かいリビングの部屋ひびき（初期反射＋1次ローパスで高域の金属感をカット）
 function sndRoom(ctx, sec, decay) {
-  const n = Math.floor(ctx.sampleRate * sec), b = ctx.createBuffer(2, n, ctx.sampleRate);
-  for (let ch = 0; ch < 2; ch++) { const d = b.getChannelData(ch); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, decay) * 0.5; }
+  const sr = ctx.sampleRate, n = Math.floor(sr * sec), b = ctx.createBuffer(2, n, sr);
+  const taps = [[0.009, 0.24], [0.016, 0.17], [0.025, 0.13], [0.036, 0.09], [0.049, 0.06]];
+  for (let ch = 0; ch < 2; ch++) {
+    const d = b.getChannelData(ch);
+    let lp = 0;
+    const fc = ch ? 0.22 : 0.25;   // 左右わずかに違えて広がりを出す
+    for (let i = 0; i < n; i++) {
+      const t = i / sr, env = Math.pow(1 - i / n, decay) * Math.min(1, t / 0.012);
+      const w = Math.random() * 2 - 1;
+      lp += (w - lp) * fc;
+      d[i] = lp * env * 0.42;
+    }
+    for (const [dt, amp] of taps) {
+      const idx = Math.floor((dt + (ch ? 0.0022 : 0)) * sr);
+      if (idx < n) d[idx] += amp * (ch ? 0.88 : 1.0) * (Math.random() * 0.3 + 0.85);
+      if (idx + 1 < n) d[idx + 1] += amp * 0.45;
+    }
+  }
   return b;
 }
 
-// 音の道すじ（ふつうに鳴らすときも、見本の wav を作るとき（OfflineAudioContext）も同じ）
+// 音の道すじ（通常再生・wav書き出し共通）
 function sndBuild(ctx, dest) {
-  const noise = sndNoise(ctx, 4);
+  const noise = sndNoise(ctx, 5);
   const G = v => { const g = ctx.createGain(); g.gain.value = v; return g; };
   const F = (type, f, Q) => { const b = ctx.createBiquadFilter(); b.type = type; b.frequency.value = f; if (Q != null) b.Q.value = Q; return b; };
   const chain = (...a) => { for (let i = 0; i < a.length - 1; i++) a[i].connect(a[i + 1]); return a[a.length - 1]; };
   const loop = (buf, rate, off) => { const s = ctx.createBufferSource(); s.buffer = buf; s.loop = true; s.playbackRate.value = rate; s.start(0, off || 0); return s; };
-  const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -18; comp.ratio.value = 3; comp.attack.value = 0.005; comp.release.value = 0.25;
-  const master = G(1); master.connect(comp); comp.connect(dest);
-  const room = ctx.createConvolver(); room.buffer = sndRoom(ctx, 1.3, 3.2); chain(room, G(0.22), master);
-  const water = G(1); water.connect(master); water.connect(room);   // 水の音（部屋のひびきつき）
-  const dry = G(1); dry.connect(master);                              // うなり・雨
-  // ① 落ちる水：やわらかな「さー」（高いしゃーしゃーは切る）。ちょろちょろと速く強弱がつく。
-  //    落ちる水の泡もこの道を通して、耳にささる高い音を少しけずり、ひびきを多めにする
-  const fall = G(1); chain(fall, F('lowpass', 5200, 0.5), water); chain(fall, G(0.5), room);
-  const splash = G(0); chain(loop(noise, 1, 0), F('lowpass', 3200), F('bandpass', 1000, 0.6), splash, fall);
-  const splashMod = G(0); chain(loop(sndWobble(ctx, 6, 6), 1), splashMod, splash.gain);
-  // ② 水の流れの「さー」：低めでやわらか
-  const flow = G(0); chain(loop(noise, 0.8, 1.1), F('lowpass', 520), F('highpass', 90), flow, water);
-  const flowMod = G(0); chain(loop(sndWobble(ctx, 9, 0.6), 1), flowMod, flow.gain);
-  // ③ オーバーフローの塔に水が落ちる「ざー」と低い「ごー」
-  const rush = G(0); chain(loop(noise, 1, 2.3), F('bandpass', 1100, 0.6), rush, water);
-  const rushMod = G(0); chain(loop(sndWobble(ctx, 7, 3), 1), rushMod, rush.gain);
-  const rumble = G(0); chain(loop(noise, 0.5, 0.7), F('lowpass', 160), rumble, water);
-  // ④ ポンプのモーターのかすかなうなり（電気の周波数の2倍の100Hzと、その倍音）
+  const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -12; comp.ratio.value = 3.5; comp.attack.value = 0.006; comp.release.value = 0.25;
+  // 水中/部屋外のなめらか切替ローパス（1人称/2人称で自然にこもる）
+  const uwLP = F('lowpass', 18000, 0.65);
+  const master = G(1);
+  master.connect(uwLP); uwLP.connect(comp); comp.connect(dest);
+  // 温かい部屋の残響
+  const room = ctx.createConvolver(); room.buffer = sndRoom(ctx, 1.15, 3.6);
+  const roomG = G(0.18); chain(room, F('lowpass', 2800, 0.6), roomG, master);
+  const water = G(1); water.connect(master); water.connect(room);
+  const dry = G(1); dry.connect(master);
+  const sfx = G(1); sfx.connect(master); sfx.connect(room);
+  // ① 落ちる水（外掛け・上部）：硬い「しゃー」を削って、やわらかく立体的な「ちょろちょろ・とぽとぽ」
+  const fall = G(1); chain(fall, F('lowpass', 4100, 0.55), F('highpass', 110, 0.5), water); chain(fall, G(0.32), room);
+  const splash = G(0); chain(loop(noise, 1, 0), F('highpass', 240, 0.5), F('bandpass', 920, 0.55), splash, fall);
+  const splashMod = G(0); chain(loop(sndWobble(ctx, 7, 5.2), 1), splashMod, splash.gain);
+  // ② 水中の流れ（外部・オーバーフロー・水中視点で少し持ち上がる低域の「こー」）
+  const flow = G(0); chain(loop(noise, 0.72, 1.1), F('lowpass', 440, 0.6), F('highpass', 65, 0.5), flow, water);
+  const flowMod = G(0); chain(loop(sndWobble(ctx, 11, 0.45), 1), flowMod, flow.gain);
+  // ③ オーバーフローの落水音・低いうなり
+  const rush = G(0); chain(loop(noise, 0.92, 2.3), F('bandpass', 960, 0.55), rush, water);
+  const rushMod = G(0); chain(loop(sndWobble(ctx, 8, 2.8), 1), rushMod, rush.gain);
+  const rumble = G(0); chain(loop(noise, 0.48, 0.7), F('lowpass', 145, 0.7), rumble, water);
+  // ④ モーターの控えめなうなり（キャビネット越しのような丸い低音）
   const motor = G(0); motor.connect(dry);
-  for (const [f, a] of [[100, 1], [200, 0.55], [300, 0.25], [400, 0.12]]) { const o = ctx.createOscillator(); o.frequency.value = f * (1 + (Math.random() - 0.5) * 0.002); chain(o, G(a), motor); o.start(); }
-  // ⑤ エアーポンプの「ぶーん」：ゴムの膜がふるえる、ざらっとしたうなり
-  const buzz = G(0); { const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = 100; chain(o, F('lowpass', 420, 0.7), buzz, dry); o.start(); }
-  // ⑥ 窓の外の雨：こもった「ざー」
-  const rain = G(0); chain(loop(noise, 0.7, 3), F('lowpass', 1500), F('highpass', 200), rain, dry);
-  return { ctx, noise, master, water, dry, fall, splash, splashMod, flow, flowMod, rush, rushMod, rumble, motor, buzz, rain, st: {}, until: 0 };
+  for (const [f, a] of [[100, 0.9], [150, 0.14], [200, 0.28]]) {
+    const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = f * (1 + (Math.random() - 0.5) * 0.003);
+    chain(o, G(a), motor); o.start();
+  }
+  // ⑤ エアーポンプ：のこぎり波を廃止し、ゴム膜の柔らかい低周波うなり（ごく控えめに呼吸）
+  const buzz = G(0);
+  const buzzF = F('lowpass', 240, 0.85); chain(buzzF, buzz, dry);
+  for (const [f, tp, a] of [[50, 'sine', 0.45], [100, 'triangle', 0.65], [150, 'sine', 0.18], [200, 'triangle', 0.10]]) {
+    const o = ctx.createOscillator(); o.type = tp; o.frequency.value = f * (1 + (Math.random() - 0.5) * 0.004);
+    chain(o, G(a), buzzF); o.start();
+  }
+  const buzzMod = G(0); chain(loop(sndWobble(ctx, 6, 0.9), 1), buzzMod, buzz.gain);
+  // ⑥ 窓の外の雨（こもった温かい雨音）
+  const rain = G(0); chain(loop(noise, 0.68, 3.0), F('lowpass', 1350, 0.5), F('highpass', 170, 0.5), rain, dry);
+  return { ctx, noise, master, uwLP, roomG, water, dry, sfx, fall, splash, splashMod, flow, flowMod, rush, rushMod, rumble, motor, buzz, buzzMod, rain, st: {}, until: 0 };
 }
 
-// 泡がひとつ鳴る「ぴっ」：高さが少し上がりながら、すぐ消える
+// 泡がひとつ鳴る音（Minnaert風：非線形の上昇チャープ＋大〜中泡の微かな2倍音）
 function sndPing(N, t, f, amp, dur, up, pan, out, att) {
   const ctx = N.ctx, o = ctx.createOscillator(), g = ctx.createGain();
-  o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * up, t + dur);
-  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(amp, t + (att || 0.002)); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  o.connect(g); sndPan(N, g, pan).connect(out || N.water);
+  const a0 = att || 0.0025;
+  o.type = 'sine';
+  o.frequency.setValueAtTime(f, t);
+  // ちぎれ直後にすっと上がり、その後ゆるやかに落ち着く液体らしい曲線
+  o.frequency.exponentialRampToValueAtTime(f * (1 + (up - 1) * 0.72), t + dur * 0.42);
+  o.frequency.exponentialRampToValueAtTime(f * up, t + dur);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(amp, t + a0);
+  g.gain.exponentialRampToValueAtTime(amp * 0.28, t + dur * 0.48);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  const p = sndPan(N, g, pan); p.connect(out || N.water);
+  o.connect(g);
   o.start(t); o.stop(t + dur + 0.02);
+  // 中〜大きな泡はほんのり胴鳴りの第2倍音を足して生っぽく
+  if (f < 520 && amp > 0.008) {
+    const o2 = ctx.createOscillator(), g2 = ctx.createGain();
+    o2.type = 'sine';
+    o2.frequency.setValueAtTime(f * 2.02, t);
+    o2.frequency.exponentialRampToValueAtTime(f * up * 1.98, t + dur * 0.7);
+    g2.gain.setValueAtTime(0.0001, t);
+    g2.gain.exponentialRampToValueAtTime(amp * 0.13, t + a0);
+    g2.gain.exponentialRampToValueAtTime(0.0001, t + dur * 0.62);
+    o2.connect(g2); g2.connect(p);
+    o2.start(t); o2.stop(t + dur * 0.68 + 0.02);
+  }
 }
-// 短い「ぷつっ・しゃっ」：泡が水面ではじける・水がはねる・しずくが当たる
-function sndHiss(N, t, f, Q, amp, len, pan, out) {
+// 短い水しぶき・はじけ音（バンドパス＋穏やかな立ち上がりでトゲのない質感）
+function sndHiss(N, t, f, Q, amp, len, pan, out, att) {
   const ctx = N.ctx, s = ctx.createBufferSource(), b = ctx.createBiquadFilter(), g = ctx.createGain();
   s.buffer = N.noise; b.type = 'bandpass'; b.frequency.value = f; b.Q.value = Q;
-  g.gain.setValueAtTime(amp, t); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+  const a0 = Math.min(len * 0.3, att || 0.0018);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.linearRampToValueAtTime(amp, t + a0);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + len);
   s.connect(b); b.connect(g); sndPan(N, g, pan).connect(out || N.water);
-  s.start(t, Math.random() * 3, len + 0.03);
+  s.start(t, Math.random() * 4, len + 0.03);
 }
 function sndPan(N, node, pan) {
   if (!pan || !N.ctx.createStereoPanner) return node;
   const p = N.ctx.createStereoPanner(); p.pan.value = clamp(pan, -1, 1); node.connect(p); return p;
 }
 
-// 今の水槽から、鳴らす音の強さを決める
-function sndSource(t, gear) {
+// 今の水槽と視点から、鳴らす音のバランスを決める
+function sndSource(t, gear, povOverride) {
   const f = filterLook(t.filter), tk = TANKS[t.size], clean = clamp(1 - (t.dirt || 0) / 250, 0.2, 1);
-  const fallCm = Math.max(0.3, tk.h - 0.2 - (tk.h - 1.8) * t.lvl);   // 受け皿から水面までの高さ（draw.html と同じ）
+  const fallCm = Math.max(0.3, tk.h - 0.2 - (tk.h - 1.8) * t.lvl);
   const air = !!(gear && gear.air && t.airOn);
+  const pov = povOverride != null ? povOverride : ((typeof V360 !== 'undefined' && V360.on && V360.cam && V360.cam.pov) ? V360.cam.pov : 3);
+  const spread = clamp(tk.w / 60, 0.65, 1.35);
   return {
-    fall: f === 'hang' || f === 'top' ? clamp((fallCm - 0.6) / 5, 0.15, 1) * clean * (f === 'top' ? 1.2 : 1) : 0,
+    fall: f === 'hang' || f === 'top' ? clamp((fallCm - 0.6) / 5, 0.16, 1) * clean * (f === 'top' ? 1.18 : 1) : 0,
     top: f === 'top', canister: f === 'canister' ? clean : 0, sump: f === 'sump' ? clean : 0,
-    sponge: f === 'sponge' ? 1 : 0, air, motor: f === 'sponge' ? 0 : f === 'canister' ? 1.6 : f === 'sump' ? 2 : f === 'top' ? 1.3 : 0.9,
+    sponge: f === 'sponge' ? 1 : 0, air, motor: f === 'sponge' ? 0 : f === 'canister' ? 1.25 : f === 'sump' ? 1.65 : f === 'top' ? 1.05 : 0.72,
     big: clamp(Math.sqrt(tk.L / 30), 0.7, 1.6),
-    pan: f === 'hang' || f === 'top' ? -0.35 : f === 'sponge' ? 0.55 : 0.35,   // 器具のある側から聞こえる
-    rain: 0
+    pan: (f === 'hang' || f === 'top' ? -0.35 : f === 'sponge' ? 0.50 : 0.32) * Math.min(1, spread),
+    spread, pov, rain: 0
   };
 }
-// ざーっと続く音の大きさ
+// 連続音＋水中/部屋外の切替
 function sndLevels(N, s, now, on) {
-  const set = (node, v, tc) => node.gain.setTargetAtTime(on ? v : 0, now, tc || 0.5);
-  const sp = s.fall ? (0.016 + 0.04 * s.fall) * s.big : 0;
-  set(N.splash, sp); set(N.splashMod, sp * 0.45);
-  const fl = s.canister ? 0.022 * s.canister * s.big : s.sump ? 0.03 : s.fall ? 0.008 : s.sponge ? 0.005 : 0;
-  set(N.flow, fl); set(N.flowMod, fl * 0.35);
-  set(N.rush, s.sump ? 0.03 * s.sump : 0); set(N.rushMod, s.sump ? 0.012 : 0); set(N.rumble, s.sump ? 0.05 : 0);
-  set(N.motor, 0.0014 * s.motor);
-  set(N.buzz, s.air || s.sponge ? 0.0032 : 0);
-  set(N.rain, s.rain, 1);
+  const set = (node, v, tc) => node.gain.setTargetAtTime(on ? v : 0, now, tc || 0.45);
+  const uw1 = s.pov === 1, uw2 = s.pov === 2, uw = uw1 || uw2;
+  // 1人称はしっかり水中（680Hz）、2人称は少し明るい水中（1050Hz）、3人称は澄んだ室内（18000Hz）
+  N.uwLP.frequency.setTargetAtTime(uw1 ? 680 : uw2 ? 1050 : 18000, now, 0.22);
+  N.roomG.gain.setTargetAtTime(uw1 ? 0.08 : uw2 ? 0.12 : 0.18, now, 0.25);
+  const sp = s.fall ? (0.014 + 0.036 * s.fall) * s.big * (uw1 ? 0.62 : 1) : 0;
+  set(N.splash, sp); set(N.splashMod, sp * 0.42);
+  const baseFl = s.canister ? 0.042 * s.canister * s.big : s.sump ? 0.046 : s.fall ? 0.014 : s.sponge ? 0.013 : 0.008;
+  const fl = baseFl * (uw1 ? 2.1 : uw2 ? 1.55 : 1);
+  set(N.flow, fl); set(N.flowMod, fl * 0.38);
+  set(N.rush, s.sump ? 0.028 * s.sump : 0); set(N.rushMod, s.sump ? 0.011 : 0); set(N.rumble, s.sump ? 0.048 : 0);
+  set(N.motor, 0.0011 * s.motor * (uw ? 0.45 : 1));
+  const bz = (s.air || s.sponge) ? (uw ? 0.0009 : 0.0020) : 0;
+  set(N.buzz, bz); set(N.buzzMod, bz * 0.22);
+  set(N.rain, s.rain * (uw1 ? 0.22 : uw2 ? 0.45 : 1), 0.7);
 }
-// 泡・しぶき・しずくを1つずつ予約する（from〜to 秒）
+// 泡・しぶき・しずくを1つずつ予約
 function sndSchedule(N, s, from, to) {
-  const st = N.st, R = Math.random, P = s.pan;
+  const st = N.st, R = Math.random, P = s.pan, uw1 = s.pov === 1;
   const ev = (key, rate, fn) => {
     if (!(rate > 0)) { st[key] = 0; return; }
     let t = st[key];
@@ -20514,45 +20583,114 @@ function sndSchedule(N, s, from, to) {
     while (t < to) { fn(t); t += -Math.log(1 - R()) / rate; }
     st[key] = t;
   };
-  const sw = t => 0.55 + 0.25 * Math.sin(t * 2.1) * Math.sin(t * 0.37 + 1) + 0.2 * Math.sin(t * 7.3 + Math.sin(t * 1.7) * 2);   // 泡の数の波（ちょろちょろ、ときどき かたまって）
-  if (s.fall) {   // 落ちる水：「ちょろちょろ」「とぽとぽ」。泡の高さがはっきり上がると水らしく、まるく聞こえる
+  const sw = t => 0.56 + 0.24 * Math.sin(t * 2.0) * Math.sin(t * 0.39 + 1) + 0.20 * Math.sin(t * 6.8 + Math.sin(t * 1.5) * 1.8);
+  if (s.fall) {
     const F = s.fall, k = s.big, out = N.fall;
-    ev('fp', (26 + 40 * F) * k, t => {   // ちょろちょろ：中くらいの泡
+    ev('fp', (24 + 38 * F) * k, t => {
       if (R() > sw(t)) return;
-      const f = 480 * Math.pow(2, R() * 1.8);
-      sndPing(N, t, f, (0.006 + R() * 0.01) * (0.7 + F * 0.6), 0.018 + 18 / f, 1.6 + R() * 1.2, P + (R() - 0.5) * 0.5, out, 0.003);
+      const f = 430 * Math.pow(2, R() * 1.75);
+      sndPing(N, t, f, (0.006 + R() * 0.009) * (0.68 + F * 0.55), 0.022 + 20 / f, 1.55 + R() * 1.05, P + (R() - 0.5) * 0.48 * s.spread, out, 0.003);
     });
-    ev('fm', (7 + 8 * F) * k, t => sndPing(N, t, 170 + R() * 280, (0.014 + R() * 0.01) * (0.7 + F * 0.5), 0.07 + R() * 0.07, 1.5 + R() * 0.9, P + (R() - 0.5) * 0.3, out, 0.006));   // とぽとぽ：落ちたところの低めの泡
-    ev('fh', (6 + 10 * F) * k, t => sndPing(N, t, 1700 + R() * 1300, 0.003 + R() * 0.003, 0.012, 1.4 + R() * 0.6, P + (R() - 0.5) * 0.6, out));   // 小さな高い泡（少し）
-    ev('fs', (3 + 8 * F) * k, t => sndHiss(N, t, 1400 + R() * 2200, 1, (0.002 + R() * 0.004) * (0.5 + F), 0.01 + R() * 0.02, P + (R() - 0.5) * 0.4, out));   // はねる音（ごく小さく）
-    if (s.top) ev('td', 10, t => sndPing(N, t, 900 + R() * 1300, 0.006, 0.04, 2 + R() * 0.8, P + (R() - 0.5) * 0.6, out, 0.003));   // ろ過槽の穴からしたたる水「ぽつぽつ」
+    ev('fm', (7 + 9 * F) * k, t => sndPing(N, t, 155 + R() * 260, (0.015 + R() * 0.012) * (0.7 + F * 0.5), 0.075 + R() * 0.07, 1.48 + R() * 0.85, P + (R() - 0.5) * 0.30 * s.spread, out, 0.0055));
+    ev('fh', (5 + 9 * F) * k, t => sndPing(N, t, 1550 + R() * 1200, 0.0028 + R() * 0.0026, 0.014, 1.38 + R() * 0.55, P + (R() - 0.5) * 0.56 * s.spread, out));
+    ev('fs', (3 + 7 * F) * k, t => sndHiss(N, t, 1250 + R() * 2000, 1.05, (0.0024 + R() * 0.004) * (0.5 + F), 0.012 + R() * 0.022, P + (R() - 0.5) * 0.42 * s.spread, out));
+    if (s.top) ev('td', 9, t => sndPing(N, t, 820 + R() * 1150, 0.0065, 0.044, 1.85 + R() * 0.75, P + (R() - 0.5) * 0.55, out, 0.0035));
   }
-  if (s.canister) ev('cp', 1.2, t => sndPing(N, t, 600 + R() * 900, 0.003, 0.02, 1.3, P));   // 水面が少しゆれる
+  if (s.canister) {
+    // 外部は静かで上質。水中視点だとわずかな水面の呼吸音と微小気泡が聞こえる
+    ev('cp', uw1 ? 4.2 : 1.4, t => sndPing(N, t, (uw1 ? 260 : 520) + R() * 780, uw1 ? 0.0055 : 0.0032, uw1 ? 0.042 : 0.024, 1.32, P + (R() - 0.5) * 0.4));
+  }
   if (s.sump) {
-    ev('sg', 0.35, t => {   // 「ごぼごぼ」：塔の中で空気がまきこまれる
+    ev('sg', 0.35, t => {
       const m = 3 + Math.floor(R() * 5);
       let u = t;
-      for (let i = 0; i < m; i++) { sndPing(N, u, 120 + R() * 180, 0.02 + R() * 0.015, 0.08 + R() * 0.08, 1.25 + R() * 0.25, P); u += 0.06 + R() * 0.09; }
+      for (let i = 0; i < m; i++) { sndPing(N, u, 115 + R() * 165, 0.022 + R() * 0.014, 0.085 + R() * 0.075, 1.24 + R() * 0.24, P); u += 0.065 + R() * 0.09; }
     });
-    ev('sp', 25, t => sndPing(N, t, 500 + R() * 1500, 0.003, 0.02, 1.3, P + (R() - 0.5) * 0.3));
+    ev('sp', 22, t => sndPing(N, t, 460 + R() * 1350, 0.0032, 0.022, 1.32, P + (R() - 0.5) * 0.3));
   }
-  if (s.sponge) ev('sb', 5, t => {   // 大きな泡が上がってはじける「ぽこっ」
-    sndPing(N, t, 170 + R() * 210, 0.04, 0.07 + R() * 0.05, 1.4, P);
-    sndHiss(N, t + 0.01, 1200 + R() * 1600, 0.9, 0.018, 0.02 + R() * 0.03, P);
-    if (R() < 0.5) sndPing(N, t + 0.02 + R() * 0.05, 700 + R() * 900, 0.01, 0.02, 1.3, P);
+  if (s.sponge) ev('sb', 5.2, t => {
+    sndPing(N, t, 155 + R() * 200, 0.038, 0.078 + R() * 0.048, 1.42, P + (R() - 0.5) * 0.14);
+    sndHiss(N, t + 0.012, 1050 + R() * 1450, 0.95, 0.016, 0.022 + R() * 0.028, P);
+    if (R() < 0.55) sndPing(N, t + 0.022 + R() * 0.05, 620 + R() * 880, 0.009, 0.024, 1.32, P);
   });
-  if (s.air) {   // エアーストーン：細かい泡が水面ではじける「しゅわしゅわ」
-    ev('ac', 55, t => sndHiss(N, t, 2500 + R() * 5000, 1.5, 0.003 + R() * 0.005, 0.003 + R() * 0.006, -0.7 + (R() - 0.5) * 0.3));
-    ev('ap', 18, t => sndPing(N, t, 900 + R() * 1700, 0.003 + R() * 0.003, 0.015, 1.3, -0.7));
-    ev('ab', 2.5, t => sndPing(N, t, 300 + R() * 350, 0.008, 0.05, 1.4, -0.7));
+  if (s.air) {
+    const aMul = uw1 ? 1.35 : 1;
+    ev('ac', 48, t => sndHiss(N, t, 2200 + R() * 4200, 1.35, (0.0028 + R() * 0.0044) * aMul, 0.004 + R() * 0.007, -0.68 + (R() - 0.5) * 0.3));
+    ev('ap', 19, t => sndPing(N, t, 820 + R() * 1550, (0.0032 + R() * 0.0032) * aMul, 0.018, 1.34, -0.68 + (R() - 0.5) * 0.25));
+    ev('ab', 3.0, t => sndPing(N, t, 260 + R() * 340, 0.0085 * aMul, 0.056, 1.44, -0.68));
   }
-  if (s.rain) ev('rd', s.rain > 0.03 ? 14 : 6, t => sndHiss(N, t, 3000 + R() * 2000, 2, 0.003, 0.006, (R() - 0.5) * 1.6, N.dry));   // 窓に当たる雨つぶ
+  if (s.rain && !uw1) {
+    ev('rd', s.rain > 0.03 ? 13 : 5.5, t => {
+      const p = (R() - 0.5) * 1.65;
+      sndHiss(N, t, 1800 + R() * 1900, 2.2, 0.0028, 0.009 + R() * 0.008, p, N.dry, 0.0012);
+      if (R() < 0.32) sndPing(N, t, 1400 + R() * 1200, 0.0016, 0.016, 1.18, p, N.dry);
+    });
+  }
 }
-// ヒーターの「カチッ」
+// ヒーターの「カチッ」（サーモスタットの乾いた小さな接点音）
 function sndClick(N, t) {
-  sndHiss(N, t, 3200, 2.5, 0.02, 0.006, 0.6, N.dry);
-  sndPing(N, t, 1400, 0.006, 0.012, 0.9, 0.6, N.dry);
+  sndHiss(N, t, 2900, 2.6, 0.018, 0.006, 0.55, N.dry);
+  sndPing(N, t, 1320, 0.0055, 0.011, 0.88, 0.55, N.dry);
 }
+
+// さりげない操作音（手ざわり音：feed / water / clean / scrape / net / drop）
+window.sndFX = function (kind, opt) {
+  if (!SND.on || !SND.ctx || !SND.nodes || SND.ctx.state !== 'running') return;
+  const N = SND.nodes, ctx = SND.ctx, now = ctx.currentTime, R = Math.random;
+  opt = opt || {};
+  if (kind === 'scrape') {
+    if (performance.now() - SND.lastScrape < 95) return;
+    SND.lastScrape = performance.now();
+    // ガラスの上を刃がすべる淡い「さっ」
+    const pan = clamp((opt.pan || 0), -0.8, 0.8);
+    sndHiss(N, now, 1650 + R() * 650, 2.4, 0.014, 0.065, pan, N.sfx, 0.012);
+    return;
+  }
+  if (kind === 'feed') {
+    // ぱらぱらと水面に落ちて「ぷく・ちょん」
+    sndHiss(N, now, 2800, 1.6, 0.012, 0.045, 0, N.sfx, 0.004);
+    for (let i = 0; i < 5; i++) {
+      const dt = 0.04 + i * 0.055 + R() * 0.03;
+      sndPing(N, now + dt, 580 + R() * 680, 0.011 + R() * 0.006, 0.038 + R() * 0.02, 1.65 + R() * 0.45, (R() - 0.5) * 0.65, N.sfx, 0.003);
+    }
+    return;
+  }
+  if (kind === 'drop') {
+    // 薬やバクテリアの「ぽとん・ぽとん」
+    for (let i = 0; i < 2; i++) {
+      const dt = i * 0.16;
+      sndPing(N, now + dt, 420 + i * 95 + R() * 60, 0.020, 0.075, 1.85, (R() - 0.5) * 0.3, N.sfx, 0.003);
+      sndHiss(N, now + dt + 0.01, 1400, 1.3, 0.008, 0.024, 0, N.sfx);
+    }
+    return;
+  }
+  if (kind === 'water') {
+    // 水かえ：やさしい注水のふくらみ＋あぶく
+    const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+    s.buffer = N.noise; f.type = 'bandpass'; f.frequency.setValueAtTime(520, now); f.frequency.exponentialRampToValueAtTime(980, now + 0.7); f.frequency.exponentialRampToValueAtTime(640, now + 1.6); f.Q.value = 0.75;
+    g.gain.setValueAtTime(0.0001, now); g.gain.linearRampToValueAtTime(0.068, now + 0.25); g.gain.setTargetAtTime(0.0001, now + 1.1, 0.28);
+    s.connect(f); f.connect(g); g.connect(N.sfx); s.start(now, R() * 2, 1.85);
+    for (let i = 0; i < 10; i++) {
+      const dt = 0.12 + R() * 1.25;
+      sndPing(N, now + dt, 220 + R() * 520, 0.014 + R() * 0.010, 0.045 + R() * 0.04, 1.55 + R() * 0.6, (R() - 0.5) * 0.75, N.sfx, 0.004);
+    }
+    return;
+  }
+  if (kind === 'clean') {
+    // ろ過そうじ：水の中をじゃぶっ＋泡
+    const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+    s.buffer = N.noise; f.type = 'bandpass'; f.frequency.setValueAtTime(420, now); f.frequency.exponentialRampToValueAtTime(760, now + 0.3); f.Q.value = 0.85;
+    g.gain.setValueAtTime(0.0001, now); g.gain.linearRampToValueAtTime(0.052, now + 0.08); g.gain.exponentialRampToValueAtTime(0.0001, now + 0.65);
+    s.connect(f); f.connect(g); g.connect(N.sfx); s.start(now, R() * 2, 0.7);
+    for (let i = 0; i < 5; i++) sndPing(N, now + 0.05 + i * 0.08, 280 + R() * 380, 0.016, 0.052, 1.5, (R() - 0.5) * 0.5, N.sfx, 0.004);
+    return;
+  }
+  if (kind === 'net') {
+    // 網で水を切る柔らかい「すっ・ぽちゃ」
+    sndHiss(N, now, 620, 1.1, 0.032, 0.24, 0, N.sfx, 0.045);
+    sndPing(N, now + 0.09, 260 + R() * 140, 0.012, 0.055, 1.45, 0, N.sfx, 0.006);
+  }
+};
 
 function soundStart() {
   if (SND.ctx || !SND.on) return;
@@ -20568,13 +20706,14 @@ function soundTick() {
   const t = S.tank, N = SND.nodes, now = SND.ctx.currentTime;
   const s = sndSource(t, S.gear);
   const w = wxNow(gameNow()), k = weatherInfo(w.code).kind;
-  s.rain = ['rain', 'heavy', 'storm', 'drizzle'].includes(k) ? (k === 'heavy' || k === 'storm' ? 0.05 : 0.025) : 0;
+  s.rain = ['rain', 'heavy', 'storm', 'drizzle'].includes(k) ? (k === 'heavy' || k === 'storm' ? 0.048 : 0.024) : 0;
   SND.src = s;
   sndLevels(N, s, now, SND.on);
-  // ヒーターが入る・切れるとき「カチッ」（水槽を切りかえたときは鳴らさない）
+  // ヒーターが入る・切れるとき「カチッ」（水槽切替時は鳴らさない）
   const heating = t.T < t.set - 0.15 && t.lvl > 0.62 && !(S.elec && S.elec.bal <= 0);
   if (SND.on && SND.heatTank === t && SND.heat !== null && heating !== SND.heat) sndClick(N, now + 0.05);
   SND.heat = heating; SND.heatTank = t;
+  SND.lastPov = s.pov;
 }
 function soundEvents() {
   const ctx = SND.ctx;
@@ -20590,29 +20729,34 @@ function toggleSound() {
   soundTick(); renderSoundBtn();
 }
 function renderSoundBtn() { const b = document.getElementById('snd-btn'); if (b) b.textContent = SND.on ? '🔊' : '🔇'; }
-// 見本の音を wav にする（確かめ用）：sndSample('hang', 8, { lvl: 0.85, air: true }) → Blob
+// 見本の音を wav にする（確かめ用）：sndSample('hang', 6, { lvl: 0.85, air: true, pov: 3 })
 async function sndSample(filter, sec, o) {
   o = o || {};
-  const sr = 44100, ctx = new OfflineAudioContext(2, sr * (sec || 8), sr);
+  const sr = 44100, ctx = new OfflineAudioContext(2, sr * (sec || 6), sr);
   const N = sndBuild(ctx, ctx.destination);
-  const t = { filter, size: o.size || 't45', lvl: o.lvl == null ? 1 : o.lvl, dirt: o.dirt || 0, airOn: !!o.air };
-  const s = sndSource(t, { air: !!o.air });
+  const t = { filter, size: o.size || 't60', lvl: o.lvl == null ? 1 : o.lvl, dirt: o.dirt || 0, airOn: !!o.air };
+  const s = sndSource(t, { air: !!o.air }, o.pov == null ? 3 : o.pov);
   s.rain = o.rain || 0;
   sndLevels(N, s, 0, true);
   N.master.gain.value = SND_VOL;
-  sndSchedule(N, s, 0, sec || 8);
+  sndSchedule(N, s, 0, sec || 6);
   const buf = await ctx.startRendering();
   const n = buf.length, a = new DataView(new ArrayBuffer(44 + n * 4));
   const W = (p, str) => { for (let i = 0; i < str.length; i++) a.setUint8(p + i, str.charCodeAt(i)); };
   W(0, 'RIFF'); a.setUint32(4, 36 + n * 4, true); W(8, 'WAVE'); W(12, 'fmt '); a.setUint32(16, 16, true); a.setUint16(20, 1, true); a.setUint16(22, 2, true);
   a.setUint32(24, sr, true); a.setUint32(28, sr * 4, true); a.setUint16(32, 4, true); a.setUint16(34, 16, true); W(36, 'data'); a.setUint32(40, n * 4, true);
   const L = buf.getChannelData(0), Rr = buf.getChannelData(1);
-  let sum = 0, pk = 0;
-  for (let i = 0; i < n; i++) { for (const [ch, v] of [[0, L[i]], [1, Rr[i]]]) a.setInt16(44 + i * 4 + ch * 2, clamp(v, -1, 1) * 32767, true); sum += L[i] * L[i] + Rr[i] * Rr[i]; pk = Math.max(pk, Math.abs(L[i]), Math.abs(Rr[i])); }
-  return { blob: new Blob([a], { type: 'audio/wav' }), db: 10 * Math.log10(sum / (2 * n) + 1e-12), peak: 20 * Math.log10(pk + 1e-12) };
+  let sum = 0, pk = 0, clip = 0;
+  for (let i = 0; i < n; i++) {
+    for (const [ch, v] of [[0, L[i]], [1, Rr[i]]]) {
+      if (Math.abs(v) > 0.999) clip++;
+      a.setInt16(44 + i * 4 + ch * 2, clamp(v, -1, 1) * 32767, true);
+    }
+    sum += L[i] * L[i] + Rr[i] * Rr[i]; pk = Math.max(pk, Math.abs(L[i]), Math.abs(Rr[i]));
+  }
+  return { blob: new Blob([a], { type: 'audio/wav' }), db: 10 * Math.log10(sum / (2 * n) + 1e-12), peak: 20 * Math.log10(pk + 1e-12), clip };
 }
 document.addEventListener('pointerdown', () => { soundStart(); if (SND.ctx && SND.ctx.state === 'suspended') SND.ctx.resume(); }, { once: false, passive: true });
-// ほかのアプリに切りかえたら止める（電池のため）
 document.addEventListener('visibilitychange', () => {
   if (!SND.ctx) return;
   if (document.hidden) SND.ctx.suspend(); else if (SND.on) SND.ctx.resume();
