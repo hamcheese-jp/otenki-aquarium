@@ -151,9 +151,9 @@
   #start-screen { display: none; position: fixed; inset: 0; z-index: 30; background: linear-gradient(180deg, rgba(6,18,24,0.28), rgba(5,12,18,0.58)); overflow-y: auto; }
   #start-screen .inner { max-width: 420px; margin: 0 auto; padding: 40px 18px; }
   #start-screen .card { background: rgba(12,30,38,0.76); border-color: rgba(150,225,238,0.24); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); box-shadow: 0 8px 28px rgba(0,0,0,0.32); }
-  body.intro #app { max-width: none; }
-  body.intro #topbar, body.intro #status, body.intro #actions, body.intro #menu, body.intro #view-btns, body.intro #advice, body.intro #tank-tabs, body.intro #app-hint, body.intro #mode-bar { display: none !important; }
-  body.intro #scene-wrap { flex: 1; height: 100dvh; }
+  #opening-vid { display: none; position: fixed; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 25; background: #071014; pointer-events: none; }
+  body.intro #opening-vid { display: block; }
+  body.intro #app { opacity: 0; pointer-events: none; }
   #app-hint { display: none; position: absolute; left: 8px; top: 44px; z-index: 6; align-items: center; height: 28px; border-radius: 99px; background: rgba(42,143,168,0.92); color: #fff; font-size: 12px; font-weight: 900; box-shadow: 0 2px 6px rgba(0,0,0,0.3); }
   #app-hint span { padding: 0 6px 0 12px; cursor: pointer; line-height: 28px; }
   #app-hint b { width: 26px; height: 28px; line-height: 28px; text-align: center; opacity: 0.8; cursor: pointer; border-left: 1px solid rgba(255,255,255,0.35); }
@@ -227,6 +227,7 @@
 </div>
 <button id="admin-fab" onclick="openAdmin()">🛠️</button>
 <div id="modal" class="modal" onclick="if (event.target === this) closeModal()"><div class="sheet" id="modal-body"></div></div>
+<video id="opening-vid" autoplay muted loop playsinline preload="auto" aria-hidden="true"></video>
 <div id="loading"><div class="ld-inner">
   <div class="ld-ring"></div>
   <div class="logo">おてんきアクアリウム</div>
@@ -17168,7 +17169,7 @@ window.v360auto = function () { V360.cam.auto = !V360.cam.auto; V360.cam.idle = 
 // ============================================================================
 // game.html：セーブ・時計・天気・画面・手入れ・お店・魚の一覧・図鑑・設定・コイン連携・起動
 // ============================================================================
-const GAME_VERSION = 'v0.18.0';
+const GAME_VERSION = 'v0.18.1';
 const GAME_TITLE = 'おてんきアクアリウム';
 const SAVE_KEY = 'aqua_save';
 const ID_KEY = 'aqua_id';
@@ -17271,7 +17272,7 @@ function myId() {
 }
 let cloudTimer = null;
 function save() {
-  if (!S || (typeof DEMO_SAVE !== 'undefined' && S === DEMO_SAVE)) return;
+  if (!S) return;
   if (typeof TEST !== 'undefined' && TEST.on) return;
   S.savedAt = gameNow();
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) {}
@@ -17293,32 +17294,25 @@ function loadLocal() { try { const j = localStorage.getItem(SAVE_KEY); return j 
 // ---------------------------------------------------------------------------
 // 起動
 // ---------------------------------------------------------------------------
-// オープニング用の見本水槽（セーブには一切さわらず、起動中とタイトル画面の背景に本物の水槽を映す）
-let DEMO_SAVE = null, DEMO_DAY_MS = new Date('2026-12-22T12:00:00+09:00').getTime();
-function ensureDemoTank() {
-  if (DEMO_SAVE) return DEMO_SAVE;
-  const s = newSave('demo', 'tokyo');
-  s.room = 'std'; s.gear.air = true; s.gear.lid = false;
-  const tk = makeTank('t60', 0, false);
-  tk.sub = 'oiso'; tk.filter = 'canister'; tk.back = 'mist'; tk.lightMode = 'on'; tk.lightCol = 'rgb'; tk.airOn = true;
-  tk.T = 25; tk.set = 25; tk.cloud = 0.04; tk.tannin = 0.14;
-  tk.fish = [['neon','m'],['neon','m'],['neon','f'],['neon','m'],['neon','f'],['neon','m'],['guppy','m'],['guppy','m'],['guppy','f'],['rummy','m'],['rummy','f'],['angel','m'],['oto','m']].map(([sp, sx], i) => {
-    const f = makeFish(sp, sx); f.id = 9001 + i; f.hp = 100; f.stress = 0; return f;
-  });
-  s.tank = tk; s.tanks = [tk];
-  return DEMO_SAVE = s;
+// オープニング背景：固定ループ動画（web/opening.mp4 314KB＋poster 45KB。起動負荷ゼロでなめらか再生）
+function openingVidShow() {
+  document.body.classList.add('intro');
+  const v = document.getElementById('opening-vid');
+  if (!v || v.getAttribute('src')) return;
+  const base = (typeof SERVER_BOOT !== 'undefined' && SERVER_BOOT.web) ? SERVER_BOOT.web : '';
+  v.poster = base + 'opening_poster.jpg?v=687276';
+  v.src = base + 'opening.mp4?v=3368f4';
+  const p = v.play && v.play(); if (p && p.catch) p.catch(() => {});
 }
-function clearDemoTank() {
-  if (!DEMO_SAVE) return;
-  DEMO_SAVE = null; G = null; SCENE_LAYOUT = null; ANIM.clear(); FOOD = []; BUBBLES = [];
-  if (typeof MOTES !== 'undefined') MOTES.length = 0;
-  VIEW.zoom = VIEW.zoomTo = 1;
+function openingVidHide() {
   document.body.classList.remove('intro');
+  const v = document.getElementById('opening-vid');
+  if (!v) return;
+  try { v.pause(); v.removeAttribute('src'); v.load(); } catch (e) {}
 }
 async function bootGame() {
-  document.body.classList.add('intro');
+  openingVidShow();
   setupCanvas();
-  ensureDemoTank();
   requestAnimationFrame(renderLoop);
   try { const t0 = Date.now(); const st = await srv('getServerTime'); serverOffset = st - (t0 + Date.now()) / 2; } catch (e) {}
   if (SERVER_BOOT.id && SERVER_BOOT.id !== localStorage.getItem(ID_KEY)) {
@@ -17362,7 +17356,7 @@ function showGoWeb() {
   const url = SERVER_BOOT.web + (S ? '?id=' + encodeURIComponent(myId()) : '');
   const el = document.getElementById('loading');
   clearTimeout(ldTimer);
-  document.body.classList.add('intro');
+  openingVidShow();
   el.classList.remove('hide'); el.style.display = 'flex';
   el.querySelector('.ld-inner').innerHTML = `<div class="logo">おてんきアクアリウム<small>あなたの街の本物の気温と時間で、熱帯魚を育てる</small></div>
     <a class="go-web" href="${url}" target="_top">▶ ${S ? 'つづきから はじめる' : 'はじめる'}</a>
@@ -17389,7 +17383,7 @@ function ldHide() {
 let started = false;
 async function startPlaying(showRep) {
   document.getElementById('start-screen').style.display = 'none';
-  clearDemoTank();
+  openingVidHide();
   if (REFIT) REFIT();
   ldShow(`📍 ${regionName(S.region)}の天気を読み込んでいます…`);
   renderAll();
@@ -17957,27 +17951,7 @@ function renderLoop(ts) {
   const [k, ex, ey] = viewMatrix();
   cg.setTransform(1, 0, 0, 1, 0, 0);
   cg.fillStyle = '#0b0f12'; cg.fillRect(0, 0, cv.width, cv.height);
-  if (!S) {
-    // オープニング背景：本物の水槽をゆったり映す（セーブ S は一切変更しない）
-    const dSave = ensureDemoTank();
-    const t = dSave.tank, oldS = S, oldNow = gameNow;
-    S = dSave; gameNow = () => DEMO_DAY_MS;
-    try {
-      if (!G || G.LW !== LW || G.LH !== LH || G.size !== t.size) { G = makeGeom(t, LW, LH); G.size = t.size; G.seed = t.seed; G.lvl = t.lvl; SCENE_LAYOUT = makeLayout(t, G); }
-      const light = 1;
-      updateSwim(t, G, dt, ts, light);
-      updateBubbles(t, G, dt, ts, true, light);
-      updateMotes(t, G, dt, ts);
-      const z = 1.07 + Math.sin(ts / 6800) * 0.045;
-      const dx = Math.sin(ts / 9200) * (G.TW * 0.04);
-      VIEW.zoom = VIEW.zoomTo = z; VIEW.cx = LW / 2 + dx; VIEW.cy = G.TY0 + G.TH * 0.50; clampView();
-      const [dk, dex, dey] = viewMatrix();
-      cg.setTransform(dk, 0, 0, dk, dex, dey);
-      drawScene(cg, t, { now: ts, ms: DEMO_DAY_MS, res: clamp(Math.round(dk * 2) / 2, 1, 2), W: LW, H: LH });
-      if (typeof colorLightDraw === 'function') colorLightDraw(cg, t, 1, false);
-    } finally { S = oldS; gameNow = oldNow; }
-    return;
-  }
+  if (!S) return;
   // 配信モードは背景の細かさを固定（拡大のたびに背景を描き直して止まらないように）。寄って映すので、寄ったぶん細かく
   const res = liveOn ? liveRes() : GESTURE || Math.abs(VIEW.zoomTo - VIEW.zoom) > 0.01 ? LAST_RES : clamp(Math.round(k * 2) / 2, 1, 3);
   LAST_RES = res;
