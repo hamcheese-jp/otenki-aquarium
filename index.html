@@ -17315,7 +17315,7 @@ window.v360auto = function () { V360.cam.auto = !V360.cam.auto; V360.cam.idle = 
 // ============================================================================
 // game.html：セーブ・時計・天気・画面・手入れ・お店・魚の一覧・図鑑・設定・コイン連携・起動
 // ============================================================================
-const GAME_VERSION = 'v0.20.0';
+const GAME_VERSION = 'v0.20.1';
 const GAME_TITLE = 'おてんきアクアリウム';
 const SAVE_KEY = 'aqua_save';
 const ID_KEY = 'aqua_id';
@@ -17440,14 +17440,14 @@ function loadLocal() { try { const j = localStorage.getItem(SAVE_KEY); return j 
 // ---------------------------------------------------------------------------
 // 起動
 // ---------------------------------------------------------------------------
-// オープニング背景：固定ループ動画（web/opening.mp4 314KB＋poster 45KB。起動負荷ゼロでなめらか再生）
+// オープニング背景：Google Flow（Veo 3.1）生成のシームレスループ動画（web/opening.mp4 705KB・960x540・24fps・無音＋poster 93KB。CC BY 0件）
 function openingVidShow() {
   document.body.classList.add('intro');
   const v = document.getElementById('opening-vid');
   if (!v || v.getAttribute('src')) return;
   const base = (typeof SERVER_BOOT !== 'undefined' && SERVER_BOOT.web) ? SERVER_BOOT.web : '';
-  v.poster = base + 'opening_poster.jpg?v=687276';
-  v.src = base + 'opening.mp4?v=3368f4';
+  v.poster = base + 'opening_poster.jpg?v=750d79';
+  v.src = base + 'opening.mp4?v=cfb87f';
   const p = v.play && v.play(); if (p && p.catch) p.catch(() => {});
 }
 function openingVidHide() {
