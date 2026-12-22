@@ -12676,11 +12676,11 @@ const P3 = { on: true, bad: false, base: 'plant/', small: false, im: {}, ld: {},
     if (k === 'grain') this.grain = p3grains(i);
     this.im[k] = i;
   } };
-P3.AT = [2048,1984]; P3.R = {"clump":[0,0,496,576,0.5806,51.6,61.5,28.9],"anubias0":[512,0,496,320,0.2922,57.3,85.2,43.2],"anubias1":[1024,0,496,320,0.2775,54.1,81.8,41.2],"anubias2":[1536,0,496,320,0.2819,51,79.3,36.6],"sword0":[0,592,1008,256,0.1322,94.8,128.8,42.5],"sword1":[1024,592,1008,256,0.1799,81.7,111.6,42.9],"sword2":[0,864,1008,256,0.1356,89.6,122.7,43.5],"sword3":[1024,864,1008,256,0.1214,97.5,131.7,43.8],"moss0":[0,1136,304,192,0.3158,60.4,71.3,32.5],"moss1":[320,1136,304,192,0.3158,58.4,70,28.8],"moss2":[640,1136,304,192,0.3158,58.7,72.4,35],"moss3":[960,1136,304,192,0.3158,57.8,69.6,30.2],"fern0":[0,1344,1008,160,0.0886,58.1,82.1,10.8],"fern1":[1024,1344,1008,160,0.0761,142.9,167.1,19.6],"fern2":[0,1520,1008,160,0.0894,146.6,190.1,14.9],"fern3":[1024,1520,1008,160,0.057,150,177.1,36.7],"vallis":[0,1696,1008,160,0.1462,37.5,50.3,8.4],"carpet0":[1024,1696,152,160,0.5392,135.8,155.6,77.1],"carpet1":[1192,1696,152,160,0.5053,99.8,120.1,31.1],"carpet2":[1360,1696,152,160,0.3954,132.8,152.1,66.1],"rotala0":[1528,1696,240,64,0.1874,157.5,120.1,109.5],"rotala1":[1784,1696,240,64,0.1051,190.5,156.1,143.3],"rotala2":[0,1872,240,64,0.0936,180.5,123.2,117],"rotala3":[256,1872,240,64,0.1203,204.3,140.5,132.9],"rotala4":[512,1872,240,64,0.1298,130.3,57.9,91.1]}; P3.cells = Object.keys(P3.R);
-P3.ST = {"seiryu":[0,0,1024,1024],"lime":[1024,0,1024,1024],"lava":[0,1024,512,512],"scoria":[512,1024,512,512],"peb0":[1024,1024,256,256],"peb1":[1280,1024,256,256],"peb2":[1536,1024,256,256],"peb3":[1792,1024,256,256],"peb4":[1024,1280,256,256],"peb5":[1280,1280,256,256],"peb6":[1536,1280,256,256],"peb7":[1792,1280,256,256],"peb8":[0,1536,256,256],"peb9":[256,1536,256,256],"peb10":[512,1536,256,256],"peb11":[768,1536,256,256],"peb12":[1024,1536,256,256],"peb13":[1280,1536,256,256],"peb14":[1536,1536,256,256],"peb15":[1792,1536,256,256]}; P3.GR = [[0.68,123,137,148],[0.63,137,159,180],[0.81,129,141,146],[0.65,103,111,116],[0.78,112,124,135],[0.73,99,108,115],[0.46,103,118,133],[0.84,119,128,127],[0.61,126,137,147],[0.78,166,173,178],[0.54,86,97,105],[0.81,100,111,120],[0.89,144,164,181],[0.7,104,115,124],[0.58,147,164,178],[0.57,93,97,97],[0.62,132,136,138],[0.78,115,129,142],[0.6,133,136,132],[0.65,126,137,147],[0.89,112,119,124],[0.63,132,145,155],[0.5,112,130,146],[0.82,133,144,153],[0.76,111,130,148],[0.62,122,133,144],[0.62,119,129,138],[0.55,109,125,135],[0.79,101,119,131],[0.8,114,122,132],[0.71,109,111,111],[0.73,147,163,178],[0.75,120,140,156],[0.72,87,93,98],[0.47,113,136,157],[0.65,103,116,126],[0.79,106,115,124],[0.78,140,163,179],[0.73,124,122,113],[0.69,115,128,141],[0.72,107,111,121],[0.75,132,148,161],[0.49,115,131,144],[0.91,161,176,191],[0.93,116,132,147],[0.53,98,101,102],[0.71,115,131,143],[0.53,111,123,134],[0.59,132,149,165],[0.87,135,152,166],[0.84,70,83,98],[0.76,127,145,164],[0.5,96,106,111],[0.88,94,108,117],[0.5,119,131,135],[0.84,116,124,127],[0.57,123,129,130],[0.45,120,128,129],[0.63,112,117,120],[0.64,129,139,147],[0.65,130,141,153],[0.76,108,122,133],[0.74,121,124,124],[0.68,107,117,128],[0.86,109,118,128],[0.85,131,143,156],[0.7,142,158,174],[0.6,87,92,90],[0.58,143,152,154],[0.87,123,137,148],[0.51,107,115,120],[0.69,119,124,121],[0.66,127,145,161],[0.69,131,148,164],[0.51,124,137,147],[0.91,85,94,103],[0.63,116,131,146],[0.82,114,124,133],[0.55,130,152,167],[0.61,129,140,152],[0.52,106,116,127],[0.56,123,137,150],[0.6,149,164,176],[0.68,98,109,121],[0.68,104,122,135],[0.62,112,125,136],[0.84,96,109,121],[0.76,89,102,109],[0.55,122,130,130],[0.67,119,130,140],[0.85,108,127,144],[0.56,108,115,121],[0.53,105,120,137],[0.78,116,126,131],[0.95,97,104,109],[0.62,125,131,130]];
-P3.ver = {"leaf":"fc770b40","wood":"d4e7fbfb","stone":"d2a659f5","grain":"caa10c74"};
+P3.AT = [2048,1984]; P3.R = {"clump":[0,0,496,576,0.5806,51.6,61.5,28.9],"anubias0":[512,0,496,320,0.2922,57.3,85.2,43.2],"anubias1":[1024,0,496,320,0.2775,54.1,81.8,41.2],"anubias2":[1536,0,496,320,0.2819,51,79.3,36.6],"sword0":[0,592,1008,256,0.132,94.8,128.8,42.5],"sword1":[1024,592,1008,256,0.1799,81.7,111.6,42.9],"sword2":[0,864,1008,256,0.1356,89.6,122.7,43.5],"sword3":[1024,864,1008,256,0.121,97.5,131.7,43.8],"moss0":[0,1136,304,192,0.3158,60.4,71.3,32.5],"moss1":[320,1136,304,192,0.3158,58.4,70,28.8],"moss2":[640,1136,304,192,0.3158,58.7,72.4,35],"moss3":[960,1136,304,192,0.3158,57.8,69.6,30.2],"fern0":[0,1344,1008,160,0.095,73.2,102.6,35.4],"fern1":[1024,1344,1008,160,0.0941,71.7,100.6,35.8],"fern2":[0,1520,1008,160,0.1117,65.8,94.1,35.9],"fern3":[1024,1520,1008,160,0.1033,65.8,93.5,36.1],"vallis":[0,1696,1008,160,0.0341,136.6,159.1,38.9],"carpet0":[1024,1696,152,160,0.452,122.8,159.6,55.7],"carpet1":[1192,1696,152,160,0.4787,120.9,157.3,48.3],"carpet2":[1360,1696,152,160,0.4418,110,147,41.4],"rotala0":[1528,1696,240,64,0.239,155.1,178.9,48.8],"rotala1":[1784,1696,240,64,0.2135,163.9,171.2,75.4],"rotala2":[0,1872,240,64,0.2089,140.1,137.1,47.8],"rotala3":[256,1872,240,64,0.191,194.3,121.3,108.9],"rotala4":[512,1872,240,64,0.2006,154.4,91.1,49.6]}; P3.cells = Object.keys(P3.R);
+P3.ST = {"seiryu":[0,0,1024,1024],"lime":[1024,0,1024,1024],"lava":[0,1024,512,512],"scoria":[512,1024,512,512],"peb0":[1024,1024,256,256],"peb1":[1280,1024,256,256],"peb2":[1536,1024,256,256],"peb3":[1792,1024,256,256],"peb4":[1024,1280,256,256],"peb5":[1280,1280,256,256],"peb6":[1536,1280,256,256],"peb7":[1792,1280,256,256],"peb8":[0,1536,256,256],"peb9":[256,1536,256,256],"peb10":[512,1536,256,256],"peb11":[768,1536,256,256],"peb12":[1024,1536,256,256],"peb13":[1280,1536,256,256],"peb14":[1536,1536,256,256],"peb15":[1792,1536,256,256]}; P3.GR = [[0.86,140,114,86],[0.82,130,102,71],[0.89,118,105,94],[0.71,129,103,75],[0.66,142,127,107],[0.78,130,111,90],[0.85,120,105,95],[0.66,145,111,79],[0.68,127,108,84],[0.65,160,118,72],[0.83,163,138,107],[0.66,156,144,130],[0.67,161,131,94],[0.75,157,132,104],[0.71,141,114,79],[0.74,129,111,87],[0.94,165,138,107],[0.92,151,127,101],[0.74,138,115,87],[0.68,125,108,89],[0.76,174,136,93],[0.74,127,106,86],[0.81,178,154,127],[0.82,130,108,80],[0.96,122,97,65],[0.54,152,128,93],[0.83,117,88,67],[0.76,144,128,103],[0.89,108,89,61],[0.68,134,110,80],[0.91,147,126,102],[0.79,158,144,122],[0.65,162,133,105],[0.65,167,135,90],[0.69,166,133,102],[0.64,153,120,90],[0.93,125,110,87],[0.82,149,131,106],[0.75,133,108,75],[0.8,141,114,81],[0.68,160,139,114],[0.7,131,107,76],[0.82,143,122,92],[0.82,152,129,107],[0.58,125,103,82],[0.89,105,94,84],[0.59,133,108,79],[0.77,135,116,95],[0.72,120,109,92],[0.52,156,126,92],[0.68,134,107,84],[0.67,140,123,101],[0.66,172,151,127],[0.83,171,153,134],[0.84,147,124,95],[0.61,136,115,90],[0.91,173,158,141],[0.79,144,118,98],[0.9,115,102,89],[0.71,119,106,91],[0.62,140,118,98],[0.61,123,100,75],[0.65,114,102,90],[0.81,125,103,75],[0.75,127,104,78],[0.98,141,114,86],[0.52,115,104,94],[0.53,132,115,93],[0.81,134,107,84],[0.73,150,113,68],[0.74,113,90,66],[0.58,136,109,87],[0.8,105,78,53],[0.63,180,152,118],[0.88,123,108,89],[0.63,156,118,80],[0.9,172,142,106],[0.76,150,110,71],[0.87,139,118,93],[0.83,138,123,105],[0.61,117,97,76],[0.72,123,91,59],[0.84,137,107,73],[0.84,162,129,92],[0.68,129,109,83],[0.74,138,104,72],[0.64,140,106,73],[0.7,141,116,89],[0.62,149,115,78],[0.95,156,137,111],[0.86,131,110,82],[0.52,130,111,85],[0.73,152,122,87],[0.65,100,83,65],[0.67,130,108,88],[0.94,119,99,75]];
+P3.ver = {"leaf":"83917298","wood":"d4e7fbfb","stone":"14afac6a","grain":"298a3881"};
 // 写真の出どころ（切りぬき・色を変えている）
-P3.credits = [["Leptochilus pteropus-1-veda aquarium-bengaluru-India.jpg","Yercaud-elango","CC BY 4.0","https://commons.wikimedia.org/wiki/File%3ALeptochilus_pteropus-1-veda_aquarium-bengaluru-India.jpg"],["Leptochilus pteropus Trident-1-veda aquarium-bengaluru-India.jpg","Yercaud-elango","CC BY 4.0","https://commons.wikimedia.org/wiki/File%3ALeptochilus_pteropus_Trident-1-veda_aquarium-bengaluru-India.jpg"],["Vallisneria americana Michx. (AM AK301171-2).jpg","Auckland Museum","CC BY 4.0","https://commons.wikimedia.org/wiki/File%3AVallisneria_americana_Michx._(AM_AK301171-2).jpg"],["Rotala rotundifolia pink-1-veda aquarium-bengaluru-India.jpg","Yercaud-elango","CC BY 4.0","https://commons.wikimedia.org/wiki/File%3ARotala_rotundifolia_pink-1-veda_aquarium-bengaluru-India.jpg"],["Rotala Hi Red-1-veda aquarium-bengaluru-India.jpg","Yercaud-elango","CC BY 4.0","https://commons.wikimedia.org/wiki/File%3ARotala_Hi_Red-1-veda_aquarium-bengaluru-India.jpg"],["Willow moss.JPG","S.Tanaka","Public domain","https://commons.wikimedia.org/wiki/File%3AWillow_moss.JPG"],["Micranthemum umbrosum (J.F. Gmel.) S.F. Blake (9717812622).jpg","Alex Popovkin, Bahia, Brazil","CC BY 2.0","https://commons.wikimedia.org/wiki/File%3AMicranthemum_umbrosum_(J.F._Gmel.)_S.F._Blake_(9717812622).jpg"],["Gelehrtenstein Museum Rietberg RCH 167.jpg","Andreas Praefcke","Public domain","https://commons.wikimedia.org/wiki/File%3AGelehrtenstein_Museum_Rietberg_RCH_167.jpg"],["Limestone boulder A 20261022 01.jpg","Jstuby","CC0","https://commons.wikimedia.org/wiki/File%3ALimestone_boulder_A_20261022_01.jpg"],["Scoria 01 10x (39669390031).jpg","Randolph Black","Public domain","https://commons.wikimedia.org/wiki/File%3AScoria_01_10x_(39669390031).jpg"],["Scoria (Holocene, 1200s A.D.; crater of Stampar Volcano, Reykjanes Peninsula, Iceland) 5.jpg","James St. John","CC BY 2.0","https://commons.wikimedia.org/wiki/File%3AScoria_(Holocene,_1200s_A.D.%3B_crater_of_Stampar_Volcano,_Reykjanes_Peninsula,_Iceland)_5.jpg"],["Quartzose pebbles (clasts in a Pleistocene lacustrine deposit; west of Givens, Ohio, USA).jpg","James St. John","CC BY 2.0","https://commons.wikimedia.org/wiki/File%3AQuartzose_pebbles_(clasts_in_a_Pleistocene_lacustrine_deposit%3B_west_of_Givens,_Ohio,_USA).jpg"],["Natural vintage background with small stones (54033076886).jpg","AS Photography","CC BY 4.0","https://commons.wikimedia.org/wiki/File%3ANatural_vintage_background_with_small_stones_(54033076886).jpg"],["Weathered barn wood with worm holes.jpg","Titus Tscharntke","Public domain","https://commons.wikimedia.org/wiki/File%3AWeathered_barn_wood_with_worm_holes.jpg"]];
+P3.credits = [["Willow moss.JPG","S.Tanaka","Public domain","https://commons.wikimedia.org/wiki/File%3AWillow_moss.JPG"],["Gelehrtenstein Museum Rietberg RCH 167.jpg","Andreas Praefcke","Public domain","https://commons.wikimedia.org/wiki/File%3AGelehrtenstein_Museum_Rietberg_RCH_167.jpg"],["Limestone boulder A 20261022 01.jpg","Jstuby","CC0","https://commons.wikimedia.org/wiki/File%3ALimestone_boulder_A_20261022_01.jpg"],["Scoria 01 10x (39669390031).jpg","Randolph Black","Public domain","https://commons.wikimedia.org/wiki/File%3AScoria_01_10x_(39669390031).jpg"],["Weathered barn wood with worm holes.jpg","Titus Tscharntke","Public domain","https://commons.wikimedia.org/wiki/File%3AWeathered_barn_wood_with_worm_holes.jpg"]];
 try { if (typeof SERVER_BOOT !== 'undefined' && SERVER_BOOT.web) P3.base = SERVER_BOOT.web + 'plant/'; } catch (e) {}   // GAS 版は、アプリ版の住所から読む
 try { P3.small = Math.min(screen.width, screen.height) < 700 || (navigator.deviceMemory || 8) <= 4; } catch (e) {}
 // 写真が読めたら、取りおいた前の絵をすてて描き直す
@@ -13687,7 +13687,10 @@ const ROOMTEX = {
     oak: '582b79', oakDark: 'ebfdd2', walnut: '323bed', wood: '8a1f79', plaster: 'c533a3',
     juraku: '9a8437', brick: '19f14a', tatami: '9972d2', marble: '225e4b', fabric: '520b5c',
     bg_std: 'aadeab', bg_wa: '0a2f6f', bg_cafe: '8526d9', bg_tower: '944559',
-    artStd: 'bb714f', artWa: '9b0053', artCafe: '75555e', artTower: '591c32'
+    artStd: 'bb714f', artWa: '9b0053', artCafe: '75555e', artTower: '591c32',
+    matRug: '5cff24', matLeather: '68e26c', matWashi: '02dffa', matWalnut: '94ff7a',
+    leafMonstera: 'd2dcad', leafPothos: '9c1472',
+    winGarden: '9f03dd', winCafe: '913b76', winTower: 'd0e36f'
   },
   credits: [
     ['WoodFloor061 8K-PNG Color.png', 'ambientCG / Lennart Demes', 'CC0', 'https://commons.wikimedia.org/wiki/File%3AWoodFloor061_8K-PNG_Color.png'],
@@ -13727,7 +13730,17 @@ try { if (typeof SERVER_BOOT !== 'undefined' && SERVER_BOOT.web) ROOMTEX.base = 
 // 絵を作る（1回に30ミリ秒まで。できるまで null。部屋ごとに取りおく：2つまで）
 ROOM3D.mk = {
   oak: S => ROOMTEX.canvas('oak', S) || RTEX.planks(S, [205, 168, 124], 11),
-  walnut: S => ROOMTEX.canvas('walnut', S) || RTEX.planks(S, [118, 82, 58], 23, 8),
+  walnut: S => ROOMTEX.canvas('matWalnut', S, (g, im, sz) => {
+    // 濃いウォールナット材（AI生成）に4列の板目・ずらし目地を重ねてカフェ床に立体感を出す
+    g.drawImage(im, 0, 0, sz, sz);
+    const cols = 4, cw = sz / cols;
+    for (let i = 0; i < cols; i++) {
+      g.fillStyle = (i % 2 ? 'rgba(0,0,0,0.06)' : 'rgba(255,235,210,0.03)'); g.fillRect(i * cw, 0, cw, sz);
+      g.fillStyle = 'rgba(12,8,6,0.52)'; g.fillRect(Math.round(i * cw), 0, Math.max(1, Math.round(sz / 256)), sz);
+      const jy = Math.round(((i * 0.37 + 0.22) % 1) * sz);
+      g.fillStyle = 'rgba(12,8,6,0.45)'; g.fillRect(Math.round(i * cw), jy, cw, Math.max(1, Math.round(sz / 256)));
+    }
+  }) || ROOMTEX.canvas('walnut', S) || RTEX.planks(S, [118, 82, 58], 23, 8),
   oakDark: S => ROOMTEX.canvas('oakDark', S) || RTEX.planks(S, [150, 118, 88], 31),
   plaster: S => ROOMTEX.canvas('plaster', S, (g, im, sz) => {
     // 360度壁で凹凸が大きく出すぎないよう、実写しっくいの質感を柔らかく抑えて上品なマット壁にする
@@ -13736,8 +13749,14 @@ ROOM3D.mk = {
   }) || RTEX.plaster(S, 3),
   fabric: S => ROOMTEX.canvas('fabric', S) || RTEX.fabric(S, 5),
   wood: S => ROOMTEX.canvas('wood', S) || RTEX.wood(S, 7),
-  leaf: S => RTEX.leaf(S, 13), pothos: S => RTEX.leaf(S, 17, 'pothos'),
-  rug: S => RTEX.rug(S, 19), artStd: S => ROOMTEX.canvas('artStd', S) || RTEX.artStd(S, 21),
+  leaf: S => ROOMTEX.canvas('leafMonstera', S) || RTEX.leaf(S, 13), pothos: S => ROOMTEX.canvas('leafPothos', S) || RTEX.leaf(S, 17, 'pothos'),
+  rug: S => ROOMTEX.canvas('matRug', S, (g, im, sz) => {
+    g.drawImage(im, 0, 0, sz, sz);
+    const b = Math.max(2, Math.round(sz * 0.022));
+    g.strokeStyle = 'rgba(56,50,44,0.78)'; g.lineWidth = b; g.strokeRect(b * 0.5, b * 0.5, sz - b, sz - b);
+    g.strokeStyle = 'rgba(68,62,56,0.42)'; g.lineWidth = Math.max(1, b * 0.45);
+    const inb = Math.round(sz * 0.052); g.strokeRect(inb, inb, sz - inb * 2, sz - inb * 2);
+  }) || RTEX.rug(S, 19), artStd: S => ROOMTEX.canvas('artStd', S) || RTEX.artStd(S, 21),
   linen: S => ROOMTEX.canvas('fabric', S) || RTEX.fabric(S, 29, 60),
   tatami: S => ROOMTEX.canvas('tatami', S, (g, im, sz) => {
     g.drawImage(im, 0, 0, sz, sz);
@@ -13747,9 +13766,9 @@ ROOM3D.mk = {
     g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(sz / 2 - 1, 0, 2, sz);
   }) || RTEX.tatami(S, 37),
   juraku: S => ROOMTEX.canvas('juraku', S) || RTEX.juraku(S, 41),
-  artWa: S => ROOMTEX.canvas('artWa', S) || RTEX.artWa(S, 43), fusuma: S => RTEX.fusuma(S),
+  artWa: S => ROOMTEX.canvas('artWa', S) || RTEX.artWa(S, 43), fusuma: S => ROOMTEX.canvas('matWashi', S) || RTEX.fusuma(S),
   brick: S => ROOMTEX.canvas('brick', S) || RTEX.brick(S, 47),
-  leather: S => RTEX.leather(S, 53), artCafe: S => ROOMTEX.canvas('artCafe', S) || RTEX.artCafe(S),
+  leather: S => ROOMTEX.canvas('matLeather', S) || RTEX.leather(S, 53), artCafe: S => ROOMTEX.canvas('artCafe', S) || RTEX.artCafe(S),
   marble: S => ROOMTEX.canvas('marble', S) || RTEX.marble(S, 59), artTower: S => ROOMTEX.canvas('artTower', S) || RTEX.artTower(S, 61)
 };
 ROOM3D.prep = function (th, S) {
@@ -14208,10 +14227,46 @@ vec3 lightAt(vec3 P, vec3 N, int ns, bool inb) {
 //   明るさは sqrt(光/4) で入れる（暗いところも段がつかないように）。景色は sqrt(色)
 ROOM3D.BAKE_VS = `#version 300 es
 void main() { vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2)); gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }`;
+ROOM3D.winKey = th => ({ std: 'winGarden', cafe: 'winCafe', tower: 'winTower' }[th] || null);
+ROOM3D.WIN_GLSL = `
+vec3 winPhoto(sampler2D tx, vec2 uv, vec2 sz, float kind, vec3 env) {
+  float ir = 1.7777778, dr = sz.x / max(sz.y, 1.0);
+  vec2 q = uv;
+  if (dr > ir) q.y = (q.y - 0.5) * (ir / dr) + 0.5;
+  else q.x = (q.x - 0.5) * (dr / ir) + 0.5;
+  vec3 p = texture(tx, vec2(clamp(q.x, 0.002, 0.998), 1.0 - clamp(q.y, 0.002, 0.998))).rgb;
+  float nt = env.x, clr = env.y, dk = env.z;
+  p *= mix(vec3(0.70, 0.74, 0.80), vec3(1.0), clr);
+  p *= mix(vec3(1.0), vec3(1.18, 0.78, 0.56), dk * 0.65);
+  vec3 nCol = p * vec3(0.14, 0.19, 0.32);
+  if (kind > 2.5) {
+    // 高いところの夜景：空と海（青みが強い所）をさけて、ビル群だけに細かな丸い窓明かりをきらめかせる
+    float isWater = smoothstep(0.02, 0.08, p.b - max(p.r, p.g * 0.96));
+    float city = smoothstep(0.54, 0.44, q.y) * (1.0 - isWater);
+    vec2 uv1 = q * vec2(420.0, 240.0), f1 = fract(uv1) - 0.5, g1 = floor(uv1);
+    float h = fract(sin(dot(g1, vec2(127.1, 311.7))) * 43758.5453);
+    float h2 = fract(sin(dot(g1, vec2(269.5, 183.3))) * 43758.5453);
+    float dot1 = smoothstep(0.42, 0.14, length(f1 * vec2(1.0, 1.35))) * step(0.84, h) * city;
+    // 遠景の小さなにじみ灯り＋手前のビル窓（色温度のばらつき）
+    vec2 uv2 = q * vec2(210.0, 130.0), f2 = fract(uv2) - 0.5, g2 = floor(uv2);
+    float h3 = fract(sin(dot(g2, vec2(419.2, 371.9))) * 43758.5453);
+    float dot2 = smoothstep(0.32, 0.08, length(f2)) * step(0.93, h3) * city * 0.55;
+    vec3 wc = mix(vec3(1.0, 0.80, 0.48), vec3(0.86, 0.93, 1.0), step(0.68, h2));
+    nCol += wc * (dot1 * 0.65 + dot2 * 0.55);
+    // 地平線のほのかな都市の明かり（ベイエリアのにじみ）
+    nCol += vec3(0.16, 0.13, 0.18) * exp(-pow((q.y - 0.44) * 7.0, 2.0));
+  } else if (kind > 0.5) {
+    float warm = clamp((p.r - p.b) * 2.2, 0.0, 1.0) * smoothstep(0.28, 0.65, dot(p, vec3(0.3, 0.59, 0.11)));
+    nCol += vec3(1.0, 0.74, 0.42) * warm * 0.52;
+  }
+  return mix(p, nCol, nt);
+}
+`;
 ROOM3D.BAKE_FS = `#version 300 es
 precision highp float; precision highp int;
 ${ROOM3D.LIGHT}
-uniform vec4 uRect, uEnv; uniform vec3 uO, uS, uT, uN; uniform float uKind, uTm; uniform vec2 uVs;
+${ROOM3D.WIN_GLSL}
+uniform vec4 uRect, uEnv; uniform vec3 uO, uS, uT, uN; uniform float uKind, uTm, uWinHas; uniform vec2 uVs; uniform sampler2D uWinTx;
 out vec4 o;
 float h11(float x) { return fract(sin(x * 127.1) * 43758.5453); }
 float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -14252,11 +14307,12 @@ vec3 view(vec2 q, vec2 sz, float kind) {
 void main() {
   vec2 st = (gl_FragCoord.xy - uRect.xy) / uRect.zw;
   if (uKind > -0.5) {
-    vec3 c = view(st, uVs, uKind);
+    vec3 c;
     if (uKind > 1.5 && uKind < 2.5) {   // 障子：和紙が外の光ですける・組子
       vec2 q = st * uVs; float gx = fract(q.x / 23.0), gy = fract(q.y / 29.0), bar = max(step(gx, 0.06), step(gy, 0.06));
       float lum = dot(uSky, vec3(0.3, 0.59, 0.11)) * 1.5 + 0.06; c = vec3(0.96, 0.93, 0.86) * lum * (0.95 + 0.1 * vn2(q / 3.0)); c = mix(c, vec3(0.32, 0.22, 0.14) * (lum * 0.5 + 0.03), bar);
-    } else c *= mix(1.0, 0.55, uEnv.x);
+    } else if (uWinHas > 0.5) c = winPhoto(uWinTx, st, uVs, uKind, uEnv.xyz);
+    else c = view(st, uVs, uKind) * mix(1.0, 0.55, uEnv.x);
     o = vec4(sqrt(clamp(c, 0.0, 1.0)), 1.0); return;
   }
   vec3 P = uO + uS * st.x + uT * st.y, E = lightAt(P, uN, 3, true);
@@ -14279,9 +14335,10 @@ void main() {
 }`;
 ROOM3D.FS = `#version 300 es
 precision highp float; precision highp int; precision highp sampler2DArray;
+${ROOM3D.WIN_GLSL}
 in vec3 vP, vN, vU, vL;
-uniform sampler2DArray uRm; uniform sampler2D uLm;
-uniform vec3 uCam, uCol; uniform vec4 uM, uM2; uniform float uExp; uniform vec2 uLmA, uRy;
+uniform sampler2DArray uRm; uniform sampler2D uLm, uWinTx;
+uniform vec3 uCam, uCol; uniform vec4 uM, uM2, uWinEnv; uniform float uExp, uWinHas; uniform vec2 uLmA, uRy;
 uniform vec4 uWc[2], uWn[2], uWg[2]; uniform int uNw;
 uniform vec4 uLmO[8], uLmS[8], uLmT[8], uLmR[8];
 out vec4 o;
@@ -14289,7 +14346,11 @@ vec2 lmAt(int r, vec2 st) { vec4 R = uLmR[r]; return (R.xy + clamp(st * R.zw, ve
 vec2 lmSt(int r, vec3 P) { vec3 d = P - uLmO[r].xyz; return vec2(dot(d, uLmS[r].xyz) / uLmS[r].w, dot(d, uLmT[r].xyz) / uLmT[r].w); }
 void main() {
   int mode = int(uM2.x + 0.5), ri = mode == 5 ? -1 : int(vU.z + 0.5) - 1;
-  if (mode == 2) { vec3 c = texture(uLm, lmAt(ri, vU.xy)).rgb; c *= c; o = vec4(clamp(c * (uM.w > 1.5 && uM.w < 2.5 ? uExp * 0.9 : mix(1.0, uExp, 0.5)), 0.0, 1.0), 1.0); return; }
+  if (mode == 2) {
+    bool shoji = uM.w > 1.5 && uM.w < 2.5;
+    vec3 c = (!shoji && uWinHas > 0.5) ? winPhoto(uWinTx, vU.xy, uM.yz, uM.w, uWinEnv.xyz) : pow(texture(uLm, lmAt(ri, vU.xy)).rgb, vec3(2.0));
+    o = vec4(clamp(c * (shoji ? uExp * 0.9 : mix(1.0, uExp, 0.38)), 0.0, 1.0), 1.0); return;
+  }
   vec3 Ng = normalize(vN), N = Ng, V = normalize(uCam - vP); if (dot(N, V) < 0.0) N = -N;
   vec2 q; vec4 tx = vec4(1.0);
   if (mode == 1 || mode == 4 || mode == 6) q = (vU.xy + uM2.yz) / uM.yz;
@@ -14934,7 +14995,8 @@ function progs(gl, st) {
   if (!Object.values(P).every(q => progReady(gl, q))) return false;   // まだ作っている（ほかの絵はそのまま）
   for (const q of Object.values(P)) progEnd(gl, q);
   gl.useProgram(P.fish.p); gl.uniform1i(P.fish.U.uTex, 0); gl.uniform1i(P.fish.U.uPf, 1); gl.uniform1i(P.fish.U.uEt, 2); if (P.fish.U.uDz) gl.uniform1i(P.fish.U.uDz, 3);
-  for (const q of [P.roomP, P.roomL]) { gl.useProgram(q.p); gl.uniform1i(q.U.uRm, 8); gl.uniform1i(q.U.uLm, 9); }
+  for (const q of [P.roomP, P.roomL]) { gl.useProgram(q.p); gl.uniform1i(q.U.uRm, 8); gl.uniform1i(q.U.uLm, 9); if (q.U.uWinTx) gl.uniform1i(q.U.uWinTx, 11); }
+  if (P.bake.U.uWinTx) { gl.useProgram(P.bake.p); gl.uniform1i(P.bake.U.uWinTx, 11); }
   P.snail = sn3prog(gl);
   V360.pg.ok = true; V360.pg.ms = performance.now() - V360.pg.t0; Object.assign(st, P); return true;
 }
@@ -15071,7 +15133,8 @@ function build(t) {
         st.junk.push(() => { gl.deleteTexture(x); gl.deleteFramebuffer(fb); }); return { x, fb }; });
       gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.activeTexture(gl.TEXTURE0);
       const evao = gl.createVertexArray(); st.junk.push(() => gl.deleteVertexArray(evao));
-      st.rm = { tx, th, parts, D: ROOM3D.lightData(R, G), at, lm, cur: 0, key: null, bk: null, evao, planes: R.planes, wins: R.wins, box: R.box };
+      st.rm = { tx, th, parts, D: ROOM3D.lightData(R, G), at, lm, cur: 0, key: null, bk: null, evao, planes: R.planes, wins: R.wins, box: R.box, winTx: null, winKey: ROOM3D.winKey(th) };
+      if (st.rm.winKey) { const wim = ROOMTEX.get(st.rm.winKey); if (wim) st.rm.winTx = texImg(gl, st, wim, false); }
     }
     // 流木
     for (const w of L.woods) {
@@ -15475,12 +15538,21 @@ function camStep(dt, asp) {
 }
 
 // ---- 部屋の光の焼きつけ：光が変わったら、うしろの絵に1コマ1面ずつ描いて、できたら入れかえる（はじめは全部いっぺんに） ----
-function rmBake(gl, st, E, ms) {
+function rmWinSync(gl, st) {
   const R = st.rm;
-  if (!R.bk) { const key = ROOM3D.bakeKey(E); if (key === R.key) return; R.bk = { key, E, i: 0, to: R.key == null ? R.cur : R.cur ^ 1 }; }
+  if (R && R.winKey && !R.winTx) {
+    const wim = ROOMTEX.get(R.winKey);
+    if (wim) { R.winTx = texImg(gl, st, wim, false); R.key = null; R.bk = null; }
+  }
+}
+function rmBake(gl, st, E, ms) {
+  const R = st.rm; rmWinSync(gl, st);
+  if (!R.bk) { const key = ROOM3D.bakeKey(E) + (R.winTx ? 'W' : ''); if (key === R.key) return; R.bk = { key, E, i: 0, to: R.key == null ? R.cur : R.cur ^ 1 }; }
   const bk = R.bk, bp = st.bake, U = bp.U, n = R.key == null ? 8 : 1;
   gl.bindFramebuffer(gl.FRAMEBUFFER, R.lm[bk.to].fb); gl.useProgram(bp.p); ROOM3D.setLight(gl, U, bk.E, R.D, R.box);
   gl.uniform4f(U.uEnv, bk.E.night, bk.E.clear, bk.E.dusk, 0); gl.uniform1f(U.uTm, (ms / 1000) % 36000);
+  if (U.uWinHas) gl.uniform1f(U.uWinHas, R.winTx ? 1 : 0);
+  if (R.winTx) { gl.activeTexture(gl.TEXTURE11); gl.bindTexture(gl.TEXTURE_2D, R.winTx); }
   gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.enable(gl.SCISSOR_TEST); gl.bindVertexArray(R.evao);
   for (let k = 0; k < n && bk.i < 8; k++, bk.i++) {
     const i = bk.i, r = R.at.R.subarray(i * 4, i * 4 + 4); if (!r[2]) continue;
@@ -15493,14 +15565,17 @@ function rmBake(gl, st, E, ms) {
   if (bk.i >= 8) { R.cur = bk.to; R.key = bk.key; R.bk = null; }
 }
 function rmDraw(gl, st, E, cam, eye) {
-  const R = st.rm; let calls = 0;
+  const R = st.rm; let calls = 0; rmWinSync(gl, st);
   gl.activeTexture(gl.TEXTURE8); gl.bindTexture(gl.TEXTURE_2D_ARRAY, R.tx); gl.activeTexture(gl.TEXTURE9); gl.bindTexture(gl.TEXTURE_2D, R.lm[R.cur].x);
+  if (R.winTx) { gl.activeTexture(gl.TEXTURE11); gl.bindTexture(gl.TEXTURE_2D, R.winTx); }
   for (const leaf of [false, true]) {
     const rp = leaf ? st.roomL : st.roomP, U = rp.U; let on = false;
     for (const p of R.parts) {
       if ((p.mode === 4) !== leaf) continue;
       if (!on) { on = true; gl.useProgram(rp.p); gl.uniformMatrix4fv(U.uVP, false, cam.VP); gl.uniform3fv(U.uCam, eye); ROOM3D.setLight(gl, U, E, R.D, R.box);
-        gl.uniform1f(U.uExp, E.exp); gl.uniform2f(U.uLmA, 1 / R.at.A, 1 / R.at.H); gl.uniform4fv(U.uLmO, R.D.lo); gl.uniform4fv(U.uLmS, R.D.ls); gl.uniform4fv(U.uLmT, R.D.lt); gl.uniform4fv(U.uLmR, R.at.R); }
+        gl.uniform1f(U.uExp, E.exp); gl.uniform2f(U.uLmA, 1 / R.at.A, 1 / R.at.H); gl.uniform4fv(U.uLmO, R.D.lo); gl.uniform4fv(U.uLmS, R.D.ls); gl.uniform4fv(U.uLmT, R.D.lt); gl.uniform4fv(U.uLmR, R.at.R);
+        if (U.uWinHas) gl.uniform1f(U.uWinHas, R.winTx ? 1 : 0);
+        if (U.uWinEnv) gl.uniform4f(U.uWinEnv, E.night, E.clear, E.dusk, 0); }
       gl.uniform3fv(U.uCol, p.col); gl.uniform4f(U.uM, p.L, p.tile[0], p.tile[1], p.gloss); gl.uniform4f(U.uM2, p.mode, p.off[0], p.off[1], p.glow === 'lamp' ? E.lamp : p.glow === 'cove' ? E.cove : 0);
       gl.bindVertexArray(p.vao); gl.drawElements(gl.TRIANGLES, p.n, gl.UNSIGNED_INT, 0); calls++;
     }
@@ -15798,7 +15873,7 @@ window.v360auto = function () { V360.cam.auto = !V360.cam.auto; V360.cam.idle = 
 // ============================================================================
 // game.html：セーブ・時計・天気・画面・手入れ・お店・魚の一覧・図鑑・設定・コイン連携・起動
 // ============================================================================
-const GAME_VERSION = 'v0.12.18';
+const GAME_VERSION = 'v0.13.0';
 const GAME_TITLE = 'おてんきアクアリウム';
 const SAVE_KEY = 'aqua_save';
 const ID_KEY = 'aqua_id';
@@ -17705,7 +17780,7 @@ function openSettings() {
     <div class="card in"><b>🐠 魚・水草・石の絵</b>
       <div class="note">${F3.bad ? 'この端末では「写真の魚」が使えないので、魚は前の絵で出しています。' : '「写真の絵」は、本物の魚・水草・流木・石の写真をはった立体の絵です。動きが重いときは「前の絵」にしてください（この端末だけの設定）。'}</div>
       ${F3.bad ? '' : `<button class="mini ${F3.on ? '' : 'gray'}" onclick="fish3dSet(true); openSettings()">写真の絵（新しい）</button> <button class="mini ${F3.on ? 'gray' : ''}" onclick="fish3dSet(false); openSettings()">前の絵</button>`}
-      <details class="photo-by"><summary class="note">📷 画像の出典・クレジット</summary><div class="note">次の写真（CC BY）を、切りぬき・色の調整・模様の変化などの加工をして使っています（ウィキメディア・コモンズ）。<br>${F3P.credits.concat(P3.credits || [], typeof ROOMTEX !== 'undefined' ? ROOMTEX.credits : []).filter(c => /^CC BY/.test(c[2])).map(c => `・<a href="${esc(c[3])}" target="_blank" rel="noopener">${esc(c[0].replace(/\.\w+$/, ''))}</a>${c[1] ? ' / ' + esc(c[1]) : ''} / ${licLink(c[2])}`).join('<br>') || '（現在クレジット表記が必要な CC BY 写真はありません）'}<br>※ CC0／パブリックドメインの7種（コブラグッピー・ベタ長ヒレ・パールグラミー・カージナル・ラム・ディスカス・デバスズメダイ）を除くすべての魚の絵、水草（アマゾンソード・アヌビアス）の葉、水槽器具（LEDライト・ろ過機・ヒーター・棒温度計・リリィパイプ吸込み口・エアストーン）、2Dの部屋背景4種（リビング・和室・カフェ・タワマン）、360度用の額装アート4種は生成AI（Gemini／Nano Banana）で作成しています。その他の部屋素材・流木・石には CC0／パブリックドメイン素材を使用しています（クレジット表記不要）。</div></details>
+      <details class="photo-by"><summary class="note">📷 画像の出典・クレジット</summary><div class="note">${(() => { const cc = F3P.credits.concat(P3.credits || [], typeof ROOMTEX !== 'undefined' ? ROOMTEX.credits : []).filter(c => /^CC BY/.test(c[2])); return cc.length ? '次の写真（CC BY）を、切りぬき・色の調整・模様の変化などの加工をして使っています（ウィキメディア・コモンズ）。<br>' + cc.map(c => `・<a href="${esc(c[3])}" target="_blank" rel="noopener">${esc(c[0].replace(/\.\w+$/, ''))}</a>${c[1] ? ' / ' + esc(c[1]) : ''} / ${licLink(c[2])}`).join('<br>') + '<br>' : '<b>作者クレジット表記が必要な CC BY 写真は 0 件です。</b><br>'; })()}※ 魚の絵（一部 CC0／パブリックドメインの7種を除く）、水草の葉（モスを除く）・溶岩スコリア・川石・砂利、水槽器具（LEDライト・ろ過機・ヒーター・棒温度計・リリィパイプ吸込み口・エアストーン）、2D部屋背景4種、360度用の額装アート・素材・観葉植物の葉・窓の外の景色は生成AI（Gemini／Nano Banana）で作成しています。その他の流木・石・モス・部屋の床や壁には CC0／パブリックドメイン素材のみを使用しています（クレジット表記不要）。</div></details>
     </div>
     ${appSection() ? `<div class="card in">${appSection()}</div>` : ''}
     <div class="card in">${coinLinkHtml()}</div>
