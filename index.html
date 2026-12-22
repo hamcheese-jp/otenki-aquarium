@@ -10606,7 +10606,35 @@ function s3draw(g, f, A, V, opt, look) {
 //   殻の色：黒っぽいオリーブにつやと細い成長の線、ぎざぎざの黄色っぽい線（1匹ずつ濃さがちがう）、とがった先は白くけずれている（本物の石巻貝によくある）
 //   足・頭・触角・目もある。触角はゆっくりゆれる。死んだ貝は体をしまって、殻が横にたおれる
 //   形とシェーダーは GL ごとに作る（sn3prog(gl)）。360度の水槽（view360.html）も同じものを使う
-const SN3 = { on: true, gl: null, cv: null, bad: false, lost: false, retry: 0, fail: 0, mesh: null, P: new WeakMap(), frame: 0, cells: new Map(), cellFrame: -1, scene: null, now: null, stat: { n: 0, ms: 0 } };
+const SN3 = { on: true, gl: null, cv: null, bad: false, lost: false, retry: 0, fail: 0, mesh: null, P: new WeakMap(), frame: 0, cells: new Map(), cellFrame: -1, scene: null, now: null, stat: { n: 0, ms: 0 }, shellVer: '14f137', shellIm: null, shellLd: 0, shellTx: new WeakMap() };
+function sn3loadShell() {
+  if (SN3.shellIm || SN3.shellLd) return;
+  SN3.shellLd = 1;
+  const im = new Image();
+  im.onload = () => { SN3.shellIm = im; SN3.cellFrame = -1; };
+  im.onerror = () => { SN3.shellLd = 2; };
+  const base = (typeof SERVER_BOOT !== 'undefined' && SERVER_BOOT.web ? SERVER_BOOT.web : '') + 'tank/';
+  im.src = base + 'nerite_shell.webp?v=' + SN3.shellVer;
+}
+function sn3shellTex(gl) {
+  let tx = SN3.shellTx.get(gl);
+  if (tx) return tx;
+  if (!SN3.shellIm) { sn3loadShell(); return null; }
+  tx = gl.createTexture();
+  gl.activeTexture(gl.TEXTURE12);
+  gl.bindTexture(gl.TEXTURE_2D, tx);
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, SN3.shellIm);
+  gl.generateMipmap(gl.TEXTURE_2D);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
+  gl.activeTexture(gl.TEXTURE0);
+  SN3.shellTx.set(gl, tx);
+  return tx;
+}
 
 // ---- 形（貝の体の向き：x 前・y 上・z 横。殻の長さ＝1）----
 function sn3mesh() {
@@ -10715,7 +10743,7 @@ void main() {
 const SN3FS = `#version 300 es
 precision highp float;
 in vec3 vW, vN, vL; in vec2 vU; flat in int vK;
-uniform vec4 uEye; uniform vec3 uSh, uLn, uFt, uLt, uLd; uniform vec4 uFg, uQ, uB; uniform float uHx;
+uniform vec4 uEye; uniform vec3 uSh, uLn, uFt, uLt, uLd; uniform vec4 uFg, uQ, uB; uniform float uHx, uShHas; uniform sampler2D uShTx;
 out vec4 oC;
 float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h21(i), h21(i + vec2(1.0, 0.0)), f.x), mix(h21(i + vec2(0.0, 1.0)), h21(i + vec2(1.0, 1.0)), f.x), f.y); }
@@ -10727,10 +10755,17 @@ void main() {
   if (vK == 0) {
     float th = vU.x, ph = vU.y;
     float gz = th * 70.0 + sin(ph * 2.0) * 0.6, gw = fwidth(gz), gr = sin(gz) * (1.0 - smoothstep(0.5, 1.6, gw));
-    float zz = th * 10.0 + 0.6 * abs(fract(ph * 2.2 + uQ.x * 7.0) * 2.0 - 1.0) + 0.35 * vn(vec2(th * 3.0, ph * 2.0) + uQ.x * 9.0);
-    float zw = fwidth(zz), ln = 1.0 - smoothstep(0.05, 0.13 + zw, abs(fract(zz) - 0.5));
-    ln = mix(ln, 0.28, smoothstep(0.25, 0.7, zw)) * (0.55 + 0.6 * vn(vec2(th * 6.0, ph * 5.0) + 3.1));
-    c = mix(uSh, uLn, clamp(ln * uQ.y, 0.0, 1.0)) * (1.0 + 0.05 * gr);
+    if (uShHas > 0.5) {
+      vec3 sp = texture(uShTx, vec2(th / 6.28318 * 2.1 + uQ.x * 1.7, ph / 6.28318 * 1.4 + uQ.x * 0.43)).rgb;
+      vec3 tint = clamp(uSh / vec3(0.28, 0.25, 0.16), vec3(0.62), vec3(1.42));
+      float contrast = mix(0.72, 1.24, clamp(uQ.y * 2.4, 0.0, 1.0));
+      c = clamp(mix(uSh * 0.72, sp * tint, contrast) * (1.0 + 0.04 * gr), 0.0, 1.0);
+    } else {
+      float zz = th * 10.0 + 0.6 * abs(fract(ph * 2.2 + uQ.x * 7.0) * 2.0 - 1.0) + 0.35 * vn(vec2(th * 3.0, ph * 2.0) + uQ.x * 9.0);
+      float zw = fwidth(zz), ln = 1.0 - smoothstep(0.05, 0.13 + zw, abs(fract(zz) - 0.5));
+      ln = mix(ln, 0.28, smoothstep(0.25, 0.7, zw)) * (0.55 + 0.6 * vn(vec2(th * 6.0, ph * 5.0) + 3.1));
+      c = mix(uSh, uLn, clamp(ln * uQ.y, 0.0, 1.0)) * (1.0 + 0.05 * gr);
+    }
     vec3 gv = dFdx(th) * dFdx(vW) + dFdy(th) * dFdy(vW); float gl2 = dot(gv, gv);
     if (gl2 > 1e-12) N = normalize(N + normalize(gv) * (gr * 0.035 + (vn(vec2(th * 9.0, ph * 7.0)) - 0.5) * 0.07));
     float er = clamp((uQ.z - th) * 1.1 + (vn(vec2(th * 5.0, ph * 4.0)) - 0.5) * 0.9, 0.0, 1.0);
@@ -10772,6 +10807,8 @@ function sn3prog(gl) {
   const pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, SN3VS)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, SN3FS)); gl.linkProgram(pr);
   if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(pr));
   const U = {}, nu = gl.getProgramParameter(pr, gl.ACTIVE_UNIFORMS); for (let i = 0; i < nu; i++) { const n = gl.getActiveUniform(pr, i).name; U[n] = gl.getUniformLocation(pr, n); }
+  if (U.uShTx) { gl.useProgram(pr); gl.uniform1i(U.uShTx, 12); }
+  sn3loadShell();
   const M = SN3.mesh || (SN3.mesh = sn3mesh()), keep = gl.getParameter(gl.VERTEX_ARRAY_BINDING);
   const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, M.V, gl.STATIC_DRAW);
@@ -10822,8 +10859,12 @@ function sn3drawOne(gl, H, P, col, VP, eye, lt, fg, lo) {
   gl.uniform4f(U.uB, P.out, P.t % 1000, P.lift, P.dead); gl.uniform4fv(U.uT, P.ten); gl.uniform1f(U.uHx, H.hx); gl.uniform4fv(U.uEye, eye);
   gl.uniform3fv(U.uSh, col.sh); gl.uniform3fv(U.uLn, col.ln); gl.uniform3fv(U.uFt, col.ft); gl.uniform4fv(U.uQ, col.q);
   gl.uniform3fv(U.uLt, lt || [1, 1, 1]); gl.uniform4fv(U.uFg, fg || [0, 0, 0, 0]); gl.uniform3fv(U.uLd, SN3.ld);
+  const stx = sn3shellTex(gl);
+  if (U.uShHas) gl.uniform1f(U.uShHas, stx ? 1 : 0);
+  if (stx) { gl.activeTexture(gl.TEXTURE12); gl.bindTexture(gl.TEXTURE_2D, stx); }
   dr(lo ? 'shellLo' : 'shell'); if (P.out < 0.5) dr('oper');
   if (P.out > 0.04) { dr('foot'); dr('head'); dr('ten'); if (!lo) dr('eye'); }
+  if (stx) gl.activeTexture(gl.TEXTURE0);
 }
 SN3.ld = [-0.3, 0.85, -0.42];   // 光の来る向き（上・少し手前・左）
 
@@ -13783,7 +13824,8 @@ const ROOMTEX = {
     artStd: 'bb714f', artWa: '9b0053', artCafe: '75555e', artTower: '591c32',
     matRug: '5cff24', matLeather: '68e26c', matWashi: '02dffa', matWalnut: '94ff7a',
     leafMonstera: 'd2dcad', leafPothos: '9c1472',
-    winGarden: '9f03dd', winCafe: '913b76', winTower: 'd0e36f'
+    winGarden: '9f03dd', winCafe: '913b76', winTower: 'd0e36f',
+    matOak: 'bc6c7d', matLinen: '766ea4', matBoucle: 'd592a5', matPlaster: 'd77995'
   },
   credits: [
     ['WoodFloor061 8K-PNG Color.png', 'ambientCG / Lennart Demes', 'CC0', 'https://commons.wikimedia.org/wiki/File%3AWoodFloor061_8K-PNG_Color.png'],
@@ -13822,7 +13864,17 @@ const ROOMTEX = {
 try { if (typeof SERVER_BOOT !== 'undefined' && SERVER_BOOT.web) ROOMTEX.base = SERVER_BOOT.web + 'room/'; } catch (e) {}
 // 絵を作る（1回に30ミリ秒まで。できるまで null。部屋ごとに取りおく：2つまで）
 ROOM3D.mk = {
-  oak: S => ROOMTEX.canvas('oak', S) || RTEX.planks(S, [205, 168, 124], 11),
+  oak: S => ROOMTEX.canvas('matOak', S, (g, im, sz) => {
+    // 均一幅4列のオーク無垢フローリング（AI生成の板目＋ずらし目地・板ごとのわずかな色幅）
+    g.drawImage(im, 0, 0, sz, sz);
+    const cols = 4, cw = sz / cols, lw = Math.max(1, Math.round(sz / 256));
+    for (let i = 0; i < cols; i++) {
+      g.fillStyle = (i === 1 ? 'rgba(255,244,225,0.06)' : i === 2 ? 'rgba(40,26,12,0.05)' : 'rgba(0,0,0,0)'); g.fillRect(i * cw, 0, cw, sz);
+      g.fillStyle = 'rgba(48,34,20,0.42)'; g.fillRect(Math.round(i * cw), 0, lw, sz);
+      const jy = Math.round(((i * 0.41 + 0.18) % 1) * sz);
+      g.fillStyle = 'rgba(48,34,20,0.38)'; g.fillRect(Math.round(i * cw), jy, cw, lw);
+    }
+  }) || ROOMTEX.canvas('oak', S) || RTEX.planks(S, [205, 168, 124], 11),
   walnut: S => ROOMTEX.canvas('matWalnut', S, (g, im, sz) => {
     // 濃いウォールナット材（AI生成）に4列の板目・ずらし目地を重ねてカフェ床に立体感を出す
     g.drawImage(im, 0, 0, sz, sz);
@@ -13835,13 +13887,12 @@ ROOM3D.mk = {
     }
   }) || ROOMTEX.canvas('walnut', S) || RTEX.planks(S, [118, 82, 58], 23, 8),
   oakDark: S => ROOMTEX.canvas('oakDark', S) || RTEX.planks(S, [150, 118, 88], 31),
-  plaster: S => ROOMTEX.canvas('plaster', S, (g, im, sz) => {
-    // 360度壁で凹凸が大きく出すぎないよう、実写しっくいの質感を柔らかく抑えて上品なマット壁にする
+  plaster: S => ROOMTEX.canvas('matPlaster', S) || ROOMTEX.canvas('plaster', S, (g, im, sz) => {
     g.fillStyle = '#ece9e2'; g.fillRect(0, 0, sz, sz);
     g.globalAlpha = 0.28; g.drawImage(im, 0, 0, sz, sz); g.globalAlpha = 1;
   }) || RTEX.plaster(S, 3),
-  fabric: S => ROOMTEX.canvas('fabric', S) || RTEX.fabric(S, 5),
-  wood: S => ROOMTEX.canvas('wood', S) || RTEX.wood(S, 7),
+  fabric: S => ROOMTEX.canvas('matBoucle', S) || ROOMTEX.canvas('fabric', S) || RTEX.fabric(S, 5),
+  wood: S => ROOMTEX.canvas('matOak', S) || ROOMTEX.canvas('wood', S) || RTEX.wood(S, 7),
   leaf: S => ROOMTEX.canvas('leafMonstera', S) || RTEX.leaf(S, 13), pothos: S => ROOMTEX.canvas('leafPothos', S) || RTEX.leaf(S, 17, 'pothos'),
   rug: S => ROOMTEX.canvas('matRug', S, (g, im, sz) => {
     g.drawImage(im, 0, 0, sz, sz);
@@ -13850,7 +13901,7 @@ ROOM3D.mk = {
     g.strokeStyle = 'rgba(68,62,56,0.42)'; g.lineWidth = Math.max(1, b * 0.45);
     const inb = Math.round(sz * 0.052); g.strokeRect(inb, inb, sz - inb * 2, sz - inb * 2);
   }) || RTEX.rug(S, 19), artStd: S => ROOMTEX.canvas('artStd', S) || RTEX.artStd(S, 21),
-  linen: S => ROOMTEX.canvas('fabric', S) || RTEX.fabric(S, 29, 60),
+  linen: S => ROOMTEX.canvas('matLinen', S) || ROOMTEX.canvas('fabric', S) || RTEX.fabric(S, 29, 60),
   tatami: S => ROOMTEX.canvas('tatami', S, (g, im, sz) => {
     g.drawImage(im, 0, 0, sz, sz);
     // 2枚のたたみのふち（濃い緑のへり）
@@ -14047,7 +14098,7 @@ ROOM3D.build = function (G, th) {
     foot(X0, bz0, X0 + bd, bz1, 182, 0.15, 0.4);
     // ソファ・じゅうたん・テーブル（手前のかべ）・フロアランプ
     const sw = Math.min(220, (X1 - X0) * 0.5);
-    sofa(cx - sw / 2, cx + sw / 2, Z0, 92, [0.74, 0.72, 0.68], L('fabric'), [0.35, 0.25, 0.18], [[0.82, 0.62, 0.26], [0.55, 0.62, 0.5], [0.82, 0.62, 0.26]]);
+    sofa(cx - sw / 2, cx + sw / 2, Z0, 92, [0.94, 0.92, 0.89], L('fabric'), [0.35, 0.25, 0.18], [[0.82, 0.62, 0.26], [0.55, 0.62, 0.5], [0.82, 0.62, 0.26]]);
     const rz0 = Z0 + 80, rz1 = Math.min(-60, Z0 + 270), rx = Math.min(170, sw * 0.8);
     add({ L: L('rug'), mode: 1, tile: [1, 1], col: [1, 1, 1] }, m => RMS.quad(m, [cx - rx / 2, FY + 0.6, rz1], [cx + rx / 2, FY + 0.6, rz1], [cx + rx / 2, FY + 0.6, rz0], [cx - rx / 2, FY + 0.6, rz0], [[0, 0], [1, 0], [1, 1], [0, 1]]));
     table(cx, Z0 + 92 + 55, 100, 50, 40, [0.88, 0.74, 0.56], [0.36, 0.26, 0.18]);
@@ -14163,7 +14214,7 @@ ROOM3D.build = function (G, th) {
     // L字のソファ（窓を背に）・石のテーブル・じゅうたん
     const sw = Math.min(240, (X1 - X0) * 0.55);
     add({ L: L('rug'), mode: 1, tile: [1, 1], col: [0.62, 0.62, 0.64] }, m => RMS.quad(m, [cx - 110, FY + 0.6, Z0 + 260], [cx + 110, FY + 0.6, Z0 + 260], [cx + 110, FY + 0.6, Z0 + 60], [cx - 110, FY + 0.6, Z0 + 60], [[0, 0], [1, 0], [1, 1], [0, 1]]));
-    sofa(cx - sw / 2, cx + sw / 2, Z0 + 25, 95, [0.82, 0.82, 0.8], L('fabric'), [0.1, 0.1, 0.1], [[0.2, 0.26, 0.38], [0.78, 0.66, 0.42]]);
+    sofa(cx - sw / 2, cx + sw / 2, Z0 + 25, 95, [0.96, 0.96, 0.94], L('fabric'), [0.1, 0.1, 0.1], [[0.2, 0.26, 0.38], [0.78, 0.66, 0.42]]);
     add({ L: L('fabric'), tile: [30, 30], col: [0.82, 0.82, 0.8] }, m => RMS.box(m, cx + sw / 2 - 90, FY + 12, Z0 + 120, cx + sw / 2, FY + 44, Z0 + 190)); foot(cx + sw / 2 - 90, Z0 + 120, cx + sw / 2, Z0 + 190, 44);
     add({ col: [0.94, 0.93, 0.91], gloss: 0.8 }, m => RMS.cyl(m, cx - 20, Z0 + 175, FY, FY + 36, 30, 30, 40)); foot(cx - 50, Z0 + 145, cx + 10, Z0 + 205, 36, 0.15, 0.4);
     // アーチのフロアランプ
@@ -16128,7 +16179,7 @@ window.v360auto = function () { V360.cam.auto = !V360.cam.auto; V360.cam.idle = 
 // ============================================================================
 // game.html：セーブ・時計・天気・画面・手入れ・お店・魚の一覧・図鑑・設定・コイン連携・起動
 // ============================================================================
-const GAME_VERSION = 'v0.13.1';
+const GAME_VERSION = 'v0.13.2';
 const GAME_TITLE = 'おてんきアクアリウム';
 const SAVE_KEY = 'aqua_save';
 const ID_KEY = 'aqua_id';
@@ -18035,7 +18086,7 @@ function openSettings() {
     <div class="card in"><b>🐠 魚・水草・石の絵</b>
       <div class="note">${F3.bad ? 'この端末では「写真の魚」が使えないので、魚は前の絵で出しています。' : '「写真の絵」は、本物の魚・水草・流木・石の写真をはった立体の絵です。動きが重いときは「前の絵」にしてください（この端末だけの設定）。'}</div>
       ${F3.bad ? '' : `<button class="mini ${F3.on ? '' : 'gray'}" onclick="fish3dSet(true); openSettings()">写真の絵（新しい）</button> <button class="mini ${F3.on ? 'gray' : ''}" onclick="fish3dSet(false); openSettings()">前の絵</button>`}
-      <details class="photo-by"><summary class="note">📷 画像の出典・クレジット</summary><div class="note">${(() => { const cc = F3P.credits.concat(P3.credits || [], typeof ROOMTEX !== 'undefined' ? ROOMTEX.credits : []).filter(c => /^CC BY/.test(c[2])); return cc.length ? '次の写真（CC BY）を、切りぬき・色の調整・模様の変化などの加工をして使っています（ウィキメディア・コモンズ）。<br>' + cc.map(c => `・<a href="${esc(c[3])}" target="_blank" rel="noopener">${esc(c[0].replace(/\.\w+$/, ''))}</a>${c[1] ? ' / ' + esc(c[1]) : ''} / ${licLink(c[2])}`).join('<br>') + '<br>' : '<b>作者クレジット表記が必要な CC BY 写真は 0 件です。</b><br>'; })()}※ 魚の絵（一部 CC0／パブリックドメインの7種を除く）、水草の葉（モスを除く）・溶岩スコリア・川石・砂利、水槽器具（LEDライト・ろ過機・ヒーター・棒温度計・リリィパイプ吸込み口・エアストーン）、2D部屋背景4種、360度用の額装アート・素材・観葉植物の葉・窓の外の景色は生成AI（Gemini／Nano Banana）で作成しています。その他の流木・石・モス・部屋の床や壁には CC0／パブリックドメイン素材のみを使用しています（クレジット表記不要）。</div></details>
+      <details class="photo-by"><summary class="note">📷 画像の出典・クレジット</summary><div class="note">${(() => { const cc = F3P.credits.concat(P3.credits || [], typeof ROOMTEX !== 'undefined' ? ROOMTEX.credits : []).filter(c => /^CC BY/.test(c[2])); return cc.length ? '次の写真（CC BY）を、切りぬき・色の調整・模様の変化などの加工をして使っています（ウィキメディア・コモンズ）。<br>' + cc.map(c => `・<a href="${esc(c[3])}" target="_blank" rel="noopener">${esc(c[0].replace(/\.\w+$/, ''))}</a>${c[1] ? ' / ' + esc(c[1]) : ''} / ${licLink(c[2])}`).join('<br>') + '<br>' : '<b>作者クレジット表記が必要な CC BY 写真は 0 件です。</b><br>'; })()}※ 魚の絵（一部 CC0／パブリックドメインの7種を除く）、水草の葉（モスを除く）・溶岩スコリア・川石・砂利、水槽器具（LEDライト・ろ過機・ヒーター・棒温度計・リリィパイプ吸込み口・エアストーン）、石巻貝の殻模様、2D部屋背景4種、360度用の額装アート・素材（オーク・リネン・ブークレ・しっくい含む）・観葉植物の葉・窓の外の景色は生成AI（Gemini／Nano Banana）で作成しています。その他の流木・石・モス・部屋の床や壁には CC0／パブリックドメイン素材のみを使用しています（クレジット表記不要）。</div></details>
     </div>
     ${appSection() ? `<div class="card in">${appSection()}</div>` : ''}
     <div class="card in">${coinLinkHtml()}</div>
