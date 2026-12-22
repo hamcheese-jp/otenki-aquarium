@@ -905,7 +905,8 @@ function woodBranches(r, x, y, z, ang, elev, len, rad, depth, yMax, out, twig, f
   let px = x, py = y, pz = z, a = ang, e = elev;
   const n = 10;
   for (let i = 0; i <= n; i++) {
-    pts.push([px, py, pz, rad * (1 - i / n * 0.7)]);
+    const flare = depth === 2 && i === 0 ? 1.24 : depth === 2 && i === 1 ? 1.09 : 1;
+    pts.push([px, py, pz, rad * flare * (1 - i / n * 0.7)]);
     a += (r() - 0.5) * 0.35; e += (r() - 0.5) * 0.25;
     const st = len / n;
     px += Math.cos(e) * Math.cos(a) * st; pz += Math.cos(e) * Math.sin(a) * st * 0.4; py += Math.sin(e) * st;
@@ -930,7 +931,7 @@ function decoFromSeed(t) {
   const tk = TANKS[t.size], w = tk.w, d = tk.d, h = tk.h;
   const r = rng32(t.seed ^ 0xA5A5);
   const wx = w * (0.14 + r() * 0.08), wz = d * (0.62 + r() * 0.1);
-  const ang = -0.1 + r() * 0.2, elev = 0.55 + r() * 0.2;
+  const ang = -0.1 + r() * 0.2, elev = 0.32 + r() * 0.14;
   const len = h * 0.75, rad = Math.max(1.1, w * 0.045);
   woodBranches(r, wx, 0, wz, ang, elev, len, rad, 2, 1e9, [], 0.6);   // 乱数を同じだけ進める（形は描くときに作る）
   const out = [{ id: 1, k: 'wood', x: wx / w, z: wz / d, seed: (t.seed ^ 0xA5A5) >>> 0, skip: 4, ang, elev, len, rad, tex: t.seed, flip: false }];
@@ -943,6 +944,9 @@ function decoFromSeed(t) {
     const hh = sz * (big ? 0.8 : 0.6 + r() * 0.3);
     out.push({ id: 2 + i, k: big ? 'seiryuL' : 'seiryu', x: x / w, z: z / d, w: sz, h: hh, seed: (t.seed + i * 7919) >>> 0 });
   }
+  // 流木の根もとを押さえる青龍石2つ（浮き上がり防止・切り口を自然に隠す）
+  out.push({ id: 2 + nR, k: 'seiryu', x: clamp(wx / w - 0.045, 0.09, 0.88), z: clamp(wz / d - 0.07, 0.28, 0.82), w: w * 0.125, h: w * 0.08, seed: (t.seed + 9101) >>> 0 });
+  out.push({ id: 3 + nR, k: 'seiryu', x: clamp(wx / w + 0.075, 0.18, 0.90), z: clamp(wz / d - 0.055, 0.28, 0.82), w: w * 0.092, h: w * 0.056, seed: (t.seed + 9203) >>> 0 });
   return out;
 }
 // 新しく買った飾り（形は乱数で。流木の大きさは置く水槽に合わせて決める）
@@ -5902,7 +5906,7 @@ function woodShape(it, G) {
       woodBranches(r, bx, G.subAt(bx, bz) + 0.2, bz, a, e, it.len * (0.55 + 0.45 * (1 - Math.abs(lean) * 0.7)) * (0.85 + r() * 0.3), it.rad * (0.75 + r() * 0.3), D.depth, G.yFull - 2.5, br, D.twig, D.forks);
     }
   } else if (D.shape) br = WOOD_SHAPES[D.shape](r, it, G, x, z, G.yFull - 2.5, (px, pz) => G.subAt(clamp(px, 0, G.w), clamp(pz, 0, G.d)));
-  else br = woodBranches(r, x, G.subAt(x, z) + 0.3, z, it.ang, it.elev, it.len, it.rad, D.depth, G.yFull - 2.5, [], D.twig, D.forks);
+  else br = woodBranches(r, x, G.subAt(x, z) - 0.35, z, it.ang, it.elev, it.len, it.rad, D.depth, G.yFull - 2.5, [], D.twig, D.forks);
   if (it.flip) for (const b of br) for (const p of b) p[0] = 2 * x - p[0];
   return br;
 }
@@ -15771,7 +15775,7 @@ window.v360auto = function () { V360.cam.auto = !V360.cam.auto; V360.cam.idle = 
 // ============================================================================
 // game.html：セーブ・時計・天気・画面・手入れ・お店・魚の一覧・図鑑・設定・コイン連携・起動
 // ============================================================================
-const GAME_VERSION = 'v0.12.15';
+const GAME_VERSION = 'v0.12.16';
 const GAME_TITLE = 'おてんきアクアリウム';
 const SAVE_KEY = 'aqua_save';
 const ID_KEY = 'aqua_id';
