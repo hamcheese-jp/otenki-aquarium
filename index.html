@@ -10756,7 +10756,7 @@ void main() {
     float th = vU.x, ph = vU.y;
     float gz = th * 70.0 + sin(ph * 2.0) * 0.6, gw = fwidth(gz), gr = sin(gz) * (1.0 - smoothstep(0.5, 1.6, gw));
     if (uShHas > 0.5) {
-      vec3 sp = texture(uShTx, vec2(th / 6.28318 * 2.1 + uQ.x * 1.7, ph / 6.28318 * 1.4 + uQ.x * 0.43)).rgb;
+      vec3 sp = texture(uShTx, vec2(th / 6.28318 * 2.0 + uQ.x * 1.7, ph / 6.28318 + uQ.x * 0.43)).rgb;
       vec3 tint = clamp(uSh / vec3(0.28, 0.25, 0.16), vec3(0.62), vec3(1.42));
       float contrast = mix(0.72, 1.24, clamp(uQ.y * 2.4, 0.0, 1.0));
       c = clamp(mix(uSh * 0.72, sp * tint, contrast) * (1.0 + 0.04 * gr), 0.0, 1.0);
