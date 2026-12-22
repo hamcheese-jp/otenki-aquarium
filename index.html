@@ -6143,7 +6143,7 @@ function causticsStep(budget) {
   for (let i = 0; i < N * N; i++) {
     const x = i % N, y = (i - x) / N;
     const v = (acc[i] * 4 + acc[y * N + (x + 1) % N] + acc[y * N + (x + N - 1) % N] + acc[((y + 1) % N) * N + x] + acc[((y + N - 1) % N) * N + x]) / 32;
-    const a = clamp(Math.pow(Math.max(0, v - 0.7) * 0.62, 1.15), 0, 1);
+    const a = clamp(Math.pow(Math.max(0, v - 0.72) * 0.74, 1.38), 0, 1);
     img.data[i * 4] = 255; img.data[i * 4 + 1] = 252; img.data[i * 4 + 2] = 235; img.data[i * 4 + 3] = a * 255;
   }
   g.putImageData(img, 0, 0);
@@ -8252,122 +8252,158 @@ function drawOutflow(g, t, now) {
     drawWaterfall(g, lip.X, y0, surf.Y, W, U, fl, now);
   }
 }
-// 受け皿から落ちる水の膜：ほとんどすきとおる。ふちは表面張力で太く明るく、落ちるほど細くなる（くびれ）。
-// たてのすじ（水の束）がゆっくりゆれてちらつき、さざ波が速くなりながら下へ流れる。下のほうでふちから水の玉がちぎれる
+// 受け皿から落ちる水の膜：実背景を snapCanvas で屈折歪みさせ、波打つガラス状の左右縁・鋭い閃光・沸き立つ着水泡襟を重ねる
 function drawWaterfall(g, cx, y0, y1, W, U, flow, now) {
   const fall = y1 - y0, T = now / 1000, px = Math.max(0.35, U * 0.03), ga = g.globalAlpha;
-  const neck = 0.24 + (1 - flow) * 0.28;
-  const hw = v => W / 2 * (1 - neck * Math.pow(v, 1.35) + Math.sin(T * 5.2 + v * 9.0) * 0.025 * v);
-  const sway = v => (Math.sin(T * 1.9 + v * 2.2) * 0.022 + Math.sin(T * 0.7 + 1.3) * 0.015) * U * v;
-  const N = 8, at = (u, v) => cx + sway(v) + (u * 2 - 1) * hw(v);   // u：左0〜右1、v：上0〜下1
-  const line = (u, wob, ph) => { g.beginPath(); for (let i = 0; i <= N; i++) { const v = i / N, X = at(u, v) + Math.sin(T * 5.3 + v * 7 + ph) * wob * v * U, Y = y0 + fall * v; if (i) g.lineTo(X, Y); else g.moveTo(X, Y); } };
-  const sheet = () => { g.beginPath(); for (let i = 0; i <= N; i++) g.lineTo(at(0, i / N), y0 + fall * i / N); for (let i = N; i >= 0; i--) g.lineTo(at(1, i / N), y0 + fall * i / N); g.closePath(); };
-  // 膜：澄んだガラスのような透明感＋うしろの景色がわずかにゆがむ屈折感（白っぽく塗りつぶさない）
-  sheet();
-  const vg = g.createLinearGradient(0, y0, 0, y1);
-  vg.addColorStop(0, `rgba(225,244,248,${0.30 * flow})`); vg.addColorStop(0.18, `rgba(120,168,180,${0.10 * flow})`);
-  vg.addColorStop(0.62, `rgba(170,210,220,${0.08 * flow})`); vg.addColorStop(1, `rgba(232,248,252,${0.26 * flow})`);
-  g.fillStyle = vg; g.fill();
+  const neck = 0.20 + (1 - flow) * 0.24;
+  const hw = v => W / 2 * (1 - neck * Math.pow(v, 1.32) + Math.sin(T * 5.8 + v * 10.5) * 0.025 * v);
+  const sway = v => (Math.sin(T * 2.1 + v * 2.8) * 0.022 + Math.sin(T * 0.8 + 1.3) * 0.014) * U * v;
+  const N = 12, at = (u, v) => cx + sway(v) + (u * 2 - 1) * hw(v);
+  const line = (u, wob, ph) => { g.beginPath(); for (let i = 0; i <= N; i++) { const v = i / N, X = at(u, v) + Math.sin(T * 6.8 + v * 9.0 + ph) * wob * v * U, Y = y0 + fall * v; if (i) g.lineTo(X, Y); else g.moveTo(X, Y); } };
+  const sheet = () => {
+    g.beginPath();
+    for (let i = 0; i <= N; i++) g.lineTo(at(0, i / N), y0 + fall * i / N);
+    // 着水下端は真っ直ぐな線にせず波打つ不規則な曲線で水面へ溶けこませる
+    for (let i = 0; i <= 10; i++) {
+      const u = i / 10, dip = Math.sin(u * Math.PI) * U * 0.075 + Math.sin(T * 11.0 + u * 14.0) * U * 0.035;
+      g.lineTo(at(u, 1), y1 + dip);
+    }
+    for (let i = N; i >= 0; i--) g.lineTo(at(1, i / N), y0 + fall * i / N);
+    g.closePath();
+  };
+  // 1) 実背景の屈折歪み（落ちる水の向こうの水草・パイプ・壁が実際にうねって曲がる）
+  const M0 = g.getTransform(), isAxis = Math.abs(M0.b) < 1e-4 && Math.abs(M0.c) < 1e-4 && M0.a > 0 && M0.d > 0;
   g.save(); sheet(); g.clip();
-  // たてのすじ（水の束）：うねる細い光の筋と暗い屈折すじで立体的な水のカーテンに
-  const sg = (c, a) => { const gr = g.createLinearGradient(0, y0, 0, y1); gr.addColorStop(0, `rgba(${c},${a * 0.25})`); gr.addColorStop(0.28, `rgba(${c},${a * 0.8})`); gr.addColorStop(0.75, `rgba(${c},${a})`); gr.addColorStop(1, `rgba(${c},${a * 0.55})`); return gr; };
-  const bri = sg('242,252,255', 0.44 * flow), drk = sg('14,38,48', 0.22 * flow);
-  const n = clamp(Math.round(W / (U * 0.22)), 9, 28), r = rng32(41);
-  let u = r() * 0.5 / n;
+  if (isAxis && g.canvas && fall > U * 0.25 && W > 3) {
+    const sx0 = (cx - W * 0.72) * M0.a + M0.e, sy0 = (y0 - U * 0.1) * M0.d + M0.f;
+    const sw0 = W * 1.44 * M0.a, sh0 = (fall + U * 0.3) * M0.d;
+    const sn = snapCanvas(g.canvas, sx0, sy0, sw0, sh0, 'wfall');
+    if (sn) {
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      const bands = clamp(Math.round(sh0 / 3), 8, 28), bh = sh0 / bands;
+      for (let i = 0; i < bands; i++) {
+        const v = (i + 0.5) / bands, dx = (Math.sin(v * 11.0 - T * 11.5) * 3.4 + Math.cos(v * 23.0 - T * 17.5) * 1.8) * M0.a * (0.28 + 0.72 * v) * flow;
+        const dy = Math.sin(v * 15.0 - T * 9.0) * 1.6 * M0.d * flow;
+        const yy = sy0 + i * bh;
+        try { g.drawImage(sn.c, sx0 - sn.x + dx, Math.max(0, yy - sn.y + dy), sw0, bh + 1.5, sx0, yy, sw0, bh + 1.5); } catch (e) {}
+      }
+      g.setTransform(M0);
+    }
+  }
+  // 2) ごく薄く澄んだ陰影と、屈折で濃淡のついた波の折り目（直線の白しま模様を廃止）
+  const vg = g.createLinearGradient(0, y0, 0, y1);
+  vg.addColorStop(0, `rgba(235,250,255,${0.26 * flow})`); vg.addColorStop(0.16, `rgba(10,36,48,${0.10 * flow})`);
+  vg.addColorStop(0.68, `rgba(14,44,56,${0.08 * flow})`); vg.addColorStop(1, `rgba(242,253,255,${0.22 * flow})`);
+  g.fillStyle = vg; g.fillRect(cx - W, y0 - 2, W * 2, fall + U * 0.4);
+  const r = rng32(41), n = clamp(Math.round(W / (U * 0.28)), 7, 18);
+  let u = r() * 0.4 / n;
   for (let i = 0; i < n && u < 1; i++) {
-    const br = r() < 0.65, ph = r() * 6.28, fl = 0.5 + 0.5 * Math.sin(T * (6.5 + r() * 11) + ph), wd = 0.018 + r() * 0.055, wob = 0.025 + r() * 0.05, sp = 0.45 + r() * 0.75;
-    line(u + Math.sin(T * (0.45 + r() * 0.65) + ph) * 0.018, wob, ph);
-    g.lineWidth = Math.max(px, U * wd); g.globalAlpha = ga * (br ? fl * (0.45 + r() * 0.55) : 0.4 + r() * 0.5); g.strokeStyle = br ? bri : drk;
+    const br = r() < 0.48, ph = r() * 6.28, wd = 0.012 + r() * 0.032, wob = 0.045 + r() * 0.075, sp = 0.55 + r() * 0.72;
+    const fl = 0.35 + 0.65 * Math.sin(T * (9.5 + r() * 14) + ph);
+    line(u + Math.sin(T * (0.85 + r() * 0.9) + ph) * 0.035, wob, ph);
+    g.lineWidth = Math.max(px, U * wd);
+    g.strokeStyle = br ? `rgba(248,255,255,${0.48 * fl * flow})` : `rgba(8,26,34,${(0.22 + r() * 0.20) * flow})`;
     g.stroke();
     u += sp / n;
   }
-  g.globalAlpha = ga;
-  // 落下しながら加速して流下する、細くきらめく水面のゆらぎ
-  if (fall > U * 0.35) {
+  // 3) 重力加速で砕けながら光る、細かなLEDの閃光アーク
+  if (fall > U * 0.22) {
     const wr = rng32(47);
-    for (let j = 0; j < 11; j++) {
-      const p = (T * (1.8 + wr() * 1.4) + wr()) % 1, v = 0.12 + 0.88 * p * p, uc = 0.08 + wr() * 0.84, uw = 0.05 + wr() * 0.14, a = Math.sin(p * Math.PI) * flow * (0.16 + wr() * 0.2);
-      const Y = y0 + fall * v, bow = U * (0.03 + 0.05 * v);
-      g.beginPath();
-      for (let i = 0; i <= 4; i++) { const k = i / 4, uu = clamp(uc + (k - 0.5) * uw * 2, 0, 1); const X = at(uu, v), YY = Y - Math.sin(k * Math.PI) * bow; if (i) g.lineTo(X, YY); else g.moveTo(X, YY); }
-      g.lineWidth = Math.max(px, U * 0.032); g.strokeStyle = `rgba(248,255,255,${a})`; g.stroke();
+    for (let j = 0; j < 22; j++) {
+      const sp = 2.1 + wr() * 2.0, p = (T * sp + wr()) % 1, v = p * p;
+      const len = (0.06 + 0.14 * p) * fall, uc = 0.06 + wr() * 0.88 + Math.sin(T * 4.5 + j * 1.9) * 0.04;
+      const a = Math.sin(p * Math.PI) * flow * (0.38 + wr() * 0.52);
+      const X0 = at(uc, v), Y0 = y0 + fall * v, X1 = at(uc + Math.sin(T * 7.2 + j) * 0.02, Math.min(1, v + len / Math.max(1, fall)));
+      const gg = g.createLinearGradient(0, Y0, 0, Y0 + len);
+      gg.addColorStop(0, 'rgba(255,255,255,0)'); gg.addColorStop(0.5, `rgba(250,255,255,${a})`); gg.addColorStop(1, 'rgba(255,255,255,0)');
+      g.strokeStyle = gg; g.lineWidth = Math.max(px, U * (0.016 + wr() * 0.028));
+      g.beginPath(); g.moveTo(X0, Y0); g.lineTo(X1, Math.min(y1, Y0 + len)); g.stroke();
     }
   }
   g.restore();
-  // ふち：表面張力で丸く光る外縁とすぐ内側の屈折かげ
+  // 4) 左右の縁：表面張力で丸いガラス棒になる外縁ハイライト＋すぐ内側の濃い屈折シャドウ
   for (const sd of [0, 1]) {
-    line(sd, 0.018, sd * 3); g.lineWidth = Math.max(px, U * 0.09); g.strokeStyle = `rgba(248,255,255,${0.56 * flow})`; g.stroke();
-    line(sd ? 0.94 : 0.06, 0.018, sd * 3); g.lineWidth = Math.max(px, U * 0.05); g.strokeStyle = `rgba(12,34,44,${0.18 * flow})`; g.stroke();
+    line(sd, 0.028, sd * 3.1); g.lineWidth = Math.max(px, U * 0.068); g.strokeStyle = `rgba(248,255,255,${0.56 * flow})`; g.stroke();
+    line(sd ? 0.922 : 0.078, 0.028, sd * 3.1); g.lineWidth = Math.max(px, U * 0.068); g.strokeStyle = `rgba(6,24,32,${0.36 * flow})`; g.stroke();
   }
-  // 受け皿のふちで水が丸くもり上がって光る（リップハイライト）
+  // 受け皿リップの丸いツヤ
   const lg = g.createLinearGradient(cx - W / 2, 0, cx + W / 2, 0);
-  lg.addColorStop(0, 'rgba(255,255,255,0)'); lg.addColorStop(0.14, `rgba(255,255,255,${0.66 * flow})`); lg.addColorStop(0.5, `rgba(240,252,255,${0.38 * flow})`);
-  lg.addColorStop(0.86, `rgba(255,255,255,${0.66 * flow})`); lg.addColorStop(1, 'rgba(255,255,255,0)');
-  g.fillStyle = lg; g.fillRect(cx - W / 2, y0 - U * 0.05, W, Math.max(px, U * 0.1));
-  // 下のほうで、ふちから水の玉がちぎれて落ちる
-  if (fall > U * 0.65) {
+  lg.addColorStop(0, 'rgba(255,255,255,0)'); lg.addColorStop(0.10, `rgba(255,255,255,${0.78 * flow})`); lg.addColorStop(0.5, `rgba(244,253,255,${0.52 * flow})`);
+  lg.addColorStop(0.90, `rgba(255,255,255,${0.78 * flow})`); lg.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = lg; g.fillRect(cx - W / 2, y0 - U * 0.055, W, Math.max(px, U * 0.10));
+  // 縁からちぎれる水滴
+  if (fall > U * 0.55) {
     const dr = rng32(53);
-    for (let i = 0; i < 8; i++) {
-      const sd = i % 2, p = (T * (1.7 + dr() * 1.2) + dr()) % 1, v = 0.4 + 0.6 * p * p, o = 0.04 + dr() * 0.11, rr = 0.024 + dr() * 0.028;
-      g.fillStyle = `rgba(242,252,255,${0.62 * (1 - p * 0.45) * flow})`;
-      g.beginPath(); g.arc(at(sd, v) + (sd ? 1 : -1) * U * o * p, y0 + fall * v, Math.max(px, U * rr), 0, 6.283); g.fill();
+    for (let i = 0; i < 10; i++) {
+      const sd = i % 2, p = (T * (1.9 + dr() * 1.4) + dr()) % 1, v = 0.35 + 0.65 * p * p, o = 0.04 + dr() * 0.10, rr = 0.02 + dr() * 0.025;
+      const X = at(sd, v) + (sd ? 1 : -1) * U * o * p, Y = y0 + fall * v, R = Math.max(px, U * rr);
+      g.fillStyle = `rgba(246,255,255,${0.74 * (1 - p * 0.35) * flow})`;
+      g.beginPath(); g.ellipse(X, Y, R * 0.78, R * (1.15 + p * 0.55), 0, 0, 6.283); g.fill();
     }
   }
-  // 落ちたところ：白べた塗りをやめ、つやのある小泡のクラスター・繊細な波紋・放物線の水しぶき
-  const e = flow * clamp(0.55 + fall / U * 0.22, 0.55, 1.1);
-  g.save(); g.translate(cx, y1 + U * 0.02); g.scale(1, U * 0.24 / (W * 0.62));
-  const rg = g.createRadialGradient(0, 0, 0, 0, 0, W * 0.62);
-  rg.addColorStop(0, `rgba(248,255,255,${0.44 * e})`); rg.addColorStop(0.5, `rgba(232,248,252,${0.18 * e})`); rg.addColorStop(1, 'rgba(232,248,252,0)');
-  g.fillStyle = rg; g.beginPath(); g.arc(0, 0, W * 0.62, 0, 6.283); g.fill();
+  // 5) 着水点：暗い凹み＋不規則に波打つ波紋＋激しく沸き立つ微細マイクロ泡の帯＋水しぶき
+  const e = flow * clamp(0.62 + fall / U * 0.25, 0.62, 1.16);
+  g.save(); g.translate(cx, y1 + U * 0.03); g.scale(1, Math.max(0.20, U * 0.24 / (W * 0.62)));
+  const cr = g.createRadialGradient(0, 0, W * 0.06, 0, 0, W * 0.62);
+  cr.addColorStop(0, `rgba(8,28,36,${0.32 * e})`); cr.addColorStop(0.50, `rgba(238,252,255,${0.36 * e})`); cr.addColorStop(1, 'rgba(232,248,252,0)');
+  g.fillStyle = cr; g.beginPath(); g.arc(0, 0, W * 0.62, 0, 6.283); g.fill();
   g.restore();
-  for (let j = 0; j < 3; j++) {
-    const p = (T * 0.85 + j / 3) % 1;
-    g.strokeStyle = `rgba(235,250,255,${0.26 * (1 - p) * e})`; g.lineWidth = Math.max(px * 0.9, U * 0.032);
-    g.beginPath(); g.ellipse(cx, y1 + U * 0.02, W * (0.50 + p * 1.15), U * (0.06 + p * 0.11), 0, 0, 6.283); g.stroke();
+  for (let j = 0; j < 4; j++) {
+    const p = (T * 0.96 + j / 4) % 1;
+    g.strokeStyle = `rgba(242,253,255,${0.34 * (1 - p) * e})`; g.lineWidth = Math.max(px * 0.85, U * 0.028);
+    g.beginPath();
+    for (let k = 0; k <= 24; k++) {
+      const a = k / 24 * 6.2832, wb = 1 + Math.sin(a * 4 + T * 5 + j) * 0.05;
+      const X = cx + Math.cos(a) * W * (0.42 + p * 1.25) * wb, Y = y1 + U * 0.02 + Math.sin(a) * U * (0.055 + p * 0.13) * wb;
+      if (k) g.lineTo(X, Y); else g.moveTo(X, Y);
+    }
+    g.closePath(); g.stroke();
   }
   const sprF = bubSprite(12), fr = rng32(77);
-  for (let i = 0; i < 46; i++) {
-    const p = (T * (0.5 + fr() * 0.95) + fr()) % 1, dir = fr() * 2 - 1, spread = Math.pow(fr(), 0.72), jy = (fr() - 0.45);
-    const rr = Math.max(0.7, U * (0.032 + fr() * 0.082) * (0.85 + p * 0.35)), a = e * (1 - p * p) * Math.min(1, p / 0.08) * 0.88;
-    const X = cx + dir * W * (0.06 + 0.62 * spread + 0.28 * p), Y = y1 + jy * U * 0.24 + p * U * 0.04;
+  for (let i = 0; i < 86; i++) {
+    const p = (T * (0.52 + fr() * 1.15) + fr()) % 1, dir = fr() * 2 - 1, spread = Math.pow(fr(), 0.82), jy = (fr() - 0.5);
+    const rr = Math.max(0.65, U * (0.022 + Math.pow(fr(), 1.8) * 0.088) * (0.85 + p * 0.28)), a = e * (1 - p * p) * Math.min(1, p / 0.06) * 0.96;
+    const X = cx + dir * W * (0.03 + 0.58 * spread + 0.26 * p), Y = y1 + jy * U * 0.28 + Math.sin(T * 10 + i) * U * 0.04;
     if (a < 0.03) continue;
     g.globalAlpha = ga * a;
     g.drawImage(sprF, X - rr, Y - rr, rr * 2, rr * 2);
   }
   g.globalAlpha = ga;
   const sr = rng32(91);
-  for (let i = 0; i < 11; i++) {
-    const p = (T * (1.9 + sr() * 1.1) + sr()) % 1, dir = sr() * 2 - 1, hgt = U * (0.16 + sr() * 0.42) * e;
-    const rr = Math.max(px, U * (0.022 + sr() * 0.026));
-    g.fillStyle = `rgba(248,254,255,${0.76 * (1 - p) * e})`;
-    g.beginPath(); g.arc(cx + dir * W * (0.24 + 0.24 * sr()) + dir * U * 0.48 * p, y1 - Math.sin(p * Math.PI) * hgt, rr, 0, 6.283); g.fill();
+  for (let i = 0; i < 16; i++) {
+    const p = (T * (2.1 + sr() * 1.3) + sr()) % 1, dir = sr() * 2 - 1, hgt = U * (0.16 + sr() * 0.48) * e;
+    const rr = Math.max(px, U * (0.018 + sr() * 0.024));
+    g.fillStyle = `rgba(250,255,255,${0.86 * (1 - p) * e})`;
+    g.beginPath(); g.arc(cx + dir * W * (0.18 + 0.26 * sr()) + dir * U * 0.55 * p, y1 - Math.sin(p * Math.PI) * hgt, rr, 0, 6.283); g.fill();
   }
 }
-// 落ちた水が水の中へまきこむ、つやのある微細気泡のうず（ぼやけた白い雲をやめてリアルな泡粒に）
+// 落ちた水が水の中へまきこむ、激しく沸き立つ微細泡＋中粒の巻き込みプルーム
 function drawOutflowUnder(g, t, now) {
   if (t.filter !== 'hang' && t.filter !== 'top') return;
   const lip = G.proj(G.outX, G.h + 0.2, G.outZ + 0.8, true), surf = G.proj(G.outX, G.yW, G.outZ);
-  const U = G.ppc * lip.s, W = (t.filter === 'top' ? 6 : 4.5) * U, flow = clamp(1 - t.dirt / 220, 0.15, 1);
+  const U = G.ppc * lip.s, W = (t.filter === 'top' ? 6 : 4.5) * U, flow = clamp(1 - t.dirt / 220, 0.2, 1);
   const fallCm = Math.max(0, (surf.Y - lip.Y) / U), T = now / 1000, x = lip.X, y = surf.Y;
-  const D = U * clamp(1.8 + fallCm * 1.0, 2.0, 7.6) * (0.65 + 0.35 * flow), k = 0.26 * flow * clamp(0.45 + fallCm * 0.28, 0.45, 1);
-  // ほんのりとした光の屈折ベール（ごくうすく）
-  g.save(); g.translate(x, y + D * 0.18); g.scale(1, (D * 0.42) / (W * 0.52));
-  const rg = g.createRadialGradient(0, 0, 0, 0, 0, W * 0.52);
-  rg.addColorStop(0, `rgba(232,248,255,${k * 0.65})`); rg.addColorStop(1, 'rgba(225,244,250,0)');
-  g.fillStyle = rg; g.beginPath(); g.arc(0, 0, W * 0.52, 0, 6.283); g.fill();
+  const D = U * clamp(2.8 + fallCm * 1.45, 3.0, 10.2) * (0.68 + 0.32 * flow);
+  // わずかな光の散乱ベール（白べたにしない）
+  g.save(); g.translate(x, y + D * 0.14); g.scale(1, (D * 0.34) / (W * 0.42));
+  const rg = g.createRadialGradient(0, 0, 0, 0, 0, W * 0.42);
+  rg.addColorStop(0, `rgba(220,248,255,${0.14 * flow})`); rg.addColorStop(1, 'rgba(215,242,250,0)');
+  g.fillStyle = rg; g.beginPath(); g.arc(0, 0, W * 0.42, 0, 6.283); g.fill();
   g.restore();
-  // 水流にまきこまれて沈み、横へひろがりながらゆっくり浮き上がる微細な泡（48粒）
+  // 渦を巻いて潜る125粒（細かな銀泡多数＋早く浮上する中粒）
   const spr = bubSprite(12), r = rng32(63), ga = g.globalAlpha;
-  for (let i = 0; i < 48; i++) {
-    const p = (T * (0.58 + r() * 0.72) + r()) % 1;
-    const ox = (r() - 0.5), dp = 0.32 + r() * 0.68, ph = r() * 6.28;
-    // 最初はまっすぐ下へ勢いよく、後半は減速して浮き上がる放物線カーブ
-    const depth = D * dp * Math.sin(Math.min(1, p * 1.15) * Math.PI * 0.78);
-    const spread = W * (0.40 + p * 0.96);
-    const X = x + ox * spread + Math.sin(T * (3.2 + r() * 2) + ph) * U * 0.11;
-    const Y = y + depth + U * 0.08;
-    const rr = Math.max(0.75, U * (0.032 + r() * 0.075) * (0.9 + 0.2 * (1 - p)));
-    const a = flow * Math.pow(1 - p, 0.95) * Math.min(1, p / 0.08) * (0.58 + r() * 0.38);
+  for (let i = 0; i < 125; i++) {
+    const szQ = r(), micro = szQ < 0.74, rCm = micro ? 0.02 + szQ * 0.036 : 0.05 + (szQ - 0.74) * 0.19;
+    const sp = (micro ? 0.48 + (1 - szQ) * 0.45 : 0.78 + r() * 0.35);
+    const p = (T * sp + r()) % 1;
+    const ox = (r() - 0.5) * 2, dp = (micro ? 0.42 + (1 - szQ) * 0.58 : 0.25 + r() * 0.38) * (0.58 + r() * 0.42), ph = r() * 6.28;
+    const depth = D * dp * Math.sin(Math.min(1, p * 1.06) * Math.PI * 0.86);
+    const spread = W * (0.24 + Math.pow(p, 0.72) * 1.25);
+    const swirl = Math.sin(T * (3.4 + r() * 2.4) + ph + p * 4.5) * U * (0.10 + p * 0.22);
+    const X = x + ox * spread * 0.52 + swirl;
+    const Y = y + depth + U * 0.04;
+    const rr = Math.max(0.65, U * rCm * (0.9 + 0.16 * (1 - p)));
+    const a = flow * Math.pow(1 - p, 0.85) * Math.min(1, p / 0.05) * (micro ? 0.58 + r() * 0.36 : 0.72 + r() * 0.26);
     if (a < 0.03) continue;
     g.globalAlpha = ga * a;
     g.drawImage(spr, X - rr, Y - rr, rr * 2, rr * 2);
@@ -8622,7 +8658,7 @@ let SCENE_LAYOUT = null, HIT = [];
 //   focusZ：ピントを合わせる奥行き（cm。配信で魚に寄るとき、その魚に合わせる。null は水槽の手前の半分）
 // ---------------------------------------------------------------------------
 // 奥のボケ（dof）は 2026-12-15 から使わない（「水槽は奥行きがあまりないのでぼかさなくていい」と言われて。軽くなる。前後が急にぼけたりくっきりしたりもしない）
-const PHOTO = { on: true, dof: false, grade: true, bloom: true, dofK: 0.75, dofMax: 7, bloomA: 0.2, causK: 0.65, gradeF: 'contrast(1.16) saturate(1.3)', vig: 0.22, focusZ: null };
+const PHOTO = { on: true, dof: false, grade: true, bloom: true, dofK: 0.75, dofMax: 7, bloomA: 0.2, causK: 0.78, gradeF: 'contrast(1.16) saturate(1.3)', vig: 0.22, focusZ: null };
 const PH = { F: null, S: null, B: null, filt: typeof CanvasRenderingContext2D !== 'undefined' && 'filter' in CanvasRenderingContext2D.prototype };
 function phCanvas(c, w, h) {
   if (!c) c = document.createElement('canvas');
@@ -9335,15 +9371,18 @@ function drawCausticsFloor(g, cp, a, M) {
     g.fillRect(G.TX0, pbTop - 10, G.TW, pf.Y - pbTop + 20);
   }
   g.restore();
-  // うしろのガラス（バックスクリーン）にもうすく
+  // うしろのガラス（バックスクリーン）：上半分にだけ淡く揺れる光の網（タイル状に見えないよう弱めに二層）
   g.save();
   g.globalCompositeOperation = 'lighter';
-  const p0 = G.proj(0, G.yW, d), p1 = G.proj(w, G.subAt(w, d), d);
-  for (const [img, k] of [[cp.a, 1 - cp.k], [cp.b, cp.k]]) {
+  const p0 = G.proj(0, G.yW, d), p1 = G.proj(w, G.subAt(w, d), d), bh = p1.Y - p0.Y;
+  const gradB = g.createLinearGradient(0, p0.Y, 0, p0.Y + bh * 0.58);
+  gradB.addColorStop(0, 'rgba(255,255,255,1)'); gradB.addColorStop(1, 'rgba(255,255,255,0)');
+  g.beginPath(); g.rect(p0.X, p0.Y, p1.X - p0.X, bh * 0.62); g.clip();
+  for (const [img, k, scX, ox] of [[cp.a, (1 - cp.k) * 0.048, 1.05, 0], [cp.b, cp.k * 0.048, 0.78, 17]]) {
     const pat = g.createPattern(img, 'repeat');
-    pat.setTransform(new DOMMatrix([tile * 0.9 / CAUS.N, 0, 0, tile * 1.2 / CAUS.N, p0.X, p0.Y]));
-    g.fillStyle = pat; g.globalAlpha = a * k * 0.045;
-    g.fillRect(p0.X, p0.Y, p1.X - p0.X, p1.Y - p0.Y);
+    pat.setTransform(new DOMMatrix([tile * scX / CAUS.N, 0, 0, tile * 1.15 / CAUS.N, p0.X + ox, p0.Y]));
+    g.fillStyle = pat; g.globalAlpha = a * k;
+    g.fillRect(p0.X, p0.Y, p1.X - p0.X, bh * 0.62);
   }
   g.restore();
 }
@@ -9384,16 +9423,17 @@ function bubSprite(S) {
     const dx = (i + 0.5 - C) / R, dy = (j + 0.5 - C) / R, rho = Math.hypot(dx, dy);
     const cov = clamp((1 - rho) * R + 0.5, 0, 1); if (cov <= 0) continue;
     const up = rho > 0 ? -dy / rho : 0;
-    const ring = sm(0.6, 0.93, rho) * (1 - sm(0.96, 1.0, rho) * 0.55);
-    const mir = ring * (0.42 + 0.45 * Math.max(0, up) + 0.12 * Math.max(0, -up));
-    const cres = Math.exp(-(((rho - 0.7) / 0.13) ** 2)) * sm(0.35, 0.95, -up) * 0.55;
-    const spec = Math.exp(-(((dx + 0.36) / 0.17) ** 2 + ((dy + 0.4) / 0.12) ** 2));
-    const dark = Math.exp(-(((rho - 0.975) / 0.04) ** 2)) * 0.5 * (1 - spec);
-    const fil = S <= 12 ? 0.3 : S <= 32 ? 0.12 : 0.05;
-    const aw = Math.min(1, fil + mir * (S <= 12 ? 0.8 : 0.62) + cres + spec * 1.1), ad = dark;
+    // 写真の水槽気泡：ぼやけた石けん玉にせず、極細の濃い屈折縁＋水銀色の細い全反射リング＋針先のように鋭いLED反射1点＋透きとおる中心
+    const dark = Math.exp(-(((rho - 0.945) / 0.042) ** 2)) * 0.86;
+    const rimThin = Math.exp(-(((rho - 0.865) / 0.048) ** 2)) * (0.48 + 0.52 * Math.max(0, up) + 0.34 * Math.max(0, -up));
+    const cres = Math.exp(-(((rho - 0.78) / 0.06) ** 2)) * sm(0.45, 0.96, -up) * 0.72;
+    const hx = (dx + 0.30) * 0.86 - (dy + 0.42) * 0.51, hy = (dx + 0.30) * 0.51 + (dy + 0.42) * 0.86;
+    const spec = Math.exp(-((hx / 0.14) ** 2 + (hy / 0.055) ** 2)) * 1.45;
+    const fil = S <= 12 ? 0.22 : S <= 32 ? 0.04 : 0.012;
+    const aw = Math.min(1, fil + rimThin * (S <= 12 ? 0.95 : 0.88) + cres + spec), ad = dark * (1 - Math.min(0.85, spec));
     const oa = aw + ad * (1 - aw); if (oa <= 0) continue;
     const k = (i + j * S) * 4, wl = aw / oa, dl = ad * (1 - aw) / oa;
-    d[k] = 242 * wl + 12 * dl; d[k + 1] = 250 * wl + 32 * dl; d[k + 2] = 255 * wl + 42 * dl; d[k + 3] = 255 * oa * cov;
+    d[k] = 246 * wl + 4 * dl; d[k + 1] = 253 * wl + 18 * dl; d[k + 2] = 255 * wl + 26 * dl; d[k + 3] = 255 * oa * cov;
   }
   x.putImageData(im, 0, 0);
   return BUB_SPR[S] = c;
@@ -9436,58 +9476,82 @@ function drawRays(g, t, now, light) {
   const T = now / 1000;
   g.save();
   g.globalCompositeOperation = 'lighter';
-  const n = 7;
+  const n = 9;
   for (let i = 0; i < n; i++) {
-    const x = G.w * (0.08 + i / n * 0.9) + Math.sin(T * 0.13 + i) * 1.5;
-    const z = G.d * (0.3 + (i % 3) * 0.2);
-    const top = G.proj(x, G.yW, z), bot = G.proj(x + 2.2, G.subAt(x, z) + 1, z);
-    const wd = (1.2 + (i % 3) * 0.8) * G.ppc * top.s;
-    const a = (0.03 + 0.025 * Math.sin(T * 0.7 + i * 1.7) + 0.012 * Math.sin(T * 2.3 + i)) * light * (1 - t.cloud * 0.5);
-    if (a <= 0.005) continue;
+    const x = G.w * (0.06 + i / n * 0.90) + Math.sin(T * 0.17 + i * 1.3) * 1.8;
+    const z = G.d * (0.24 + (i % 3) * 0.24);
+    const top = G.proj(x, G.yW, z), bot = G.proj(x + 2.8, G.subAt(x, z) + 0.8, z);
+    const wd = (2.2 + (i % 3) * 1.4) * G.ppc * top.s;
+    const a = (0.022 + 0.024 * Math.sin(T * 0.82 + i * 1.9) + 0.014 * Math.sin(T * 2.1 + i)) * light * (1 - t.cloud * 0.55);
+    if (a <= 0.004) continue;
     const gr = g.createLinearGradient(0, top.Y, 0, bot.Y);
-    gr.addColorStop(0, `rgba(255,255,235,${a})`); gr.addColorStop(1, 'rgba(255,255,235,0)');
+    gr.addColorStop(0, `rgba(225,250,255,${a * 1.25})`); gr.addColorStop(0.35, `rgba(218,246,252,${a * 0.72})`); gr.addColorStop(1, 'rgba(210,242,248,0)');
     g.fillStyle = gr;
-    g.beginPath(); g.moveTo(top.X - wd / 2, top.Y); g.lineTo(top.X + wd / 2, top.Y); g.lineTo(bot.X + wd * 0.9, bot.Y); g.lineTo(bot.X - wd * 0.9, bot.Y); g.closePath(); g.fill();
+    // やわらかい広がり＋細い芯の二重レイ（三角形のかどが目立たない）
+    for (const [kw, ka] of [[1.45, 0.42], [0.52, 0.85]]) {
+      g.globalAlpha = ka;
+      g.beginPath(); g.moveTo(top.X - wd * 0.5 * kw, top.Y); g.lineTo(top.X + wd * 0.5 * kw, top.Y); g.lineTo(bot.X + wd * 1.05 * kw, bot.Y); g.lineTo(bot.X - wd * 1.05 * kw, bot.Y); g.closePath(); g.fill();
+    }
   }
+  g.globalAlpha = 1;
   g.restore();
 }
 function drawSurface(g, t, now, light, M, wf, wb) {
-  // 3D正面表示と同じ視点：yEye が水面付近〜少し上のときは奥 wb が上・手前 wf が下の「上から見た水面」を描く
+  // 3D正面表示と同じ視点：真っ直ぐな横線をやめ、多方向さざ波＋滝のくぼみ＋ゆらめくLED反射帯で生きた水面を描く
   const T = now / 1000;
   const p0 = G.proj(0, G.yW, 0), p1 = G.proj(G.w, G.yW, 0), p2 = G.proj(G.w, G.yW, G.d), p3 = G.proj(0, G.yW, G.d);
   const topY = Math.min(p0.Y, p3.Y), botY = Math.max(p0.Y, p3.Y), bandH = botY - topY, fromAbove = p3.Y <= p0.Y;
+  const hasFall = t.filter === 'hang' || t.filter === 'top', fx = hasFall ? G.proj(G.outX, G.yW, G.outZ).X : -1e5;
+  const waveY = (X, k) => {
+    const dip = hasFall ? Math.exp(-(((X - fx) / (G.ppc * 5.2)) ** 2)) * G.ppc * 0.22 * (1 - k * 0.35) : 0;
+    return Math.sin(X / 17 + T * 2.1) * 0.85 + Math.sin(X / 39 - T * 1.25) * 0.52 + Math.cos(X / 9.5 + T * 3.1) * 0.26 + dip;
+  };
   const tone = waterTone(t);
   if (bandH >= 1) {
     g.save();
-    g.beginPath(); g.moveTo(p0.X, p0.Y); g.lineTo(p1.X, p1.Y); g.lineTo(p2.X, p2.Y); g.lineTo(p3.X, p3.Y); g.closePath();
+    g.beginPath();
+    const steps = 28;
+    for (let i = 0; i <= steps; i++) { const X = lerp(p3.X, p2.X, i / steps); const Y = lerp(p3.Y, p2.Y, i / steps) + waveY(X, 0) * 0.45; i ? g.lineTo(X, Y) : g.moveTo(X, Y); }
+    for (let i = steps; i >= 0; i--) { const X = lerp(p0.X, p1.X, i / steps); const Y = lerp(p0.Y, p1.Y, i / steps) + waveY(X, 1) * 0.85; g.lineTo(X, Y); }
+    g.closePath();
     g.clip();
     if (fromAbove) {
-      // 上から見た水面（3D正面表示と同じ向き）：奥は明るく澄んで、手前のガラス際へやさしく透明に
+      // 中央はほぼ無色透明に透け、奥側ほど光の全反射と揺らぐコースティクスがきらめく
       const base = g.createLinearGradient(0, topY, 0, botY);
-      base.addColorStop(0, `rgba(218,242,248,${0.26 + light * 0.24})`);
-      base.addColorStop(0.55, `rgba(${tone[0] * 0.72 + 45},${tone[1] * 0.8 + 50},${tone[2] * 0.82 + 52},${0.16 + light * 0.14})`);
-      base.addColorStop(1, `rgba(210,238,244,${0.10 + light * 0.12})`);
-      g.fillStyle = base; g.fillRect(G.TX0, topY, G.TW, bandH);
+      base.addColorStop(0, `rgba(218,244,248,${0.10 + light * 0.10})`);
+      base.addColorStop(0.45, `rgba(${tone[0] * 0.48 + 38},${tone[1] * 0.58 + 44},${tone[2] * 0.64 + 48},${0.03 + light * 0.03})`);
+      base.addColorStop(1, `rgba(200,234,240,${0.012 + light * 0.018})`);
+      g.fillStyle = base; g.fillRect(G.TX0, topY - 4, G.TW, bandH + 8);
       const cp = causticPair(now);
       if (cp && light > 0.05) {
         g.globalCompositeOperation = 'lighter';
-        for (const [img, k] of [[cp.a, 1 - cp.k], [cp.b, cp.k]]) {
+        for (const [img, k, sx, vy] of [[cp.ga || cp.a, (1 - cp.k) * 0.28, 6.2, 2.4], [cp.gb || cp.b, cp.k * 0.28, 6.2, 2.4], [cp.ga || cp.a, 0.11, 3.8, -1.7]]) {
           const pat = g.createPattern(img, 'repeat');
-          pat.setTransform(new DOMMatrix([7.5 * G.ppc / CAUS.N, 0, 0, Math.max(0.05, bandH / CAUS.N * 1.1), G.TX0 + T * 2.4, topY]));
-          g.fillStyle = pat; g.globalAlpha = light * k * 0.14;
-          g.fillRect(G.TX0, topY, G.TW, bandH);
+          pat.setTransform(new DOMMatrix([sx * G.ppc / CAUS.N, 0, 0, Math.max(0.04, bandH / CAUS.N * 1.1), G.TX0 + T * vy, topY]));
+          g.fillStyle = pat; g.globalAlpha = light * k;
+          g.fillRect(G.TX0, topY - 2, G.TW, bandH + 4);
         }
         g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
       }
-      // ゆるやかな水面のツヤ（横じまにしない）
+      // 頭上LEDがさざ波で細かく砕けて映るハイライト群（真っ直ぐな白い帯にしない）
+      if (light > 0.05) {
+        for (let i = 0; i < 18; i++) {
+          const u = (i + 0.5) / 18, sx = G.TX0 + G.TW * (0.06 + u * 0.88) + Math.sin(T * 2.2 + i * 1.7) * 5;
+          const sy = topY + bandH * (0.28 + 0.36 * (0.5 + 0.5 * Math.sin(T * 2.7 + i * 2.3)));
+          const sw = G.TW * (0.022 + 0.018 * Math.sin(T * 3.1 + i)), sh = Math.max(1.2, bandH * (0.09 + 0.06 * Math.cos(T * 3.7 + i * 1.3)));
+          g.fillStyle = `rgba(246,254,255,${(0.14 + 0.18 * (0.5 + 0.5 * Math.sin(T * 4.2 + i * 3.1))) * light})`;
+          g.beginPath(); g.ellipse(sx, sy, sw, sh, 0, 0, 6.283); g.fill();
+        }
+      }
+      // ガラス際の斜めのやわらかな映りこみ
       const gl = g.createLinearGradient(G.TX0, topY, G.TX0 + G.TW, botY);
-      gl.addColorStop(0, 'rgba(255,255,255,0.05)'); gl.addColorStop(0.35, `rgba(240,252,255,${0.14 + light * 0.14})`); gl.addColorStop(0.7, 'rgba(255,255,255,0.04)'); gl.addColorStop(1, `rgba(235,250,255,${0.10 + light * 0.10})`);
-      g.fillStyle = gl; g.fillRect(G.TX0, topY, G.TW, bandH);
+      gl.addColorStop(0, 'rgba(255,255,255,0.02)'); gl.addColorStop(0.32, `rgba(240,252,255,${0.08 + light * 0.08})`); gl.addColorStop(0.68, 'rgba(255,255,255,0.01)'); gl.addColorStop(1, `rgba(235,250,255,${0.06 + light * 0.06})`);
+      g.fillStyle = gl; g.fillRect(G.TX0, topY - 2, G.TW, bandH + 4);
     } else {
       const base = g.createLinearGradient(0, p0.Y, 0, p3.Y);
-      base.addColorStop(0, `rgba(${tone[0] * 0.30},${tone[1] * 0.38},${tone[2] * 0.42},0.06)`);
-      base.addColorStop(1, `rgba(${tone[0] * 0.24},${tone[1] * 0.32},${tone[2] * 0.36},${0.22 + light * 0.08})`);
-      g.fillStyle = base; g.fillRect(G.TX0, p0.Y, G.TW, bandH);
+      base.addColorStop(0, `rgba(${tone[0] * 0.30},${tone[1] * 0.38},${tone[2] * 0.42},0.04)`);
+      base.addColorStop(1, `rgba(${tone[0] * 0.24},${tone[1] * 0.32},${tone[2] * 0.36},${0.16 + light * 0.06})`);
+      g.fillStyle = base; g.fillRect(G.TX0, p0.Y - 2, G.TW, bandH + 4);
     }
     for (const p of FOOD) {
       if (p.state !== 'float') continue;
@@ -9498,22 +9562,21 @@ function drawSurface(g, t, now, light, M, wf, wb) {
     for (const r of RIPPLES) {
       const q = G.proj(r.x, G.yW, r.z);
       const rad = (r.small ? 1.2 : 3.5) * r.t * G.ppc;
-      g.strokeStyle = 'rgba(240,252,255,' + ((1 - r.t / 1.6) * 0.38) + ')'; g.lineWidth = 0.6;
+      g.strokeStyle = 'rgba(240,252,255,' + ((1 - r.t / 1.6) * 0.42) + ')'; g.lineWidth = 0.7;
       g.beginPath(); g.ellipse(q.X, q.Y, rad, Math.max(0.5, rad * bandH / (G.d * G.ppc) * 0.9), 0, 0, Math.PI * 2); g.stroke();
     }
     g.restore();
   }
-  // 手前のふちの水面（メニスカス）：細く上品な光のゆらぎ＋ごく薄い影グラデーション
-  const mg = g.createLinearGradient(0, wf, 0, wf + 3.5);
-  mg.addColorStop(0, 'rgba(10,36,42,0.12)'); mg.addColorStop(1, 'rgba(10,36,42,0)');
-  g.fillStyle = mg; g.fillRect(G.TX0 + 1, wf, G.TW - 2, 3.5);
-  g.strokeStyle = `rgba(232,252,255,${0.30 + light * 0.28})`; g.lineWidth = 1.0;
-  g.beginPath();
-  for (let x = G.TX0; x <= G.TX0 + G.TW; x += 6) {
-    const y = wf + Math.sin(x / 18 + T * 1.9) * 0.4 + Math.sin(x / 43 - T * 1.1) * 0.2;
-    if (x === G.TX0) g.moveTo(x, y); else g.lineTo(x, y);
+  // 手前のふちの水面（メニスカス）：真っ直ぐな定規の線にせず、波の高低に合わせて光が強弱する繊細な二重曲線
+  for (let x = G.TX0 + 2; x < G.TX0 + G.TW - 2; x += 6) {
+    const x2 = Math.min(G.TX0 + G.TW - 2, x + 6);
+    const yA = wf + waveY(x, 1) * 0.85, yB = wf + waveY(x2, 1) * 0.85;
+    const slope = Math.abs(yB - yA), glK = clamp(0.45 + Math.sin(x / 23 + T * 2.4) * 0.35 + slope * 0.45, 0.18, 1.0);
+    g.strokeStyle = `rgba(10,38,46,${0.26 * glK + 0.08})`; g.lineWidth = 1.45;
+    g.beginPath(); g.moveTo(x, yA + 1.0); g.lineTo(x2, yB + 1.0); g.stroke();
+    g.strokeStyle = `rgba(238,254,255,${(0.32 + light * 0.42) * glK})`; g.lineWidth = 0.95;
+    g.beginPath(); g.moveTo(x, yA); g.lineTo(x2, yB); g.stroke();
   }
-  g.stroke();
 }
 // 卵塊（ガラス面・葉・流木・石・泡巣）
 function drawEggs(g, t, now) {
@@ -14720,13 +14783,28 @@ function camera(eye, tgt, fovY, asp) {
 //   uK：0 砂利 1 流木 2 石 3 色だけ 4 砂利の断面 5 ガラス 6 水面 7 バックスクリーン 8 部屋の床 9 光るもの
 const SOLID_VS = `#version 300 es
 layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2) in vec3 aU;
-uniform mat4 uVP; uniform vec4 uBox; out vec3 vP, vN, vU;
-void main() { vec3 p = aP; if (uBox.w > 0.5) { p.x = clamp(p.x, 0.1, uBox.x - 0.1); p.z = clamp(p.z, 0.1, uBox.y - 0.1); } vP = p; vN = aN; vU = aU; gl_Position = uVP * vec4(p, 1.0); }`;
+uniform mat4 uVP; uniform vec4 uBox, uOut; uniform float uT; out vec3 vP, vN, vU;
+void main() {
+  vec3 p = aP;
+  if (uBox.w > 1.5) {
+    float w1 = sin(dot(p.xz, vec2(0.55, 0.42)) + uT * 1.85) * 0.09;
+    float w2 = sin(dot(p.xz, vec2(-0.88, 0.65)) - uT * 1.45) * 0.06;
+    float w3 = sin(dot(p.xz, vec2(1.45, -1.10)) + uT * 2.55) * 0.035;
+    float dy = w1 + w2 + w3;
+    if (uOut.w > 0.5) {
+      float dl = length((p.xz - uOut.xy) * vec2(0.85, 1.15));
+      dy -= exp(-dl * dl * 0.35) * 0.48;
+      dy += sin(dl * 2.8 - uT * 6.5) * exp(-dl * 0.19) * 0.14;
+    }
+    p.y += dy;
+  } else if (uBox.w > 0.5) { p.x = clamp(p.x, 0.1, uBox.x - 0.1); p.z = clamp(p.z, 0.1, uBox.y - 0.1); }
+  vP = p; vN = aN; vU = aU; gl_Position = uVP * vec4(p, 1.0);
+}`;
 const SOLID_FS = `#version 300 es
 precision highp float; precision highp sampler2DArray;
 in vec3 vP, vN, vU;
-uniform int uK, uNp, uNrip; uniform vec3 uCam, uCol, uCol2, uMean, uRoom, uWt; uniform vec4 uRect, uFog, uPane, uCa, uBox, uRip[6]; uniform float uCm, uCell, uT, uA, uFine, uLit, uLift;
-uniform sampler2D uTx; uniform sampler2DArray uCs; uniform vec3 uPal[16]; uniform sampler2D uGr; uniform sampler2D uEq; uniform vec2 uGt;
+uniform int uK, uNp, uNrip; uniform vec3 uCam, uCol, uCol2, uMean, uRoom, uWt; uniform vec4 uRect, uFog, uPane, uCa, uBox, uRip[6], uOut; uniform float uCm, uCell, uT, uA, uFine, uLit, uLift, uHasRefr; uniform vec2 uRefrRes;
+uniform sampler2D uTx; uniform sampler2DArray uCs; uniform vec3 uPal[16]; uniform sampler2D uGr; uniform sampler2D uEq; uniform sampler2D uRefr; uniform vec2 uGt;
 out vec4 o;
 float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 vec2 h22(vec2 p) { return vec2(h21(p), h21(p + 17.7)); }
@@ -14758,8 +14836,8 @@ void main() {
     float fr = pow(1.0 - abs(dot(N, V)), 3.2), a;
     vec3 col;
     if (uK == 5) {
-      // 低鉄曲げガラス（うすくリアルな厚み・曲げ角に切れ目なし・水面メニスカスのきらめき・やわらかな光の映りこみ）
-      float th = 0.50, eTop = max(0.0, uPane.y - vU.y), eBot = max(0.0, vU.y), e = 99.0;
+      // 超透過低鉄ガラス：前面は完全に澄みわたり、磨きエッジの繊細なエメラルド線と波打つメニスカスだけが光る
+      float th = 0.42, eTop = max(0.0, uPane.y - vU.y), eBot = max(0.0, vU.y), e = 99.0;
       if (uPane.z > 3.5) {
         e = vU.y; th = 0.16;
       } else {
@@ -14767,90 +14845,130 @@ void main() {
         if (uPane.z < 0.5) e = min(e, min(vU.x, uPane.x - vU.x));
         else if (uPane.z > 1.5 && uPane.z < 2.5) e = min(e, max(0.0, uPane.x - vU.x));
       }
-      float rim = smoothstep(th, 0.0, e), hi = smoothstep(0.20, 0.0, e);
-      float spec = pow(max(dot(reflect(-V, N), L), 0.0), 42.0) * (uPane.z > 0.5 && uPane.z < 1.5 ? 0.58 : 0.24);
-      // ガラス面のゆるやかな斜め反射帯（ガラスの存在感）
-      float streak = smoothstep(0.18, 0.0, abs(fract((vU.x * 0.022 + vU.y * 0.015) - 0.18) - 0.5)) * 0.045 * (uPane.z < 3.5 ? 1.0 : 0.0);
-      // 水面メニスカス（ガラス際にうっすら光る水平ライン）
+      float rim = smoothstep(th, 0.0, e), hi = smoothstep(0.14, 0.0, e), topLip = (uPane.z < 3.5) ? smoothstep(0.26, 0.0, eTop) : 0.0;
+      float spec = pow(max(dot(reflect(-V, N), L), 0.0), 64.0) * (uPane.z > 0.5 && uPane.z < 1.5 ? 0.48 : 0.16);
+      float streak = smoothstep(0.14, 0.0, abs(fract((vU.x * 0.018 + vU.y * 0.012) - 0.18) - 0.5)) * 0.022 * (uPane.z < 3.5 ? 1.0 : 0.0);
+      // ガラス際の波打つ水面メニスカス（本物の表面張力の明るい上線＋直下の細い暗線）
       float wm = 0.0, wmSh = 0.0;
-      if (uPane.z < 3.5 && vP.y > 1.0 && abs(vP.y - uBox.z) < 0.75) {
-        float wave = sin(vU.x * 0.42 + uT * 1.9) * 0.05 + sin(vU.x * 0.19 - uT * 1.1) * 0.03;
+      if (uPane.z < 3.5 && vP.y > 1.0 && abs(vP.y - uBox.z) < 0.95) {
+        float wave = sin(vU.x * 0.52 + uT * 1.85) * 0.08 + sin(vU.x * 0.24 - uT * 1.15) * 0.05;
         float dy = (vP.y - uBox.z) + wave;
-        wm = exp(-pow(dy / 0.10, 2.0)) * (0.18 + 0.22 * uLit);
-        wmSh = exp(-pow((dy + 0.20) / 0.18, 2.0)) * 0.16;
+        wm = exp(-pow(dy / 0.075, 2.0)) * (0.26 + 0.34 * uLit);
+        wmSh = exp(-pow((dy + 0.18) / 0.14, 2.0)) * 0.28;
       }
-      float uwAqua = (uPane.z < 3.5 && vP.y < uBox.z) ? (0.048 * (1.0 - vP.y / max(uBox.z, 1.0)) + 0.032) : 0.0;
-      a = clamp(0.018 + uwAqua + 0.56 * rim + 0.18 * fr + spec * 0.65 + streak + wm + wmSh, 0.0, 0.88);
-      vec3 baseG = mix(uWt * 0.75 + vec3(0.22, 0.28, 0.27), vec3(0.11, 0.42, 0.37), rim * 0.86);
-      col = baseG + vec3(0.22, 0.30, 0.29) * hi + vec3(1.0) * (spec + streak) + vec3(0.76, 0.94, 0.94) * wm - vec3(0.06, 0.10, 0.12) * wmSh;
+      float uwTint = (uPane.z < 3.5 && vP.y < uBox.z) ? 0.012 : 0.0;
+      a = clamp(0.008 + uwTint + 0.62 * rim + 0.38 * topLip + 0.14 * fr + spec * 0.55 + streak + wm + wmSh, 0.0, 0.88);
+      vec3 baseG = mix(uWt * 0.45 + vec3(0.18, 0.24, 0.24), vec3(0.06, 0.34, 0.29), rim * 0.88);
+      col = baseG + vec3(0.68, 0.90, 0.86) * (hi * 0.48 + topLip * 0.55) + vec3(1.0) * (spec + streak) + vec3(0.84, 0.98, 1.0) * wm - vec3(0.12, 0.18, 0.20) * wmSh;
     }
     else {
-      // 3D 水面：多方向さざ波＋本物のコースティクスのゆらぎ＋波紋（RIPPLES）＋スネルの窓（下から見上げた全反射）
-      vec2 w = vP.xz;
-      float r1 = sin(dot(w, vec2(0.62, 0.48)) + uT * 1.45);
-      float r2 = sin(dot(w, vec2(-0.85, 0.72)) - uT * 1.18);
-      float r3 = sin(dot(w, vec2(1.42, -1.15)) + uT * 2.15);
-      float r4 = sin(dot(w, vec2(-1.95, -1.62)) + uT * 2.65);
-      vec2 grad = vec2(0.62 * cos(dot(w, vec2(0.62, 0.48)) + uT * 1.45) - 0.85 * cos(dot(w, vec2(-0.85, 0.72)) - uT * 1.18),
-                       0.48 * cos(dot(w, vec2(0.62, 0.48)) + uT * 1.45) + 0.72 * cos(dot(w, vec2(-0.85, 0.72)) - uT * 1.18)) * 0.032
-                + vec2(1.42 * cos(dot(w, vec2(1.42, -1.15)) + uT * 2.15) - 1.95 * cos(dot(w, vec2(-1.95, -1.62)) + uT * 2.65),
-                       -1.15 * cos(dot(w, vec2(1.42, -1.15)) + uT * 2.15) - 1.62 * cos(dot(w, vec2(-1.95, -1.62)) + uT * 2.65)) * 0.015;
+      // 3D 物理ベース水面：実画面屈折（uRefr）＋水の本当のフレネル（F0=0.02）＋頭上LEDのゆらぐ鏡面反射＋スネルの窓
+      vec2 w = vP.xz, suv = gl_FragCoord.xy / max(uRefrRes, vec2(1.0));
+      vec2 wp = w + vec2(sin(w.y * 0.22 + uT * 0.9), cos(w.x * 0.24 - uT * 0.7)) * 0.6;
+      vec2 grad = vec2(0.55 * cos(dot(wp, vec2(0.55, 0.42)) + uT * 1.85) - 0.88 * cos(dot(wp, vec2(-0.88, 0.65)) - uT * 1.45),
+                       0.42 * cos(dot(wp, vec2(0.55, 0.42)) + uT * 1.85) + 0.65 * cos(dot(wp, vec2(-0.88, 0.65)) - uT * 1.45)) * 0.055
+                + vec2(1.45 * cos(dot(wp, vec2(1.45, -1.10)) + uT * 2.55) - 2.35 * cos(dot(wp, vec2(-2.35, -1.75)) + uT * 3.15),
+                       -1.10 * cos(dot(wp, vec2(1.45, -1.10)) + uT * 2.55) - 1.75 * cos(dot(wp, vec2(-2.35, -1.75)) + uT * 3.15)) * 0.028
+                + vec2(3.8 * cos(dot(wp, vec2(3.8, 2.4)) - uT * 4.2), 2.4 * cos(dot(wp, vec2(3.8, 2.4)) - uT * 4.2)) * 0.012;
       float ripL = 0.0;
+      if (uOut.w > 0.5) {
+        vec2 dv = w - uOut.xy; float dl = length(dv) + 1e-4;
+        float env = exp(-dl * 0.16);
+        float rw = cos(dl * 2.8 - uT * 6.5) * env;
+        grad += (dv / dl) * rw * 0.18;
+        ripL += max(0.0, sin(dl * 2.8 - uT * 6.5) * env) * 0.34;
+      }
       for (int i = 0; i < uNrip; i++) {
         vec2 dv = w - uRip[i].xy; float dl = length(dv) + 1e-4;
         float rad = uRip[i].z, amp = uRip[i].w;
         float env = exp(-pow((dl - rad) / 0.55, 2.0)) * amp;
         float rw = sin((dl - rad) * 10.5) * env;
-        grad += (dv / dl) * rw * 0.22;
-        ripL += max(0.0, rw) * 0.55;
+        grad += (dv / dl) * rw * 0.25;
+        ripL += max(0.0, rw) * 0.52;
       }
       vec3 n = normalize(vec3(grad.x, 1.0, grad.y));
-      float ca = uCa.w > 0.0 ? caus(vec3(w.x, 0.0, w.y) + vec3(uT * 0.8, 0.0, -uT * 0.5)) : 0.0;
-      float sh = (r1 + r2 + r3 * 0.5 + r4 * 0.35) * 0.05;
-      float frS = pow(1.0 - abs(dot(n, V)), 2.8);
-      // ガラス際（奥明るく・手前透きとおる）の自然な厚みグラデーション
-      float depK = clamp(vP.z / max(uBox.y, 1.0), 0.0, 1.0);
+      float cosT = clamp(abs(dot(n, V)), 0.0, 1.0);
+      float ca = uCa.w > 0.0 ? caus(vec3(wp.x, 0.0, wp.y) + vec3(uT * 0.7, 0.0, -uT * 0.4)) : 0.0;
       float edgeD = min(min(vP.x, uBox.x - vP.x), min(vP.z, uBox.y - vP.z));
-      float edgeGlow = smoothstep(0.95, 0.0, edgeD) * (0.07 + 0.11 * uLit) * smoothstep(0.0, 2.2, vP.z);
+      float meniscus = smoothstep(0.62, 0.0, edgeD) * (0.14 + 0.20 * uLit) * smoothstep(0.0, 1.2, vP.z);
       if (uCam.y < vP.y) {
-        // 下から見上げ：スネルの窓（48.6°の外は全反射の銀青鏡）
-        float tir = smoothstep(0.55, 0.78, 1.0 - abs(dot(n, V)));
-        col = mix(vec3(0.46, 0.72, 0.78) + uWt * 0.25, vec3(0.84, 0.96, 1.0), tir * 0.65 + ca * 0.4) + vec3(0.95, 1.0, 1.0) * (ripL + edgeGlow);
-        a = clamp(0.24 + 0.48 * tir + ca * 0.16 + sh + ripL * 0.45 + edgeGlow * 0.6, 0.0, 0.86);
+        // 下から見上げ：スネルの窓（臨界角 48.6° → cosT = 0.661）。外側は水中を映す全反射の鏡（白べたにしない！）
+        float tir = smoothstep(0.72, 0.56, cosT);
+        float critRing = exp(-pow((cosT - 0.64) / 0.065, 2.0)) * 0.45;
+        if (uHasRefr > 0.5) {
+          vec2 mirUv = clamp(vec2(suv.x + n.x * 0.028, suv.y - abs(n.z) * 0.045 - 0.07 - (1.0 - cosT) * 0.24), 0.004, 0.996);
+          vec2 skyUv = clamp(suv + n.xz * 0.015, 0.004, 0.996);
+          vec3 mirC = texture(uRefr, mirUv).rgb * vec3(0.84, 0.96, 0.98) + vec3(0.10, 0.22, 0.26) * (0.28 + ca * 0.45);
+          vec3 skyC = mix(texture(uRefr, skyUv).rgb, vec3(0.86, 0.96, 0.98), 0.35 * uLit);
+          col = mix(skyC, mirC, tir * 0.78) + vec3(0.75, 0.95, 1.0) * (critRing * 0.45 + ripL * 0.42 + ca * 0.16 * uLit + meniscus * 0.4);
+          a = clamp(0.16 + tir * 0.68 + critRing * 0.25 + ripL * 0.35 + meniscus * 0.5, 0.0, 0.94);
+        } else {
+          vec3 refl = mix(vec3(0.18, 0.38, 0.44), uWt * 0.65, 0.35);
+          col = mix(refl, vec3(0.68, 0.88, 0.92), tir * 0.38 + ca * 0.35) + vec3(0.85, 0.98, 1.0) * (critRing * 0.4 + ripL + meniscus);
+          a = clamp(0.12 + tir * 0.34 + ca * 0.12 * uLit + ripL * 0.35, 0.0, 0.68);
+        }
       } else {
-        // 上から：澄んだターコイズ水面＋LEDのツヤ・コースティクス・奥側へやわらかな明かり
-        float sp1 = pow(max(dot(reflect(-V, n), normalize(vec3(-0.18, 1.0, 0.32))), 0.0), 72.0);
-        float sp2 = pow(max(dot(reflect(-V, n), normalize(vec3(0.25, 0.95, -0.2))), 0.0), 28.0) * 0.35;
-        vec3 aq = mix(vec3(0.68, 0.88, 0.92), uWt * 0.65 + vec3(0.32, 0.40, 0.42), 0.55);
-        col = mix(aq, vec3(0.90, 0.98, 1.0), clamp(0.30 * depK + ca * 0.45 + ripL + edgeGlow, 0.0, 1.0)) + vec3(1.0) * (sp1 * 0.9 + sp2 * uLit);
-        a = clamp((0.12 + 0.14 * depK + 0.34 * frS + ca * 0.15 * uLit + sp1 * 0.58 + sp2 * 0.25 + ripL * 0.42 + edgeGlow * 0.55), 0.0, 0.84);
+        // 上から：水 IOR=1.333 の本物のフレネル反射（F0=0.02）＋実画面の屈折＋波で砕けて光る頭上LEDの反射
+        float frS = 0.02 + 0.98 * pow(1.0 - cosT, 5.0);
+        vec3 R = reflect(-V, n);
+        float ledHit = 0.0, ceilRefl = 0.0;
+        if (R.y > 0.015) {
+          vec3 hp = vP + R * ((uBox.z + 6.5 - vP.y) / R.y);
+          vec2 hpw = hp.xz + n.xz * 7.5;
+          float inX = smoothstep(0.0, 5.0, hpw.x) * smoothstep(uBox.x, uBox.x - 5.0, hpw.x);
+          float inZ = exp(-pow((hpw.y - uBox.y * 0.50) / max(uBox.y * 0.08, 1.5), 2.0));
+          float shimmer = 0.55 + 0.45 * sin(hpw.x * 0.85 + n.x * 8.0 + uT * 2.1);
+          ledHit = inX * inZ * shimmer * uLit;
+          float cWave = smoothstep(0.25, 0.85, sin(hpw.x * 0.22 + n.x * 3.5) * 0.5 + 0.5);
+          ceilRefl = smoothstep(0.05, 0.42, R.y) * (0.08 + 0.10 * cWave) * max(dot(uRoom, vec3(0.3, 0.59, 0.11)), 0.35);
+        }
+        float sp1 = pow(max(dot(R, normalize(vec3(-0.18, 0.96, 0.24))), 0.0), 180.0) * 1.1;
+        float sp2 = pow(max(dot(R, normalize(vec3(0.32, 0.88, -0.34))), 0.0), 64.0) * 0.32;
+        vec3 reflCol = mix(vec3(0.18, 0.30, 0.34), vec3(0.84, 0.94, 0.96), clamp(ceilRefl * 2.0 + ca * 0.32, 0.0, 1.0))
+                     + vec3(0.98, 1.0, 1.0) * (ledHit * 0.48 + sp1 + sp2 * uLit + ripL * 0.52 + meniscus * 0.58);
+        if (uHasRefr > 0.5) {
+          vec2 rOff = clamp(n.xz * 0.015, vec2(-0.022), vec2(0.022));
+          vec3 bg = texture(uRefr, clamp(suv + rOff, 0.003, 0.997)).rgb;
+          // 屈折光はわずかに澄んだ水色を帯び、斜め視線のフレネル部・波の輝きだけ鏡のように光る
+          vec3 refrCol = mix(bg, bg * (vec3(0.93, 0.99, 0.99) + uWt * 0.06), 0.30);
+          float rMix = clamp(frS * 0.56 + ledHit * 0.42 + sp1 * 0.65 + sp2 * 0.22 + ripL * 0.38 + ca * 0.07 * uLit + meniscus * 0.35, 0.0, 0.88);
+          col = mix(refrCol, reflCol, rMix);
+          a = 1.0;
+        } else {
+          col = reflCol;
+          a = clamp(0.02 + frS * 0.44 + ledHit * 0.38 + sp1 * 0.60 + sp2 * 0.20 + ripL * 0.38 + ca * 0.07 * uLit + meniscus * 0.38, 0.0, 0.82);
+        }
       }
     }
     a *= uA; o = vec4(min(col, 1.0) * a, a); return;
   }
-  if (uK == 7) {   // バックスクリーン：2Dと同じく上が明るく下がしずむ澄んだ光の回りこみ
-    float k = clamp(vU.y / max(uPane.y, 1.0), 0.0, 1.0), m = 1.0 - 0.48 * pow(abs(vU.x / max(uPane.x, 1.0) - 0.5) * 2.0, 2.0);
-    vec3 q = mix(uCol2, uCol, k);
-    q = mix(q, uWt * 0.35, 0.10 + 0.08 * k);
-    q *= mix(1.0, 0.72 + 0.42 * m * k, uPane.z);
-    // 水中の上の明るさ（2Dと同じく上光下影で奥行きを出す）
+  if (uK == 7) {   // バックスクリーン：本物のADA調バックライト磨りガラス（縞模様ゼロ・上部LEDの光だまり＋穏やかな陰影）
+    float k = clamp(vU.y / max(uPane.y, 1.0), 0.0, 1.0), ux = vU.x / max(uPane.x, 1.0);
+    float m = 1.0 - 0.52 * pow(abs(ux - 0.5) * 2.0, 1.85);
+    vec3 q = mix(uCol2 * 0.88, uCol * 1.04, pow(k, 0.82));
+    q = mix(q, uWt * 0.38, 0.08 + 0.08 * k);
+    q *= mix(1.0, 0.66 + 0.46 * m * k, uPane.z);
     if (vP.y < uBox.z) {
       float yk = clamp(vP.y / max(uBox.z, 1.0), 0.0, 1.0);
-      q *= mix(0.68, 1.06, smoothstep(0.0, 0.85, yk));
-      q += vec3(0.86, 0.96, 1.0) * smoothstep(0.68, 1.0, yk) * 0.08 * uLit;
+      q *= mix(0.58, 1.08, smoothstep(0.0, 0.88, yk));
+      q += vec3(0.84, 0.96, 1.0) * smoothstep(0.65, 1.0, yk) * 0.12 * uLit * m;
+      if (uCa.w > 0.0) {
+        float cSoft = caus(vec3(vP.x * 0.85, 0.0, vP.y * 0.72 + uT * 0.35)) * 0.5 + caus(vec3(vP.x * 0.55 - 1.7, 0.0, vP.y * 0.48 - uT * 0.25)) * 0.5;
+        q += vec3(0.82, 0.96, 1.0) * cSoft * uCa.w * 0.065 * smoothstep(0.45, 0.95, yk);
+      }
     }
-    q = mix(q, uFog.rgb, uFog.a * 0.18);
+    q = mix(q, uFog.rgb, uFog.a * 0.14);
     o = vec4(clamp(q, 0.0, 1.0) * uA, uA); return;
   }
   if (uK == 13) {
-    // 3D ボリューム光の筋（ゴッドレイ）：斜めから見ても角が立たず、上から下へやさしく溶ける
+    // ごく淡い斜めの光のゆらぎ（縞模様にならないよう広く・やわらかく・上半分だけ）
     float u = vU.x, v = vU.y;
-    float edge = smoothstep(0.0, 0.46, u) * smoothstep(1.0, 0.54, u);
-    float vert = smoothstep(0.0, 0.14, v) * smoothstep(1.0, 0.16, v);
-    float faceFade = pow(abs(dot(normalize(vN), V)), 0.85);
-    float shimmer = 0.68 + 0.32 * sin(uT * 0.85 + uPane.x * 2.1 + u * 3.0);
+    float edge = pow(sin(u * 3.14159), 2.2);
+    float vert = smoothstep(0.0, 0.12, v) * pow(1.0 - v, 2.0);
+    float faceFade = pow(abs(dot(normalize(vN), V)), 1.35);
+    float shimmer = 0.72 + 0.28 * sin(uT * 0.7 + uPane.x * 2.3 + u * 2.5);
     float a = edge * vert * faceFade * shimmer * uA;
-    vec3 col = mix(vec3(0.84, 0.96, 1.0), vec3(1.0, 0.99, 0.92), 0.35);
+    vec3 col = mix(vec3(0.84, 0.96, 1.0), vec3(1.0, 0.98, 0.92), 0.35);
     o = vec4(col * a, a); return;
   }
   if (uK == 9) { o = vec4(uCol, 1.0); return; }
@@ -14867,43 +14985,78 @@ void main() {
     o = vec4(clamp(col, 0.0, 1.0) * tx.a, tx.a); return;
   }
   if (uK == 11) {
-    // 3D 落ちる水のカーテン（澄んだ透明感＋うねる屈折光のすじ＋やわらかく水面に溶ける泡の下縁）
+    // 3D 落ちる水のカーテン：後ろの景色（水草・パイプ・壁）を本物の屈折でゆがませ、表面張力のガラス縁と閃光・着水泡襟を重ねる
     float u = vU.x, v = vU.y;
-    float wob = sin(v * 14.0 - uT * 9.0) * 0.035;
-    float edge = smoothstep(0.0, 0.16, u + wob) * smoothstep(1.0, 0.84, u + wob);
-    float sideRim = smoothstep(0.18, 0.03, u) + smoothstep(0.82, 0.97, u);
-    float s1 = sin(u * 26.0 + sin(v * 6.0 - uT * 6.5) * 1.5) * 0.5 + 0.5;
-    float s2 = sin(u * 50.0 - v * 14.0 + uT * 10.5) * 0.5 + 0.5;
-    float sv = max(0.001, s1 * 0.62 + s2 * 0.38);
-    float streak = pow(sv, 2.2);
-    float flowWave = sin(v * 20.0 - uT * 12.0 + u * 6.5) * 0.5 + 0.5;
-    float lip = smoothstep(0.11, 0.0, v) * 0.58;
-    float botFade = smoothstep(1.0, 0.84, v);
-    float foam = smoothstep(0.68, 0.90, v) * botFade * (0.35 + 0.65 * s2);
-    float a = clamp(((0.05 + 0.34 * streak + 0.18 * sideRim + 0.07 * flowWave) * (0.5 + 0.5 * edge) * botFade) + lip * 0.45 + foam * 0.55, 0.0, 0.86) * uA;
-    vec3 col = mix(vec3(0.72, 0.88, 0.93), vec3(0.97, 1.0, 1.0), clamp(streak * 0.85 + sideRim * 0.55 + lip + foam, 0.0, 1.0));
-    float lum = max(dot(uRoom, vec3(0.3, 0.59, 0.11)), 0.45);
-    col *= mix(lum, 1.0, 0.80);
-    o = vec4(col * a, a); return;
+    float vg = pow(max(v, 0.001), 0.55);
+    float edgeCov = smoothstep(0.0, 0.035, u) * smoothstep(1.0, 0.965, u) * smoothstep(1.0, 0.92, v);
+    float n1 = sin((u * 14.0 + sin(vg * 6.0 - uT * 9.5) * 1.15) - uT * 1.8);
+    float n2 = sin((u * 29.0 - vg * 11.0 + uT * 14.5) + cos(u * 9.0 + vg * 7.0) * 0.9);
+    float n3 = sin(u * 48.0 + vg * 18.0 - uT * 21.0);
+    float wave = n1 * 0.52 + n2 * 0.33 + n3 * 0.15;
+    float sideOut = smoothstep(0.11, 0.0, u) + smoothstep(0.89, 1.0, u);
+    float sideDark = smoothstep(0.19, 0.08, u) * smoothstep(0.025, 0.08, u) + smoothstep(0.81, 0.92, u) * smoothstep(0.975, 0.92, u);
+    float glint = pow(max(0.001, wave * 0.5 + 0.5), 7.5) * (0.55 + 0.45 * smoothstep(0.0, 0.35, v));
+    float darkFold = pow(max(0.001, -wave * 0.5 + 0.5), 3.4) * 0.44;
+    float lip = exp(-pow(v / 0.06, 2.0)) * 0.58;
+    vec2 fg = vec2(u * 24.0 + sin(uT * 4.5 + v * 12.0) * 0.6, v * 14.0 - uT * 18.0);
+    vec2 fi = floor(fg), ff = fract(fg) - 0.5;
+    float fBead = smoothstep(0.36, 0.10, length(ff + (h22(fi) - 0.5) * 0.42)) * step(0.44, h21(fi));
+    float foam = smoothstep(0.76, 0.94, v) * (0.24 + 0.76 * fBead);
+    float lum = max(dot(uRoom, vec3(0.3, 0.59, 0.11)), 0.52);
+    if (uHasRefr > 0.5) {
+      vec2 suv = gl_FragCoord.xy / max(uRefrRes, vec2(1.0));
+      float sideLen = (u < 0.5 ? -1.0 : 1.0) * sideDark * 0.026;
+      vec2 rOff = vec2(wave * 0.015 + sideLen, -abs(wave) * 0.014 - (1.0 - v) * 0.004);
+      vec3 bg = texture(uRefr, clamp(suv + rOff, 0.004, 0.996)).rgb;
+      vec3 col = bg * (1.0 - darkFold * 0.58 - sideDark * 0.48) * vec3(0.95, 1.0, 1.02);
+      col += vec3(0.96, 1.0, 1.0) * (glint * 0.72 + sideOut * 0.44 + lip * 0.56 + foam * 0.66) * mix(lum, 1.0, 0.85);
+      float a = edgeCov * uA;
+      o = vec4(clamp(col, 0.0, 1.0) * a, a); return;
+    } else {
+      float a = clamp((0.05 + glint * 0.58 + sideOut * 0.34 + sideDark * 0.24 + darkFold * 0.3 + lip * 0.55 + foam * 0.68) * edgeCov, 0.0, 0.92) * uA;
+      vec3 col = mix(vec3(0.05, 0.18, 0.24), vec3(0.96, 1.0, 1.0), clamp((glint + sideOut + lip + foam) / max(0.25, glint + sideOut + lip + foam + sideDark + darkFold), 0.0, 1.0)) * mix(lum, 1.0, 0.85);
+      o = vec4(col * a, a); return;
+    }
   }
   if (uK == 12) {
-    // 3D 水面の波紋・着水泡リング（uPane.z > 0.5 なら滝の泡つき）
+    // 3D 着水点の波紋と沸き立つマイクロ泡クラスター（くぼみ影＋粒状フォーム＋不規則な波紋）
     vec2 q = vU.xy * 2.0 - 1.0; float r = length(q);
     if (r > 1.0) discard;
-    float t1 = fract(uT * 0.75), t2 = fract(uT * 0.75 + 0.5);
-    float w1 = exp(-pow(abs(r - t1) * 10.0, 1.6)) * (1.0 - t1);
-    float w2 = exp(-pow(abs(r - t2) * 10.0, 1.6)) * (1.0 - t2);
     float ang = atan(q.y, q.x);
-    float shimmer = 0.7 + 0.3 * sin(ang * 5.0 + uT * 4.0);
-    float ring = (w1 + w2) * shimmer * (uPane.z > 0.5 ? 0.46 : 0.30);
-    float foam = 0.0;
+    float wob = sin(ang * 4.0 + uT * 4.2) * 0.045 + cos(ang * 7.0 - uT * 3.1) * 0.028;
+    float rw = r + wob;
+    float t1 = fract(uT * 0.92), t2 = fract(uT * 0.92 + 0.33), t3 = fract(uT * 0.92 + 0.66);
+    float w1 = exp(-pow(abs(rw - t1) * 15.0, 1.7)) * (1.0 - t1);
+    float w2 = exp(-pow(abs(rw - t2) * 15.0, 1.7)) * (1.0 - t2);
+    float w3 = exp(-pow(abs(rw - t3) * 15.0, 1.7)) * (1.0 - t3);
+    float shimmer = 0.58 + 0.42 * sin(ang * 5.0 + uT * 4.8);
+    float ring = (w1 + w2 + w3) * shimmer * (uPane.z > 0.5 ? 0.48 : 0.32);
+    float foam = 0.0, crater = 0.0;
     if (uPane.z > 0.5) {
-      float fN = 0.55 + 0.45 * sin(q.x * 22.0 + uT * 6.0) * cos(q.y * 18.0 - uT * 5.0);
-      foam = smoothstep(0.48, 0.0, r) * (0.38 + 0.30 * fN);
+      vec2 cg = q * 21.0 + vec2(sin(uT * 3.1), cos(uT * 2.6)) * 0.6;
+      vec2 ci = floor(cg), cf = fract(cg) - 0.5;
+      float fh = h21(ci);
+      float bd = length(cf + (h22(ci) - 0.5) * 0.42);
+      float bead = smoothstep(0.36, 0.14, bd) * step(0.30, fh);
+      float beadDark = exp(-pow((bd - 0.34) / 0.08, 2.0)) * step(0.30, fh) * 0.25;
+      vec2 cg2 = q * 11.0 - vec2(cos(uT * 2.4), sin(uT * 2.1)) * 0.5;
+      vec2 c2i = floor(cg2), c2f = fract(cg2) - 0.5;
+      float b2 = smoothstep(0.28, 0.08, length(c2f + (h22(c2i + 5.1) - 0.5) * 0.45)) * step(0.62, h21(c2i + 9.3));
+      float core = smoothstep(0.58, 0.08, r);
+      crater = smoothstep(0.22, 0.02, r) * 0.38 + core * beadDark;
+      foam = core * (0.24 + 0.82 * bead) + smoothstep(0.72, 0.16, r) * b2 * 0.72;
     }
-    float a = clamp(ring + foam, 0.0, 0.85) * smoothstep(1.0, 0.85, r) * uA;
-    vec3 col = vec3(0.92, 0.98, 1.0) * max(dot(uRoom, vec3(0.3, 0.59, 0.11)), 0.45);
+    float a = clamp(ring + foam + crater, 0.0, 0.94) * smoothstep(1.0, 0.82, r) * uA;
+    vec3 col = mix(vec3(0.05, 0.18, 0.24), vec3(0.96, 1.0, 1.0), clamp((ring + foam) / max(0.06, ring + foam + crater), 0.0, 1.0));
+    col *= max(dot(uRoom, vec3(0.3, 0.59, 0.11)), 0.52);
     o = vec4(col * a, a); return;
+  }
+  if (uK == 14) {
+    // 接地アンビエントオクルージョン（石・流木・スポンジの下のやわらかな接触影）
+    vec2 q = vU.xy * 2.0 - 1.0; float d = length(q);
+    if (d > 1.0) discard;
+    float a = pow(1.0 - d, 1.65) * uA;
+    o = vec4(vec3(0.02, 0.04, 0.04) * a, a); return;
   }
   if (dot(N, V) < 0.0) N = -N;
   if (uK == 0) { if (uGt.y > 0.5) c = gravel(vP.xz); else c = pebble(vP.xz / uCell, N, 1.0); cs = 1.0; }
@@ -14926,14 +15079,20 @@ void main() {
   }
   float dif = max(dot(N, L), 0.0);
   vec3 q = c * (0.34 + 0.14 * N.y + 0.82 * dif) * ao + sp;
-  if (cs > 0.0 && uCa.w > 0.0) q *= 1.0 + caus(vP) * uCa.w * cs * max(N.y, 0.0) * 1.65;
+  if (cs > 0.0 && uCa.w > 0.0) {
+    float cPatch = 0.45 + 0.55 * vn2(vP.xz * 0.12 + vec2(uT * 0.04, -uT * 0.03));
+    float cDep = smoothstep(uBox.y, uBox.y * 0.12, vP.z * 0.35 + uBox.y * 0.15);
+    float cv = caus(vP) * uCa.w * cs * max(N.y, 0.0) * cPatch * (0.55 + 0.45 * cDep);
+    q *= 1.0 + cv * 1.15;
+    q += vec3(0.76, 0.92, 0.96) * pow(max(0.0, cv), 1.6) * 0.16;
+  }
   if (uK == 3 || uK == 8) q *= uRoom;
   else {
-    // 2Dと同じく水中の上を明るく、底を少し落ち着かせて透明感と立体感を両立（白砂・サンゴ砂は反射で明るく保つ）
+    // 2Dに匹敵する深いコントラストと透明感（白砂・サンゴ砂は反射で明るく保つ）
     float yk = clamp(vP.y / max(uBox.z, 1.0), 0.0, 1.0);
-    float vGrad = mix(mix(0.74, 0.98, uLift), 1.08, smoothstep(0.0, 0.85, yk));
+    float vGrad = mix(mix(0.64, 0.96, uLift), 1.10, smoothstep(0.0, 0.85, yk));
     q *= vGrad;
-    q = mix(q, uFog.rgb, uFog.a * (1.0 - exp(-length(uCam - vP) / 310.0)));
+    q = mix(q, uFog.rgb, uFog.a * (1.0 - exp(-length(uCam - vP) / 360.0)));
   }
   o = vec4(clamp(q, 0.0, 1.0), 1.0);
 }`;
@@ -14941,23 +15100,31 @@ void main() {
 const DOT_VS = `#version 300 es
 layout(location=0) in vec4 aP; layout(location=1) in vec4 aC;
 uniform mat4 uVP; uniform float uK; out vec4 vC; out float vR;
-void main() { gl_Position = uVP * vec4(aP.xyz, 1.0); float s = aP.w * uK / max(gl_Position.w, 1.0); vR = s; gl_PointSize = clamp(s, 1.5, 96.0); vC = aC; }`;
+void main() { gl_Position = uVP * vec4(aP.xyz, 1.0); float s = aP.w * uK / max(gl_Position.w, 1.0); vR = s; gl_PointSize = clamp(s, 2.0, 96.0); vC = aC; }`;
 const DOT_FS = `#version 300 es
 precision mediump float; in vec4 vC; in float vR; uniform vec4 uFog; out vec4 o;
 void main() {
-  vec2 q = gl_PointCoord * 2.0 - 1.0; float d = length(q); if (d > 1.0) discard;
+  vec2 q = gl_PointCoord * 2.0 - 1.0;
   float a; vec3 c;
-  if (vC.a < 0.0) {   // 泡：細い暗い屈折のふち＋光る全反射リング＋左上のハイライト＋右下の三日月
-    float e1 = (d - 0.96) / 0.05, e2 = (d - 0.70) / 0.14;
-    float rim = smoothstep(0.56, 0.90, d) * (1.0 - smoothstep(0.93, 1.0, d) * 0.55);
-    float edgeDark = exp(-(e1 * e1)) * 0.60;
-    float hl = smoothstep(0.30, 0.0, length(q - vec2(-0.34, -0.36)));
-    float cres = exp(-(e2 * e2)) * smoothstep(0.25, 0.95, q.y) * 0.45;
-    float aw = clamp(0.08 + rim * 0.68 + cres + hl * 0.95, 0.0, 1.0);
-    a = clamp(aw + edgeDark * (1.0 - aw), 0.0, 1.0) * smoothstep(1.0, 0.88, d) * -vC.a;
-    c = mix(vec3(0.08, 0.20, 0.26), vec3(0.94, 0.99, 1.0), aw / max(aw + edgeDark * (1.0 - aw), 0.001));
-  } else { a = vC.a * smoothstep(1.0, 0.7, d); c = vC.rgb * (0.75 + 0.35 * (1.0 - d)); }
-  c = mix(c, uFog.rgb, uFog.a * 0.5); o = vec4(c * a, a);
+  if (vC.a < 0.0) {   // 写真の気泡：鋭い極細の暗縁＋水銀色の細い全反射三日月＋針先のように鋭いLED反射1点（ぼやけた石けん玉にしない）
+    float flatK = mix(1.0, 1.24, smoothstep(5.0, 20.0, vR));
+    vec2 qb = vec2(q.x, q.y * flatK); float d = length(qb); if (d > 1.0) discard;
+    float up = d > 0.001 ? -qb.y / d : 0.0;
+    float edgeDark = exp(-pow((d - 0.945) / 0.042, 2.0)) * 0.86;
+    float rimThin = exp(-pow((d - 0.865) / 0.048, 2.0)) * (0.48 + 0.52 * max(0.0, up) + 0.34 * max(0.0, -up));
+    float cres = exp(-pow((d - 0.78) / 0.06, 2.0)) * smoothstep(0.45, 0.96, -up) * 0.72;
+    float hx = (qb.x + 0.30) * 0.86 - (qb.y + 0.42) * 0.51, hy = (qb.x + 0.30) * 0.51 + (qb.y + 0.42) * 0.86;
+    float hl = exp(-((hx / 0.14) * (hx / 0.14) + (hy / 0.055) * (hy / 0.055))) * 1.45;
+    float fil = vR < 4.0 ? 0.24 : vR < 8.0 ? 0.06 : 0.015;
+    float aw = clamp(fil + rimThin * 0.92 + cres + hl, 0.0, 1.0);
+    float ad = edgeDark * (1.0 - min(0.85, hl));
+    a = clamp(aw + ad * (1.0 - aw), 0.0, 1.0) * smoothstep(1.0, 0.92, d) * -vC.a;
+    c = mix(vec3(0.02, 0.08, 0.11), vec3(0.97, 1.0, 1.0), aw / max(aw + ad * (1.0 - aw), 0.001));
+  } else {
+    float d = length(q); if (d > 1.0) discard;
+    a = vC.a * smoothstep(1.0, 0.68, d); c = vC.rgb * (0.75 + 0.35 * (1.0 - d));
+  }
+  c = mix(c, uFog.rgb, uFog.a * 0.35); o = vec4(c * a, a);
 }`;
 // シェーダーは2回に分けて作る：作りはじめる（待たない）→ できたら仕上げる。KHR_parallel_shader_compile があれば、できたかを待たずにたずねられる
 //   （パソコンの GPU では、はじめて作るときに何秒もかかる。そのあいだ画面が止まらないように）
@@ -15322,7 +15489,7 @@ function build(t) {
     { const g0 = gravelTile(t); st.grTx = g0 ? texImg(gl, st, g0.c, true) : null; st.grTile = g0 ? g0.cm : 0; }
     { const gp = st.plant, U = gp.U; gl.useProgram(gp.p); gl.uniform1i(U.uT, 6); gl.uniform1f(U.uF, 1); gl.uniform1f(U.uZm, 0); gl.uniform2f(U.uD, 1 / lim.naturalWidth, 1 / lim.naturalHeight);
       const M = new Float32Array(96); P3.cells.forEach((c, i) => { if (i < 32) for (let k = 0; k < 3; k++) M[i * 3 + k] = P3.R[c][5 + k] / 255; }); gl.uniform3fv(U.uM, M); }
-    { const U = st.solid.U; gl.useProgram(st.solid.p); gl.uniform1i(U.uTx, 5); gl.uniform1i(U.uCs, 7); gl.uniform1i(U.uGr, 4); if (U.uEq) gl.uniform1i(U.uEq, 10); }
+    { const U = st.solid.U; gl.useProgram(st.solid.p); gl.uniform1i(U.uTx, 5); gl.uniform1i(U.uCs, 7); gl.uniform1i(U.uGr, 4); if (U.uEq) gl.uniform1i(U.uEq, 10); if (U.uRefr) gl.uniform1i(U.uRefr, 13); }
     // 生成AIの器具アトラス（equip.webp）を3D側でも共用（追加通信 0 KB）
     const eqIm = TANKTEX.im.equip || (TANKTEX.get('equip'), null);
     st.eqTx = eqIm ? texImg(gl, st, eqIm, false) : null;
@@ -15711,6 +15878,28 @@ function build(t) {
       for (let i = 0; i < P.length; i++) g.I.push(ct, ct + 1 + i, ct + 1 + i + 1);
       const u = upload(gl, g, st); st.panes.push(Object.assign(u, { n0: [0, 1, 0], c: [ox + w / 2, y, oz + d / 2], wh: [w, d], k, edge: isLid ? 4 : 0 }, o));
     };
+    // 接地アンビエントオクルージョン（砂利の上の石・流木・スポンジの接触影）
+    st.ao = [];
+    const addAO = (cx, cz, rx, rz, a) => {
+      const m = Mesh(), nx = 4, nz = 4;
+      for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
+        const u = i / nx, v = j / nz, x = clamp(cx + (u * 2 - 1) * rx, 0.08, G.w - 0.08), z = clamp(cz + (v * 2 - 1) * rz, 0.08, G.d - 0.08);
+        pt(m, [x, G.subAt(x, z) + 0.055, z], [0, 1, 0], [u, v, 0]);
+      }
+      for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const k0 = j * (nx + 1) + i; m.I.push(k0, k0 + nx + 1, k0 + 1, k0 + 1, k0 + nx + 1, k0 + nx + 2); }
+      const u = upload(gl, m, st); st.tri += m.I.length / 3; st.ao.push(Object.assign(u, { a }));
+    };
+    for (const R of L.rocks) addAO(R.x, R.z, Math.max(1.8, R.w * 0.78), Math.max(1.4, R.w * 0.58), 0.42);
+    for (const w of L.woods) if (w.br && w.br.length) {
+      const b0 = w.br[0][0]; if (b0) addAO(b0[0], b0[2], Math.max(2.6, b0[3] * 2.8), Math.max(2.0, b0[3] * 2.2), 0.44);
+      for (const br of w.br) for (let i = 1; i < br.length; i++) if (br[i][1] - G.subAt(clamp(br[i][0], 0, G.w), clamp(br[i][2], 0, G.d)) < 5.5) addAO(br[i][0], br[i][2], Math.max(1.6, br[i][3] * 2.4), Math.max(1.3, br[i][3] * 1.9), 0.24);
+    }
+    if (t.filter === 'sponge') { const sx = Math.abs(G.spongeX - G.heatX) < 5.0 ? G.heatX - 5.2 : G.spongeX; addAO(sx, G.d - 3.2, 4.2, 3.6, 0.42); }
+    for (const p of t.plants) {
+      const base = plantBase(t, p, L);
+      if (p.k === 'montecarlo') addAO(base[0], base[2], 3.8 + p.g * 2.4, 2.8 + p.g * 1.8, 0.26);
+      else if (!p.wid) addAO(base[0], base[2], 2.4 + p.g * 1.4, 2.0 + p.g * 1.2, 0.20);
+    }
     const w = G.w, d = G.d, h = G.h, yw = G.yW, rc = tankRC(G);
     pane([rc, 0, 0], [w - rc, 0, 0], [w - rc, h, 0], [rc, h, 0], [0, 0, -1], w - rc * 2, h, 5, { out: p => p[2] < 0, edge: 3 });
     curvePane(rc, rc, rc, h, Math.PI, Math.PI * 1.5, 14, { out: p => (p[0] - rc) + (p[2] - rc) < 0 });
@@ -15718,7 +15907,16 @@ function build(t) {
     pane([0, 0, d], [w, 0, d], [w, h, d], [0, h, d], [0, 0, 1], w, h, 5, { out: p => p[2] > d, edge: 0 });
     pane([0, 0, rc], [0, 0, d], [0, h, d], [0, h, rc], [-1, 0, 0], d - rc, h, 5, { out: p => p[0] < 0, edge: 2 });
     pane([w, 0, rc], [w, 0, d], [w, h, d], [w, h, rc], [1, 0, 0], d - rc, h, 5, { out: p => p[0] > w, edge: 2 });
-    rCapPane(w - 0.08, d - 0.08, rc - 0.04, yw, 6, { out: p => p[1] > yw, surf: 1 }, 0.04, 0.04);
+    // 水面：細分化メッシュにして頂点シェーダーで実波・滝の着水くぼみを動かす
+    {
+      const sw = w - 0.08, sd = d - 0.08, sr = Math.max(0.2, rc - 0.04), NX = 36, NZ = 18, gm = Mesh();
+      grid(gm, NX, NZ, (i, j) => {
+        const [x, z] = rClampXZ(i / NX * sw, j / NZ * sd, sw, sd, sr);
+        return [[0.04 + x, yw, 0.04 + z], [x, z, 0]];
+      }, false);
+      const u = upload(gl, gm, st); st.tri += gm.I.length / 3;
+      st.panes.push(Object.assign(u, { n0: [0, 1, 0], c: [w / 2, yw, d / 2], wh: [w, d], k: 6, edge: 0, out: p => p[1] > yw, surf: 1 }));
+    }
     if (S.gear.lid) rCapPane(w, d, rc, h + 0.3, 5, { out: p => p[1] > h, lid: 1 });
     if (boxOn(t)) {   // 産卵箱（swim.html の boxGeom）：すきとおるアクリルの5枚の板。目がその板の外がわにあれば、中の稚魚より手前に描く
       const B = boxGeom(G), bw = B.x1 - B.x0, bh = B.y1 - B.y0, bd = B.z1 - B.z0;
@@ -15735,20 +15933,17 @@ function build(t) {
     { const B = BACKS[t.back] || BACKS.mist; pane([0, 0, d + 0.12], [w, 0, d + 0.12], [w, h, d + 0.12], [0, h, d + 0.12], [0, 0, 1], w, h, 7, { out: p => p[2] > d, back: 1, top: B.top.map(v => v / 255), bot: B.bot.map(v => v / 255), glow: B.glow ? 1 : 0 }); }
     // 水槽の箱（にごり・明るさを、水槽の中に見える所だけに重ねる）
     { const m = Mesh(); boxMesh(m, 0, 0, 0, w, h, d); st.box = upload(gl, m, st); }
-    // 水中の斜めの光の筋（ゴッドレイ：7本、交差させて360度どの向きからもやわらかく見える）
+    // 水中のごく淡い光のゆらぎ（縦縞に見えないよう広く斜めの4本だけ）
     st.rays = [];
-    for (let i = 0; i < 7; i++) {
-      const rx = w * (0.10 + i / 7 * 0.82), rz = d * (0.28 + (i % 3) * 0.22), rw = 2.0 + (i % 3) * 1.2;
-      const yb = G.subAt(clamp(rx, 0, w), clamp(rz, 0, d)) + 0.4, tilt = 2.6;
-      for (const ang of [0, Math.PI * 0.5]) {
-        const dx = Math.cos(ang), dz = Math.sin(ang), nx = -dz, nz = dx;
-        const m = Mesh(), a0 = pt(m, [rx - dx * rw * 0.5, yw - 0.1, rz - dz * rw * 0.5], [nx, 0, nz], [0, 0, 0]);
-        pt(m, [rx + dx * rw * 0.5, yw - 0.1, rz + dz * rw * 0.5], [nx, 0, nz], [1, 0, 0]);
-        pt(m, [rx + tilt + dx * rw * 0.95, yb, rz + dz * rw * 0.95], [nx, 0, nz], [1, 1, 0]);
-        pt(m, [rx + tilt - dx * rw * 0.95, yb, rz - dz * rw * 0.95], [nx, 0, nz], [0, 1, 0]);
-        m.I.push(a0, a0 + 1, a0 + 2, a0, a0 + 2, a0 + 3);
-        const u = upload(gl, m, st); st.rays.push(Object.assign(u, { i }));
-      }
+    for (let i = 0; i < 4; i++) {
+      const rx = w * (0.18 + i * 0.21), rz = d * (0.35 + (i % 2) * 0.25), rw = 6.5 + (i % 2) * 2.5;
+      const yb = G.subAt(clamp(rx, 0, w), clamp(rz, 0, d)) + 2.0, tilt = 5.5;
+      const m = Mesh(), a0 = pt(m, [rx - rw * 0.5, yw - 0.1, rz], [0, 0, -1], [0, 0, 0]);
+      pt(m, [rx + rw * 0.5, yw - 0.1, rz], [0, 0, -1], [1, 0, 0]);
+      pt(m, [rx + tilt + rw * 1.15, yb, rz - 1.5], [0, 0, -1], [1, 1, 0]);
+      pt(m, [rx + tilt - rw * 0.65, yb, rz - 1.5], [0, 0, -1], [0, 1, 0]);
+      m.I.push(a0, a0 + 1, a0 + 2, a0, a0 + 2, a0 + 3);
+      const u = upload(gl, m, st); st.rays.push(Object.assign(u, { i }));
     }
     // 泡・えさの点
     st.dotVao = gl.createVertexArray(); st.dotBuf = gl.createBuffer(); gl.bindVertexArray(st.dotVao); gl.bindBuffer(gl.ARRAY_BUFFER, st.dotBuf);
@@ -15864,8 +16059,35 @@ function rmDraw(gl, st, E, cam, eye) {
   gl.activeTexture(gl.TEXTURE0);
   return calls;
 }
+function ensureRefr(gl, st, W, H) {
+  if (st.refrFb && st.refrW === W && st.refrH === H) return true;
+  if (st.refrFb) { gl.deleteFramebuffer(st.refrFb); gl.deleteTexture(st.refrTx); st.refrFb = st.refrTx = null; }
+  const tx = gl.createTexture(); gl.activeTexture(gl.TEXTURE13); gl.bindTexture(gl.TEXTURE_2D, tx);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, W, H, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  const fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tx, 0);
+  const ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.activeTexture(gl.TEXTURE0);
+  if (!ok) { gl.deleteFramebuffer(fb); gl.deleteTexture(tx); return false; }
+  st.refrFb = fb; st.refrTx = tx; st.refrW = W; st.refrH = H;
+  if (!st.refrJunk) { st.refrJunk = true; st.junk.push(() => { if (st.refrFb) { gl.deleteFramebuffer(st.refrFb); gl.deleteTexture(st.refrTx); st.refrFb = st.refrTx = null; } }); }
+  return true;
+}
+function captureRefr(gl, st, W, H, U) {
+  if (!ensureRefr(gl, st, W, H)) { if (U.uHasRefr) gl.uniform1f(U.uHasRefr, 0); return false; }
+  gl.disable(gl.SCISSOR_TEST);
+  gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, st.refrFb);
+  gl.blitFramebuffer(0, 0, W, H, 0, 0, W, H, gl.COLOR_BUFFER_BIT, gl.LINEAR);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H);
+  gl.activeTexture(gl.TEXTURE13); gl.bindTexture(gl.TEXTURE_2D, st.refrTx);
+  if (U.uRefrRes) gl.uniform2f(U.uRefrRes, W, H);
+  if (U.uHasRefr) gl.uniform1f(U.uHasRefr, 1);
+  return true;
+}
 // ---- 1コマ ----
-const FOG0 = [0.22, 0.44, 0.46, 0.18];
+const FOG0 = [0.16, 0.36, 0.38, 0.14];
 function frame(ts, dt) {
   const t = S.tank, T0 = performance.now();
   if (!f3init()) { V360.msg = 'この端末では360度で見られません'; return false; }
@@ -15889,12 +16111,12 @@ function frame(ts, dt) {
   const wall = [0.80, 0.78, 0.74].map((v, k) => v * room[k]);
   const wt = waterTone(t).map(v => v / 255), subLift = (SUB_LOOK[t.sub] || {}).lift || 0;
   const fog = [
-    lerp(wt[0] * 0.52, 0.36, t.alg.green || 0),
-    lerp(wt[1] * 0.60, 0.54, t.alg.green || 0),
-    lerp(wt[2] * 0.62, 0.28, t.alg.green || 0),
-    clamp(0.14 + (t.cloud || 0) * 0.32 + (t.alg.green || 0) * 0.36 + (t.tannin || 0) * 0.14, 0, 0.88)
+    lerp(wt[0] * 0.46, 0.34, t.alg.green || 0),
+    lerp(wt[1] * 0.54, 0.50, t.alg.green || 0),
+    lerp(wt[2] * 0.56, 0.26, t.alg.green || 0),
+    clamp(0.10 + (t.cloud || 0) * 0.32 + (t.alg.green || 0) * 0.36 + (t.tannin || 0) * 0.14, 0, 0.88)
   ];
-  const fogA = d => fog[3] * (1 - Math.exp(-d / 310));
+  const fogA = d => fog[3] * (1 - Math.exp(-d / 360));
   F3.frame++; f3texWork(F3.queue.some(q => q.first) ? 24 : 4);
   const RM = st.rm, RE = RM && ROOM3D.env(ms, t, light, uvOn(t), RM.th);
   if (RM) rmBake(gl, st, RE, ms);
@@ -15906,8 +16128,11 @@ function frame(ts, dt) {
   // 1) 砂利・台・流木・石・器具
   const so = st.solid, U = so.U; gl.useProgram(so.p); gl.uniformMatrix4fv(U.uVP, false, cam.VP); gl.uniform3fv(U.uCam, eye); gl.uniform4fv(U.uFog, fog); gl.uniform3fv(U.uRoom, room);
   if (st.grTx) { gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, st.grTx); } gl.uniform2f(U.uGt, st.grTile || 1, st.grTx ? 1 : 0);
-  gl.uniform3fv(U.uPal, st.pal); gl.uniform1i(U.uNp, st.np); gl.uniform1f(U.uCell, st.cell); gl.uniform1f(U.uFine, st.fine); gl.uniform1f(U.uT, ts / 1000); gl.uniform1f(U.uA, 1);
+  gl.uniform3fv(U.uPal, st.pal); gl.uniform1i(U.uNp, st.np); gl.uniform1f(U.uCell, st.cell); gl.uniform1f(U.uFine, st.fine); gl.uniform1f(U.uT, (ts % 3600000) / 1000); gl.uniform1f(U.uA, 1);
   if (U.uWt) gl.uniform3fv(U.uWt, wt); if (U.uLit) gl.uniform1f(U.uLit, light); if (U.uLift) gl.uniform1f(U.uLift, subLift);
+  if (U.uHasRefr) gl.uniform1f(U.uHasRefr, 0);
+  if (U.uRefrRes) gl.uniform2f(U.uRefrRes, W, H);
+  if (U.uOut) { if (st.flowBub && st.flowBub.k === 'fall') gl.uniform4f(U.uOut, st.flowBub.x, st.flowBub.z, (st.flowBub.W || 5.8) * 0.5, 1); else gl.uniform4f(U.uOut, 0, 0, 1, 0); }
   {
     const rip = new Float32Array(24), nr = Math.min(6, RIPPLES.length);
     for (let i = 0; i < nr; i++) { const r = RIPPLES[i]; rip.set([r.x, r.z, (r.small ? 1.2 : 3.5) * r.t, clamp(1 - r.t / 1.6, 0, 1)], i * 4); }
@@ -15925,7 +16150,13 @@ function frame(ts, dt) {
     if (s.k === 10) { gl.uniform4fv(U.uRect, s.rect); gl.uniform1f(U.uA, s.a == null ? 1 : s.a); gl.uniform4f(U.uPane, 1, 1, s.bright || 0.35, s.heat && heating ? 0.07 : 0); }
     gl.bindVertexArray(s.vao); gl.drawElements(gl.TRIANGLES, s.n, gl.UNSIGNED_INT, 0); calls++;
   }
-  // 1b) 部屋（水槽と台のあとに描くと、かくれるところの計算をしない）。床・かべは焼きつけた光を貼るだけ
+  // 1b) 砂利の接地AO（石・流木・水草・スポンジの下）と部屋（水槽と台のあとに描く）
+  if (st.ao && st.ao.length) {
+    gl.useProgram(so.p); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+    gl.uniform1i(U.uK, 14); gl.uniform4f(U.uBox, G.w, G.d, G.yW, 0);
+    for (const q of st.ao) { gl.uniform1f(U.uA, q.a); gl.bindVertexArray(q.vao); gl.drawElements(gl.TRIANGLES, q.n, gl.UNSIGNED_INT, 0); calls++; }
+    gl.disable(gl.BLEND); gl.depthMask(true);
+  }
   if (RM) calls += rmDraw(gl, st, RE, cam, eye);
   // 2) 水草（すきとおるふちは「その点を何割おおうか」にして、奥行きもいっしょに書く）
   if (st.aa == null) st.aa = gl.getParameter(gl.SAMPLES) > 1;   // 1回だけ（毎コマたずねると GPU を待つことがある）
@@ -15943,37 +16174,32 @@ function frame(ts, dt) {
     }
     gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE); }
   gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-  // 3) 遠いほうのガラス・バックスクリーン・（下から見るときの）水面
+  // 3) 遠いほうのガラス・バックスクリーン・（下から見るときの）水面（スネルの窓用に直前の背景をキャプチャ）
   const isOut = p => p.out(eye), backA = clamp((G.d + 4 - eye[2]) / 30, 0, 1);
   const drawPane = p => {
-    gl.uniform1i(U.uK, p.k); gl.uniform4f(U.uPane, p.wh[0], p.wh[1], p.back ? (p.glow || 0) : (p.edge || 0), 0); gl.uniform4f(U.uBox, G.w, G.d, G.yW, 0);
+    gl.uniform1i(U.uK, p.k); gl.uniform4f(U.uPane, p.wh[0], p.wh[1], p.back ? (p.glow || 0) : (p.edge || 0), 0); gl.uniform4f(U.uBox, G.w, G.d, G.yW, p.surf ? 2 : 0);
     if (p.back) { gl.uniform3fv(U.uCol, p.top); gl.uniform3fv(U.uCol2, p.bot); gl.uniform1f(U.uA, backA); } else gl.uniform1f(U.uA, p.lid ? 0.7 : 1);
     gl.bindVertexArray(p.vao); gl.drawElements(gl.TRIANGLES, p.n, gl.UNSIGNED_INT, 0); calls++;
   };
   gl.useProgram(so.p); gl.depthMask(false);
   const far = st.panes.filter(p => !isOut(p) && !p.lid), near = st.panes.filter(p => isOut(p) || p.lid);
-  far.sort((a, b) => (b.back ? 1 : 0) - (a.back ? 1 : 0));
-  for (const p of far) if (!p.back || backA > 0.01) { if (p.back) gl.depthMask(true); drawPane(p); gl.depthMask(false); }
+  far.sort((a, b) => (b.back ? 1 : 0) - (a.back ? 1 : 0) || (a.surf ? 1 : 0) - (b.surf ? 1 : 0));
+  let refrDoneFar = false;
+  for (const p of far) {
+    if (p.back && backA <= 0.01) continue;
+    if (p.surf && !refrDoneFar) { refrDoneFar = true; captureRefr(gl, st, W, H, U); }
+    if (p.back) gl.depthMask(true); drawPane(p); gl.depthMask(false);
+  }
   gl.depthMask(true);
-  // 3b) 生成AIの半透明ガラス器具・LEDライト前後面・3D落ちる水と水面波紋
-  if ((st.eqTx && st.eqGlass && st.eqGlass.length) || (st.eqFlow && st.eqFlow.length)) {
+  // 3b) 生成AIの半透明ガラス器具
+  if (st.eqTx && st.eqGlass && st.eqGlass.length) {
     gl.useProgram(so.p); gl.depthMask(false); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    if (st.eqTx && st.eqGlass) {
-      gl.activeTexture(gl.TEXTURE10); gl.bindTexture(gl.TEXTURE_2D, st.eqTx);
-      for (const s of st.eqGlass) {
-        gl.uniform1i(U.uK, 10); gl.uniform4f(U.uBox, G.w, G.d, G.yW, 0);
-        gl.uniform3fv(U.uCol, s.lightUv && uvOn(t) ? [0.78, 0.62, 1.0] : s.col); gl.uniform4fv(U.uRect, s.rect); gl.uniform1f(U.uA, s.a == null ? 0.95 : s.a);
-        gl.uniform4f(U.uPane, 1, 1, s.bright || 0.4, s.heat && heating ? 0.07 : 0);
-        gl.bindVertexArray(s.vao); gl.drawElements(gl.TRIANGLES, s.n, gl.UNSIGNED_INT, 0); calls++;
-      }
-    }
-    if (st.eqFlow && st.eqFlow.length) {
-      for (const s of st.eqFlow) {
-        gl.uniform1i(U.uK, s.k); gl.uniform4f(U.uBox, G.w, G.d, G.yW, 0);
-        gl.uniform1f(U.uA, s.a == null ? 0.9 : s.a);
-        gl.uniform4f(U.uPane, 1, 1, s.foam || 0, 0);
-        gl.bindVertexArray(s.vao); gl.drawElements(gl.TRIANGLES, s.n, gl.UNSIGNED_INT, 0); calls++;
-      }
+    gl.activeTexture(gl.TEXTURE10); gl.bindTexture(gl.TEXTURE_2D, st.eqTx);
+    for (const s of st.eqGlass) {
+      gl.uniform1i(U.uK, 10); gl.uniform4f(U.uBox, G.w, G.d, G.yW, 0);
+      gl.uniform3fv(U.uCol, s.lightUv && uvOn(t) ? [0.78, 0.62, 1.0] : s.col); gl.uniform4fv(U.uRect, s.rect); gl.uniform1f(U.uA, s.a == null ? 0.95 : s.a);
+      gl.uniform4f(U.uPane, 1, 1, s.bright || 0.4, s.heat && heating ? 0.07 : 0);
+      gl.bindVertexArray(s.vao); gl.drawElements(gl.TRIANGLES, s.n, gl.UNSIGNED_INT, 0); calls++;
     }
     gl.depthMask(true);
   }
@@ -15995,24 +16221,31 @@ function frame(ts, dt) {
   let nd = 0; const dots = [];
   for (const b of BUBBLES) { if (!Number.isFinite(b.x + b.y + b.z) || b.y > G.yW + 0.3) continue; dots.push([b.x, b.y, b.z, (b.r || 0.08) * 2, 0.9, 0.97, 1, -clamp(1 - (b.s || 0) * 0.5, 0.2, 1)]); }
   if (st.flowBub) {
-    const fb = st.flowBub, T0s = ts / 1000;
+    const fb = st.flowBub, T0s = (ts % 3600000) / 1000;
     if (fb.k === 'fall') {
-      const fl = clamp(1 - t.dirt / 220, 0.2, 1);
-      for (let i = 0; i < 28; i++) {
-        const s0 = (i * 0.618034) % 1, p = (T0s * (0.65 + (i % 5) * 0.14) + s0) % 1;
-        const ox = (((i * 73) % 100) / 100 - 0.5) * fb.W * (0.75 + p * 0.55);
-        const oz = (((i * 37) % 100) / 100 - 0.5) * (1.8 + p * 2.2);
-        const yB = fb.yW - (2.2 + (i % 4) * 1.1) * Math.sin(Math.min(1, p * 1.15) * Math.PI * 0.8);
-        const rB = (0.09 + (i % 3) * 0.06) * (0.85 + (1 - p) * 0.25);
-        dots.push([fb.x + ox, yB, fb.z + oz, rB * 2, 0.92, 0.98, 1, -clamp(fl * (1 - p) * 0.92, 0.12, 0.92)]);
+      const fl = clamp(1 - t.dirt / 220, 0.25, 1);
+      // 激しく巻き込む不規則な泡プルーム（多数の微細銀泡＋ゆらぐ中粒が渦を巻いて潜り浮上）
+      for (let i = 0; i < 145; i++) {
+        const s0 = (i * 0.618034) % 1, szQ = ((i * 29) % 100) / 100, ph = (i * 1.73) % 6.283;
+        const micro = szQ < 0.72;
+        const p = (T0s * (micro ? 0.48 + (1 - szQ) * 0.42 : 0.76 + (i % 5) * 0.12) + s0) % 1;
+        const swirl = Math.sin(T0s * (3.2 + (i % 4) * 0.8) + ph + p * 5.0) * (0.25 + p * 0.65);
+        const ox = (((i * 73) % 100) / 100 - 0.5) * fb.W * (0.42 + Math.pow(p, 0.72) * 1.35) + swirl;
+        const oz = (((i * 37) % 100) / 100 - 0.5) * (0.85 + Math.pow(p, 0.70) * 3.4);
+        const maxD = (micro ? 4.2 + (1 - szQ) * 5.8 : 2.6 + (1 - szQ) * 3.6) * (0.72 + 0.28 * fl);
+        const yB = fb.yW - maxD * Math.sin(Math.min(1, p * 1.06) * Math.PI * 0.86);
+        const rB = (micro ? 0.045 + szQ * 0.055 : 0.09 + (szQ - 0.72) * 0.34) * (0.9 + (1 - p) * 0.2);
+        dots.push([fb.x + ox, yB, fb.z + oz, rB * 2, 0.96, 1.0, 1, -clamp(fl * Math.pow(1 - p, 0.82) * Math.min(1, p / 0.05) * (micro ? 0.86 : 0.96), 0.14, 0.96)]);
       }
     } else if (fb.k === 'sponge') {
-      for (let i = 0; i < 16; i++) {
-        const s0 = (i * 0.381966) % 1, p = (T0s * (0.8 + (i % 4) * 0.18) + s0) % 1;
-        const yy = lerp(fb.y, fb.yW - 0.1, p);
-        const ox = Math.sin(T0s * 3.5 + i * 1.7) * 0.35 + (((i * 41) % 100) / 100 - 0.5) * 0.55;
-        const oz = -p * 1.1 + (((i * 29) % 100) / 100 - 0.5) * 0.45;
-        dots.push([fb.x + ox, yy, fb.z + oz, (0.11 + (i % 3) * 0.05) * 2, 0.92, 0.98, 1, -clamp((1 - p * 0.35) * 0.88, 0.2, 0.9)]);
+      for (let i = 0; i < 28; i++) {
+        const s0 = (i * 0.381966) % 1, big = i % 3 === 0;
+        const p = (T0s * (big ? 0.95 : 0.72 + (i % 4) * 0.14) + s0) % 1;
+        const yy = lerp(fb.y, fb.yW - 0.08, p);
+        const ox = Math.sin(T0s * (big ? 4.4 : 3.2) + i * 1.9) * (0.28 + p * 0.25) + (((i * 41) % 100) / 100 - 0.5) * 0.65;
+        const oz = -p * 1.35 + Math.cos(T0s * 3.1 + i * 1.3) * 0.18 + (((i * 29) % 100) / 100 - 0.5) * 0.5;
+        const rr = big ? 0.15 + (i % 2) * 0.05 : 0.045 + (i % 3) * 0.032;
+        dots.push([fb.x + ox, yy, fb.z + oz, rr * 2, 0.94, 0.99, 1, -clamp((1 - p * 0.32) * 0.92, 0.2, 0.92)]);
       }
     }
   }
@@ -16054,16 +16287,28 @@ function frame(ts, dt) {
   }
   drawDots(-1);
   gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
-  // 5) 光の筋（ゴッドレイ）→ 手前のガラス・水面・ふた（遠い順）
+  // 5) 光のゆらぎ → 実画面キャプチャ → 水面（上から）・滝と着水泡（本物の屈折！）→ 手前のガラス・ふた
   gl.useProgram(so.p); gl.uniformMatrix4fv(U.uVP, false, cam.VP);
   if (st.rays && light > 0.06) {
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.depthMask(false);
-    gl.uniform1i(U.uK, 13); gl.uniform1f(U.uA, (0.072 + 0.04 * light) * (1 - (t.cloud || 0) * 0.55) * (1 - (t.alg.green || 0) * 0.5));
+    gl.uniform1i(U.uK, 13); gl.uniform1f(U.uA, (0.018 + 0.016 * light) * (1 - (t.cloud || 0) * 0.55) * (1 - (t.alg.green || 0) * 0.5));
     for (const ry of st.rays) { gl.uniform4f(U.uPane, ry.i, 0, 0, 0); gl.bindVertexArray(ry.vao); gl.drawElements(gl.TRIANGLES, ry.n, gl.UNSIGNED_INT, 0); calls++; }
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   }
-  near.sort((a, b) => Math.hypot(...X3.sub(b.c, eye)) - Math.hypot(...X3.sub(a.c, eye)));
-  for (const p of near) if (!p.back || backA > 0.01) drawPane(p);
+  const needRefrNear = (st.eqFlow && st.eqFlow.length) || near.some(p => p.surf);
+  if (needRefrNear) captureRefr(gl, st, W, H, U);
+  near.sort((a, b) => (a.surf ? -1 : b.surf ? 1 : Math.hypot(...X3.sub(b.c, eye)) - Math.hypot(...X3.sub(a.c, eye))));
+  for (const p of near) if (p.surf) drawPane(p);
+  if (st.eqFlow && st.eqFlow.length) {
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+    for (const s of st.eqFlow) {
+      gl.uniform1i(U.uK, s.k); gl.uniform4f(U.uBox, G.w, G.d, G.yW, 0);
+      gl.uniform1f(U.uA, s.a == null ? 0.95 : s.a);
+      gl.uniform4f(U.uPane, 1, 1, s.foam || 0, 0);
+      gl.bindVertexArray(s.vao); gl.drawElements(gl.TRIANGLES, s.n, gl.UNSIGNED_INT, 0); calls++;
+    }
+  }
+  for (const p of near) if (!p.surf && (!p.back || backA > 0.01)) drawPane(p);
   // 6) にごり・薬の色・明るさ：水槽の箱の、こちらを向いた面だけ（どの点も1回だけ重なる）
   gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(false); gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); gl.frontFace(gl.CCW);   // boxMesh は外から見て反時計回り（どちらの面でも、箱の形を1回だけおおう）
   gl.useProgram(so.p); gl.uniform1i(U.uK, 9); gl.bindVertexArray(st.box.vao); gl.uniform4f(U.uBox, G.w, G.d, G.yW, 0);
@@ -16179,7 +16424,7 @@ window.v360auto = function () { V360.cam.auto = !V360.cam.auto; V360.cam.idle = 
 // ============================================================================
 // game.html：セーブ・時計・天気・画面・手入れ・お店・魚の一覧・図鑑・設定・コイン連携・起動
 // ============================================================================
-const GAME_VERSION = 'v0.13.2';
+const GAME_VERSION = 'v0.14.0';
 const GAME_TITLE = 'おてんきアクアリウム';
 const SAVE_KEY = 'aqua_save';
 const ID_KEY = 'aqua_id';
