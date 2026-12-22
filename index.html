@@ -17313,7 +17313,7 @@ window.v360auto = function () { V360.cam.auto = !V360.cam.auto; V360.cam.idle = 
 // ============================================================================
 // game.html：セーブ・時計・天気・画面・手入れ・お店・魚の一覧・図鑑・設定・コイン連携・起動
 // ============================================================================
-const GAME_VERSION = 'v0.19.0';
+const GAME_VERSION = 'v0.19.1';
 const GAME_TITLE = 'おてんきアクアリウム';
 const SAVE_KEY = 'aqua_save';
 const ID_KEY = 'aqua_id';
@@ -19670,7 +19670,20 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal()
 //     X・Threads はボタンで移って10秒以上たってもどったとき。TikTok・Instagram・YouTube（と共有の一覧から出した X・Threads）は、
 //     共有・保存・SNS の画面からもどってきたあとに「投稿した SNS」を押してもらう（本当に投稿したかは確かめられない）。
 // ============================================================================
-const MOVIE = { W: 720, H: 1280, FPS: 30, SEC: 15, POV: 3, madePov: 3, busy: false, cancel: false, blob: null, url: '', file: null, ext: 'mp4', madeDay: -1, sharedDay: -1, text: '', prog: 0 };
+const MOVIE = { W: 720, H: 1280, FPS: 30, SEC: 15, madeSec: 15, POV: 3, madePov: 3, busy: false, cancel: false, blob: null, url: '', file: null, ext: 'mp4', madeDay: -1, sharedDay: -1, text: '', prog: 0 };
+const MOVIE_SECS = [[10, '10秒', 'ショート'], [15, '15秒', '標準'], [30, '30秒', 'ゆったり'], [60, '60秒', 'ロング']];
+function mvTimings(sec) {
+  if (sec <= 10) return { a: 2.2, b: 5.2, c: 7.4, d: 7.8, end: 7.8, sec };
+  if (sec <= 15) return { a: 3.2, b: 7.4, c: 10.6, d: 10.6, end: 12.6, sec };
+  if (sec <= 30) return { a: 5.0, b: 11.5, c: 17.5, d: 22.5, end: 26.8, sec };
+  return { a: 8.5, b: 19.5, c: 30.0, d: 40.5, end: 55.8, sec };
+}
+function mvBitrate(sec) { return sec >= 60 ? 26e5 : sec >= 30 ? 30e5 : 35e5; }
+function mvTimeEst(sec, is3d) {
+  const pc = sec <= 10 ? (is3d ? '約40秒' : '約25秒') : sec <= 15 ? (is3d ? '約1分' : '約40秒') : sec <= 30 ? (is3d ? '約2分' : '約1分強') : (is3d ? '約3〜5分' : '約2〜3分');
+  const sp = sec <= 10 ? (is3d ? '約1分強' : '約1分') : sec <= 15 ? (is3d ? '約2分' : '約1分半') : sec <= 30 ? (is3d ? '約3〜4分' : '約2〜3分') : (is3d ? '約6〜8分' : '約4〜6分');
+  return `パソコンで${pc}、スマホで${sp}`;
+}
 const SHARE_SNS = [['x', 'X'], ['threads', 'Threads'], ['tiktok', 'TikTok'], ['instagram', 'Instagram'], ['youtube', 'YouTube']];
 const SHARE_BONUS = 200;        // その日の1つ目の SNS
 const SHARE_BONUS_MORE = 50;    // 2つ目から（SNS ごとに1日1回）
@@ -19786,7 +19799,9 @@ function movieInfo() {
   const hero = star || live.find(f => !SPECIES[f.sp].crit) || live[0] || null;
   const star2Pool = cand.filter(f => f !== star && (!star || f.sp !== star.sp));
   const star2 = star2Pool.length ? star2Pool[(shareDay() + 1) % star2Pool.length] : (cand.filter(f => f !== star)[0] || null);
-  let starLines = null, star2Lines = null;
+  const star3Pool = cand.filter(f => f !== star && f !== star2 && (!star || f.sp !== star.sp) && (!star2 || f.sp !== star2.sp));
+  const star3 = star3Pool.length ? star3Pool[(shareDay() + 2) % star3Pool.length] : (cand.filter(f => f !== star && f !== star2)[0] || null);
+  let starLines = null, star2Lines = null, star3Lines = null;
   const fmtStar = (f, title) => {
     const sp = SPECIES[f.sp], spName = sp.name.replace('（オス）', '');
     const vv = (sp.varieties || []).find(v => v[0] === f.v);
@@ -19799,7 +19814,14 @@ function movieInfo() {
   };
   if (star) starLines = fmtStar(star, '今日の主役');
   if (star2) star2Lines = fmtStar(star2, 'なかま紹介');
-  return { t, live, date, days, w, wi, born, star, hero, star2, starLines, star2Lines, region: regionName(S.region), T: t.T, light: lightLevel(t, ms) };
+  if (star3) star3Lines = fmtStar(star3, 'もうひとりの主役');
+  return { t, live, date, days, w, wi, born, star, hero, star2, star3, starLines, star2Lines, star3Lines, region: regionName(S.region), T: t.T, light: lightLevel(t, ms) };
+}
+function movieSetSec(sec) {
+  if (MOVIE.busy) return;
+  if (![10, 15, 30, 60].includes(sec)) return;
+  MOVIE.SEC = sec;
+  openMovie();
 }
 function moviePovName(p) { return p === 1 ? '1人称（魚の目線）' : p === 2 ? '2人称（魚のそば）' : '3人称（全体）'; }
 function movieFishName(f) { return f ? (f.name || SPECIES[f.sp].name.replace('（オス）', '')) : ''; }
@@ -19867,10 +19889,10 @@ function movieLogo(g, cx, cy, size, a) {
 const mvEase = k => { k = clamp(k, 0, 1); return k * k * k * (k * (k * 6 - 15) + 10); }; // smootherstep：映画ドリーのように滑らか
 const mvFade = (s, a, b, f) => clamp(Math.min((s - a) / f, (b - s) / f), 0, 1); // a〜b のあいだ見える（f 秒でふわっと）
 
-// 15秒の5幕シネマ構成（秒）
-const MV_A = 3.2, MV_B = 7.4, MV_C = 10.6, MV_END = 12.6;
-function movieOverlay(g, info, s, pov, hero) {
+// 動画の時間に応じたシネマ構成（10/15/30/60秒）
+function movieOverlay(g, info, s, pov, hero, tm) {
   const W = MOVIE.W, H = MOVIE.H;
+  const MV_A = tm.a, MV_B = tm.b, MV_C = tm.c, MV_D = tm.d, MV_END = tm.end, longV = tm.sec >= 30;
   // 映画のようなやわらかい周辺減光（字幕と魚の色がくっきり浮く）
   {
     const vg = g.createRadialGradient(W / 2, H * 0.48, W * 0.28, W / 2, H * 0.48, H * 0.68);
@@ -19902,18 +19924,23 @@ function movieOverlay(g, info, s, pov, hero) {
     const p1 = pov === 1 ? [`👁️ ${movieFishName(hero)}の目線で泳ぐ水槽`, `🌡️ 水温 ${info.T.toFixed(1)}℃ ・ 外は ${info.wi.icon} ${Math.round(info.w.t)}℃`]
       : [`🎬 ${movieFishName(hero)}のそばから見る水槽`, `🌡️ 水温 ${info.T.toFixed(1)}℃ ・ 外は ${info.wi.icon} ${Math.round(info.w.t)}℃`];
     if (info.born) p1.push(`🐣 赤ちゃんが ${info.born}匹 生まれました`);
-    movieCaption(g, p1, capY, mvFade(s, 0.45, MV_A + 0.35, 0.38));
+    movieCaption(g, p1, capY, mvFade(s, 0.45, Math.min(MV_A + 0.35, 6.2), 0.38));
     const hLines = info.starLines || [`今日の主役：${movieFishName(hero)}`, `${hero.name ? spName + '・' : ''}${hero.L.toFixed(1)}cm`];
-    movieCaption(g, hLines, capY, mvFade(s, MV_A + 0.8, MV_B + 0.65, 0.4), '#ffd76a');
-    movieCaption(g, [`📍 ${info.region}の本物の気温で`, '水温も魚の暮らしも変わります'], capY, mvFade(s, MV_B + 1.15, MV_END - 0.1, 0.35));
+    movieCaption(g, hLines, capY, mvFade(s, MV_A + 0.8, Math.min(MV_B + 0.65, MV_A + 7.5), 0.4), '#ffd76a');
+    if (tm.sec >= 60) {
+      movieCaption(g, [`🐟 全部で ${info.live.length}匹 がのんびり泳いでいます`, 'そのまま眺めて癒やされてね'], capY, mvFade(s, MV_C + 1.0, MV_D - 0.5, 0.6), '#7fe3f2');
+    }
+    movieCaption(g, [`📍 ${info.region}の本物の気温で`, '水温も魚の暮らしも変わります'], capY, mvFade(s, longV ? MV_D + 0.6 : MV_B + 1.15, MV_END - 0.1, 0.4));
   } else {
     const a1 = [info.live.length ? `🐟 ${info.live.length}匹が泳いでいます` : 'まだ魚はいません', `🌡️ 水温 ${info.T.toFixed(1)}℃ ・ 外は ${info.wi.icon} ${Math.round(info.w.t)}℃`];
     if (info.born) a1.push(`🐣 赤ちゃんが ${info.born}匹 生まれました`);
     else if (!info.live.length) a1.push('バクテリアを育てているところ');
-    movieCaption(g, a1, capY, mvFade(s, 0.45, MV_A - 0.15, 0.38));
-    if (info.star && info.starLines) movieCaption(g, info.starLines, capY, mvFade(s, MV_A + 0.55, MV_B + 0.05, 0.4), '#ffd76a');
-    if (info.star2 && info.star2Lines) movieCaption(g, info.star2Lines, capY, mvFade(s, MV_B + 0.65, MV_C + 0.05, 0.4), '#7fe3f2');
-    movieCaption(g, [`📍 ${info.region}の本物の気温で`, '水温も魚の暮らしも変わります'], capY, mvFade(s, info.star2 ? MV_C + 0.35 : MV_B + 0.65, MV_END - 0.1, 0.35));
+    movieCaption(g, a1, capY, mvFade(s, 0.45, Math.min(MV_A - 0.15, 6.0), 0.38));
+    if (info.star && info.starLines) movieCaption(g, info.starLines, capY, mvFade(s, MV_A + 0.55, Math.min(MV_B + 0.05, MV_A + 6.5), 0.4), '#ffd76a');
+    if (info.star2 && info.star2Lines) movieCaption(g, info.star2Lines, capY, mvFade(s, MV_B + 0.65, Math.min(MV_C + 0.05, MV_B + 6.5), 0.4), '#7fe3f2');
+    if (longV && info.star3 && info.star3Lines) movieCaption(g, info.star3Lines, capY, mvFade(s, MV_C + 0.65, Math.min(MV_D + 0.05, MV_C + 6.5), 0.4), '#b6f5b0');
+    if (tm.sec >= 60) movieCaption(g, ['🌿 ゆったり水景タイム', `水温 ${info.T.toFixed(1)}℃ ・ 今日の光で揺れる水槽`], capY, mvFade(s, MV_D + 1.4, MV_END - 5.2, 0.65), '#d8f6fb');
+    movieCaption(g, [`📍 ${info.region}の本物の気温で`, '水温も魚の暮らしも変わります'], capY, mvFade(s, tm.sec >= 60 ? MV_END - 4.8 : (longV ? MV_D + 0.45 : (info.star2 ? MV_C + 0.35 : MV_B + 0.65)), MV_END - 0.1, 0.4));
   }
   // おわり：ゲームの紹介
   if (end) {
@@ -19932,17 +19959,19 @@ function movieOverlay(g, info, s, pov, hero) {
   // はじめは黒からふわっと
   if (s < 0.45) { g.fillStyle = `rgba(0,0,0,${1 - mvEase(s / 0.45)})`; g.fillRect(0, 0, W, H); }
 }
-function movieFrame3d(i, info, pov, hero, now) {
+function movieFrame3d(i, info, pov, hero, now, tm) {
+  tm = tm || mvTimings(MOVIE.SEC);
   const W = MOVIE.W, H = MOVIE.H, s = i / MOVIE.FPS, t = info.t;
   const c = V360.cam;
   c.pov = pov; c.fol = hero.id; c.auto = false;
+  const spd = tm.sec >= 60 ? 0.20 : tm.sec >= 30 ? 0.28 : 0.42;
   if (pov === 2) {
-    c.yawOff = Math.sin(s * 0.42) * 26;
-    c.elOff = 5 + Math.sin(s * 0.30) * 6;
-    c.distTo = clamp(hero.L * lerp(4.2, 3.3, mvEase(Math.min(1, s / 4.8))), 14, 29);
+    c.yawOff = Math.sin(s * spd) * (tm.sec >= 30 ? 36 : 26);
+    c.elOff = 5 + Math.sin(s * spd * 0.72) * 6;
+    c.distTo = clamp(hero.L * lerp(4.2, 3.3, mvEase(Math.min(1, s / Math.max(4.8, tm.a * 1.4)))), 14, 29);
   } else {
-    c.lookYaw = Math.sin(s * 0.40) * 6;
-    c.lookEl = Math.sin(s * 0.27) * 2.5;
+    c.lookYaw = Math.sin(s * Math.min(0.40, spd + 0.06)) * 7;
+    c.lookEl = Math.sin(s * 0.24) * 2.5;
   }
   V360.last = 0; V360.scale = 1; V360.slow = 0;
   cg.setTransform(1, 0, 0, 1, 0, 0);
@@ -19958,14 +19987,17 @@ function movieFrame3d(i, info, pov, hero, now) {
   if (uv && typeof uvDraw === 'function') uvDraw(cg, t, ok);
   else if (lCol !== 'white' && typeof colorLightDraw === 'function') colorLightDraw(cg, t, info.light, ok);
   cg.setTransform(1, 0, 0, 1, 0, 0);
-  movieOverlay(cg, info, s, pov, hero);
+  movieOverlay(cg, info, s, pov, hero, tm);
   return ok;
 }
-function movieFrame(i, info, cam, now) {
+function movieFrame(i, info, cam, now, tm) {
+  tm = tm || mvTimings(MOVIE.SEC);
+  const MV_A = tm.a, MV_B = tm.b, MV_C = tm.c, MV_D = tm.d, longV = tm.sec >= 30;
   const W = MOVIE.W, H = MOVIE.H, s = i / MOVIE.FPS;
   const t = info.t;
-  // シネマティック・カメラワーク（ゆったり全景ドリー → 主役へ寄って先行リード追尾 → 2匹目へ横パン or 全景スイープ → 引き → エンディング）
-  const driftX = Math.sin(s * 0.62) * 5.0, driftY = Math.cos(s * 0.45) * 3.0;
+  // シネマティック・カメラワーク（全景ドリー → 主役1 → 主役2 → [長尺時:主役3/水景スイープ] → 引き → エンディング）
+  const dSpd = longV ? 0.34 : 0.62;
+  const driftX = Math.sin(s * dSpd) * 5.0, driftY = Math.cos(s * dSpd * 0.72) * 3.0;
   let zoom = 1.04 + 0.14 * mvEase(s / MV_A);
   let tx = LW / 2 + lerp(-24, 18, mvEase(s / MV_A)) + driftX * 0.6;
   let ty = (G ? G.TY0 + G.TH * 0.50 : LH / 2) + driftY * 0.6;
@@ -19989,20 +20021,34 @@ function movieFrame(i, info, cam, now) {
       zoom = lerp(f1.z, clamp(f2.z * 0.92, 1.75, 2.75), k);
       tx = lerp(f1.x, f2.x, k); ty = lerp(f1.y, f2.y, k);
     } else if (f1) {
-      // 1匹のときはゆっくり右から左へパンして水草・レイアウトを見せる
       zoom = lerp(f1.z, 1.32, k);
-      tx = lerp(f1.x, LW / 2 + lerp(28, -28, mvEase((s - MV_B) / (MV_C - MV_B))), k);
+      tx = lerp(f1.x, LW / 2 + lerp(28, -28, mvEase((s - MV_B) / Math.max(1, MV_C - MV_B))), k);
       ty = lerp(f1.y, G ? G.TY0 + G.TH * 0.52 : LH / 2, k);
     } else {
       zoom = lerp(1.22, 1.08, k);
       tx = LW / 2 + lerp(30, -24, k) + driftX;
     }
-  } else if (s >= MV_C + 0.35) {
-    const k = mvEase((s - (MV_C + 0.35)) / 1.35);
-    const fBase = focusFish(info.star2 || info.star, 1);
+  } else if (longV && s >= MV_C + 0.35 && s < MV_D + 0.35) {
+    const k = mvEase((s - (MV_C + 0.35)) / 1.3);
+    const fPrev = focusFish(info.star2 || info.star, 1);
+    const f3 = focusFish(info.star3, 1);
+    if (f3) {
+      zoom = lerp(fPrev ? clamp(fPrev.z * 0.92, 1.75, 2.75) : 1.15, clamp(f3.z * 0.95, 1.75, 2.65), k);
+      tx = lerp(fPrev ? fPrev.x : LW / 2, f3.x, k);
+      ty = lerp(fPrev ? fPrev.y : ty, f3.y, k);
+    } else {
+      const sw = mvEase((s - MV_C) / Math.max(1, MV_D - MV_C));
+      zoom = lerp(1.36, 1.16, sw);
+      tx = LW / 2 + lerp(-42, 42, sw) + driftX * 0.6;
+      ty = G ? G.TY0 + G.TH * 0.54 : LH / 2;
+    }
+  } else if (s >= (longV ? MV_D : MV_C) + 0.35) {
+    const startT = (longV ? MV_D : MV_C) + 0.35;
+    const k = mvEase((s - startT) / (tm.sec >= 60 ? 2.6 : 1.35));
+    const fBase = focusFish((longV && info.star3) || info.star2 || info.star, 1);
     const sx0 = fBase ? fBase.x : LW / 2 - 20, sy0 = fBase ? fBase.y : ty, sz0 = fBase ? (info.star2 ? clamp(fBase.z * 0.92, 1.75, 2.75) : 1.32) : 1.08;
     zoom = lerp(sz0, 1.03, k);
-    tx = lerp(sx0, LW / 2, k);
+    tx = lerp(sx0, LW / 2 + (tm.sec >= 60 ? Math.sin((s - startT) * 0.25) * 18 : 0), k);
     ty = lerp(sy0, G ? G.TY0 + G.TH * 0.50 : LH / 2, k);
   }
   if (cam.x == null) { cam.x = tx; cam.y = ty; cam.z = zoom; }
@@ -20019,7 +20065,7 @@ function movieFrame(i, info, cam, now) {
   if (uv && typeof uvDraw === 'function') uvDraw(cg, t, false);
   else if (lCol !== 'white' && typeof colorLightDraw === 'function') colorLightDraw(cg, t, info.light, false);
   cg.setTransform(1, 0, 0, 1, 0, 0);
-  movieOverlay(cg, info, s, 3, info.star);
+  movieOverlay(cg, info, s, 3, info.star, tm);
 }
 
 // ---------------------------------------------------------------------------
@@ -20128,22 +20174,23 @@ async function makeMovie(onProg) {
         pov = 3;
       }
     }
+    const sec = [10, 15, 30, 60].includes(MOVIE.SEC) ? MOVIE.SEC : 15, tm = mvTimings(sec), br = mvBitrate(sec);
     const cam = {};
-    const drawOne = i => use3d ? movieFrame3d(i, info, pov, hero, now) : movieFrame(i, info, cam, now);
+    const drawOne = i => use3d ? movieFrame3d(i, info, pov, hero, now, tm) : movieFrame(i, info, cam, now, tm);
     // 下ごしらえ：レイアウト・魚の絵・立体場面の素材を先に読み込む
     if (use3d) {
       drawScene(cg, t, { now, ms: gameNow(), res: 1, W: LW, H: LH });
       for (let i = 0; i < 60; i++) {
         if (MOVIE.cancel) throw new Error('cancel');
         step(60);
-        const ok = movieFrame3d(0, info, pov, hero, now);
+        const ok = movieFrame3d(0, info, pov, hero, now, tm);
         if (ok && V360.st && (!V360.st.rm || !V360.st.rm.bk) && i >= 6) break;
         await new Promise(r => setTimeout(r, 40));
       }
     } else {
-      movieFrame(0, info, cam, now);
-      for (let i = 0; i < 10; i++) { await mvBreathe(); step(60); movieFrame(0, info, cam, now); }
-      if (info.star) for (let i = 0; i < 10; i++) { await mvBreathe(); step(60); movieFrame(Math.round((MV_A + 1.4) * FPS), info, {}, now); }
+      movieFrame(0, info, cam, now, tm);
+      for (let i = 0; i < 10; i++) { await mvBreathe(); step(60); movieFrame(0, info, cam, now, tm); }
+      if (info.star) for (let i = 0; i < 10; i++) { await mvBreathe(); step(60); movieFrame(Math.round((tm.a + 1.4) * FPS), info, {}, now, tm); }
     }
     let blob;
     if (codec) {
@@ -20157,7 +20204,7 @@ async function makeMovie(onProg) {
         },
         error(e) { err = e; }
       });
-      enc.configure({ codec, width: W, height: H, bitrate: 35e5, framerate: FPS, avc: { format: 'avc' } });
+      enc.configure({ codec, width: W, height: H, bitrate: br, framerate: FPS, avc: { format: 'avc' } });
       for (let i = 0; i < N; i++) {
         await mvBreathe();
         if (MOVIE.cancel) throw new Error('cancel');
@@ -20179,7 +20226,7 @@ async function makeMovie(onProg) {
     } else {
       // MediaRecorder：本当の時間どおりに描いて録る
       const stream = mc.captureStream(FPS);
-      const rec = new MediaRecorder(stream, { mimeType: recMime, videoBitsPerSecond: 3e6 });
+      const rec = new MediaRecorder(stream, { mimeType: recMime, videoBitsPerSecond: Math.min(br, 30e5) });
       const parts = [];
       rec.ondataavailable = e => { if (e.data && e.data.size) parts.push(e.data); };
       const stopped = new Promise(r => { rec.onstop = r; });
@@ -20201,11 +20248,12 @@ async function makeMovie(onProg) {
     MOVIE.blob = blob; MOVIE.url = URL.createObjectURL(blob);
     const d = new Date(gameNow() + 9 * HOUR_MS);
     const stamp = `${d.getUTCFullYear()}${String(d.getUTCMonth() + 1).padStart(2, '0')}${String(d.getUTCDate()).padStart(2, '0')}`;
-    MOVIE.name = `otenki_aquarium_${stamp}_pov${pov}.${MOVIE.ext}`;
+    MOVIE.name = `otenki_aquarium_${stamp}_${sec}s_pov${pov}.${MOVIE.ext}`;
     MOVIE.file = new File([blob], MOVIE.name, { type: blob.type });
     MOVIE.text = shareText(info);
     MOVIE.madeDay = shareDay();
     MOVIE.madePov = pov;
+    MOVIE.madeSec = sec;
     return blob;
   } finally {
     if (use3d && keepV) {
@@ -20233,24 +20281,31 @@ function openMovie() {
   if (!S) return;
   const info = movieInfo();
   if (MOVIE.POV < 3 && !info.hero) MOVIE.POV = 3;
-  const made = MOVIE.url && MOVIE.madeDay === shareDay() && MOVIE.madePov === MOVIE.POV;
+  const sec = [10, 15, 30, 60].includes(MOVIE.SEC) ? MOVIE.SEC : 15;
+  const made = MOVIE.url && MOVIE.madeDay === shareDay() && MOVIE.madePov === MOVIE.POV && MOVIE.madeSec === sec;
   const enc = encodeURIComponent;
   const povBtn = (k, ttl, sub, dis) => `<button style="height:50px; padding:2px 4px; font-size:13px; background:${MOVIE.POV === k ? 'var(--accent)' : 'var(--card2)'}; border:1px solid ${MOVIE.POV === k ? '#7fe3f2' : 'var(--line)'}; opacity:${dis ? 0.45 : 1}; line-height:1.25;" ${dis ? 'disabled' : ''} onclick="movieSetPov(${k})"><b>${ttl}</b><br><small style="font-size:10.5px; color:${MOVIE.POV === k ? '#e9fdff' : 'var(--sub)'};">${sub}</small></button>`;
+  const secBtn = ([v, ttl, sub]) => `<button style="height:44px; padding:2px 2px; font-size:12.5px; background:${sec === v ? 'var(--accent)' : 'var(--card2)'}; border:1px solid ${sec === v ? '#7fe3f2' : 'var(--line)'}; line-height:1.2;" onclick="movieSetSec(${v})"><b>${ttl}</b><br><small style="font-size:10px; color:${sec === v ? '#e9fdff' : 'var(--sub)'};">${sub}</small></button>`;
   let body = `<h2>🎬 今日の水槽を投稿</h2>
-    <div class="note">今日の水槽を15秒の縦長の動画にします（音なし）。日付・水温・外の気温・選んだライトの色が入ります。</div>
+    <div class="note">今日の水槽を縦長の動画にします（音なし）。日付・水温・外の気温・選んだライトの色が入ります。</div>
     <div id="share-bonus" style="margin:6px 0; padding:8px 10px; border-radius:10px; background:#163a2a; border:1px solid #2f7a52; font-size:13px; text-align:center; color:#cfeedd;">${shareBonusLine()}</div>
-    <div style="margin:8px 0 4px; font-size:12.5px; font-weight:800;">🎥 カメラ視点を選ぶ</div>
+    <div style="margin:8px 0 4px; font-size:12.5px; font-weight:800;">⏱ 動画の長さを選ぶ</div>
+    <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:5px; margin-bottom:6px;">
+      ${MOVIE_SECS.map(secBtn).join('')}
+    </div>
+    <div style="margin:6px 0 4px; font-size:12.5px; font-weight:800;">🎥 カメラ視点を選ぶ</div>
     <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:5px; margin-bottom:4px;">
       ${povBtn(3, '3人称', '水槽の全体', false)}
       ${povBtn(2, '2人称', '魚のそばで', !info.hero)}
       ${povBtn(1, '1人称', '魚の目線', !info.hero)}
     </div>
-    ${MOVIE.POV < 3 && info.hero ? `<div class="note" style="color:#ffd76a; font-weight:700;">⭐ ${MOVIE.POV === 1 ? '「' + movieFishName(info.hero) + '」の目線' : '「' + movieFishName(info.hero) + '」のそば'}から、立体（3D）で15秒撮影します。</div>` : ''}`;
+    ${MOVIE.POV < 3 && info.hero ? `<div class="note" style="color:#ffd76a; font-weight:700;">⭐ ${MOVIE.POV === 1 ? '「' + movieFishName(info.hero) + '」の目線' : '「' + movieFishName(info.hero) + '」のそば'}から、立体（3D）で${sec}秒撮影します。</div>` : ''}
+    ${sec >= 60 ? `<div class="note" style="color:#9fe0c0;">🌿 60秒ロング版は、おだやかな水槽をゆっくり眺められる長尺バージョンです（保存サイズ目安：約18〜20MB）。</div>` : ''}`;
   if (MOVIE.busy) {
     body += movieProgHtml();
   } else if (!made) {
-    body += `<button class="big" onclick="movieStart()">🎬 動画を作る（${moviePovName(MOVIE.POV)}・15秒）</button>
-      <div class="note">作るのに少し時間がかかります（${MOVIE.POV < 3 ? '3D映像のためパソコンで約1分・スマホで約2分' : 'パソコンで約40秒、スマホで約1分半'}）。そのあいだ画面はそのままにしてください。</div>
+    body += `<button class="big" onclick="movieStart()">🎬 動画を作る（${moviePovName(MOVIE.POV)}・${sec}秒）</button>
+      <div class="note">作るのに少し時間がかかります（${mvTimeEst(sec, MOVIE.POV < 3)}）。そのあいだ画面はそのままにしてください。</div>
       <div id="movie-msg" class="note" style="color:#ffb4a8; font-weight:800;"></div>`;
   } else {
     const xHref = SHARE_HTTPS + 'twitter.com/intent/tweet?text=' + enc(MOVIE.text);
