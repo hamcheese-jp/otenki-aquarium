@@ -8623,9 +8623,9 @@ function drawScene(g, t, opt) {
     g.fillStyle = sg; g.fillRect(0, G.standY, G.LW, G.LH - G.standY);
   }
   if (ROOM_FX) ROOM_FX(g, G, t, now, light);
-  // --- 水槽の中（前のガラスの四角で切りぬく）---
+  // --- 水槽の中（前面曲げガラスの丸角で切りぬく：上はやさしいR角、底はなめらかな曲げ角）---
   g.save();
-  g.beginPath(); g.rect(G.TX0, G.TY0, G.TW, G.TH); g.clip();
+  { const rc = clamp(G.TW * 0.022, 10, 18), rt = Math.round(rc * 0.52); g.beginPath(); g.roundRect(G.TX0, G.TY0, G.TW, G.TH, [rt, rt, rc, rc]); g.clip(); }
   // ピント：奥は別の canvas に描く（手前の魚・水草の前で、ぼかして重ねる）
   const g0 = g, dof = phDofStart(g0, M);
   const zSplit = dof ? Math.max(G.d * 0.68, (PHOTO.focusZ != null ? PHOTO.focusZ : 0) + G.d * 0.35) : -1;   // 奥の3割だけ（流木・石はたいていくっきり）
@@ -9393,7 +9393,11 @@ function drawNest(g, t, now) {
   }
 }
 function drawGlass(g, t, now, light, RL, M, wf) {
-  const gl = G.glass * G.ppc;
+  const gl = G.glass * G.ppc, rc = clamp(G.TW * 0.022, 10, 18), rt = Math.round(rc * 0.52), rad = [rt, rt, rc, rc], rimT = Math.max(2.2, Math.min(gl * 0.48, 3.2));
+  const edgeK = clamp(0.30 + light * 0.58 + RL.k * 0.22, 0.26, 0.94);
+  // ガラスの内側の効果はすべて曲げ角の内側にクリップ（四角い角がはみ出ないように）
+  g.save();
+  g.beginPath(); g.roundRect(G.TX0, G.TY0, G.TW, G.TH, rad); g.clip();
   // コケの膜
   const ac = algaeCanvas(t);
   if (t.alg.glass > 1 || t.alg.diatom > 1) {
@@ -9420,72 +9424,11 @@ function drawGlass(g, t, now, light, RL, M, wf) {
       g.fillStyle = 'rgba(255,255,255,0.6)'; g.beginPath(); g.arc(x - rad * 0.3, y - rad * 0.3, rad * 0.3, 0, Math.PI * 2); g.fill();
     }
   }
-  // 左右のガラスのふち（低鉄曲げガラス調：細くやさしい翡翠トーン・丸みのある外角）
-  const edgeK = clamp(0.28 + light * 0.62 + RL.k * 0.22, 0.26, 0.92), rc2 = Math.min(gl * 1.15, 7);
-  for (const [x, side] of [[G.TX0 - gl, 0], [G.TX0 + G.TW, 1]]) {
-    const gr = g.createLinearGradient(x, 0, x + gl, 0);
-    if (side === 0) {
-      gr.addColorStop(0, `rgba(26,56,52,${0.62 * edgeK})`);
-      gr.addColorStop(0.28, `rgba(74,132,120,${0.56 * edgeK})`);
-      gr.addColorStop(0.55, `rgba(186,232,222,${0.52 * edgeK})`);
-      gr.addColorStop(0.84, `rgba(52,102,92,${0.58 * edgeK})`);
-      gr.addColorStop(1, `rgba(18,38,36,${0.55 * edgeK})`);
-    } else {
-      gr.addColorStop(0, `rgba(18,38,36,${0.55 * edgeK})`);
-      gr.addColorStop(0.16, `rgba(52,102,92,${0.58 * edgeK})`);
-      gr.addColorStop(0.45, `rgba(186,232,222,${0.52 * edgeK})`);
-      gr.addColorStop(0.72, `rgba(74,132,120,${0.56 * edgeK})`);
-      gr.addColorStop(1, `rgba(26,56,52,${0.62 * edgeK})`);
-    }
-    g.fillStyle = gr;
-    g.beginPath(); g.roundRect(x, G.TY0 - gl * 0.35, gl, G.TH + gl * 1.25, side ? [0, rc2, rc2, 0] : [rc2, 0, 0, rc2]); g.fill();
-    // 上からLEDの光がガラス断面へ入りこむ透過ハイライト
-    const lp = g.createLinearGradient(0, G.TY0, 0, G.TY0 + G.TH);
-    lp.addColorStop(0, `rgba(226,255,248,${0.48 * Math.max(light, 0.12)})`);
-    lp.addColorStop(0.25, `rgba(175,240,226,${0.20 * Math.max(light, 0.08)})`);
-    lp.addColorStop(0.85, `rgba(90,170,156,${0.06 * Math.max(light, 0.05)})`);
-    lp.addColorStop(1, `rgba(20,52,48,0.14)`);
-    g.fillStyle = lp; g.fillRect(x + gl * 0.12, G.TY0, gl * 0.76, G.TH);
-    // みがかれた外縁の細い鏡面ハイライト
-    g.fillStyle = `rgba(248,255,253,${0.62 * edgeK})`;
-    g.fillRect(side ? x + gl - 0.85 : x, G.TY0, 0.85, G.TH);
-  }
-  // 底・上のガラスのふち（やわらかい丸角のベベル）
-  const bgG = g.createLinearGradient(0, G.TY0 + G.TH, 0, G.TY0 + G.TH + gl * 0.92);
-  bgG.addColorStop(0, `rgba(20,46,42,${0.72 * edgeK})`);
-  bgG.addColorStop(0.32, `rgba(120,180,168,${0.62 * edgeK})`);
-  bgG.addColorStop(0.62, `rgba(218,248,242,${0.56 * edgeK})`);
-  bgG.addColorStop(1, `rgba(18,34,32,0.82)`);
-  g.fillStyle = bgG;
-  g.beginPath(); g.roundRect(G.TX0 - gl, G.TY0 + G.TH, G.TW + gl * 2, gl * 0.92, [0, 0, rc2 * 0.7, rc2 * 0.7]); g.fill();
-  // 下の衝撃吸収マット（黒EVAウレタン：角を丸めたスリム形状）
-  const matY = G.TY0 + G.TH + gl * 0.88, matH = Math.max(2.4, gl * 0.65);
-  const mt = g.createLinearGradient(0, matY, 0, matY + matH);
-  mt.addColorStop(0, '#2a2d31'); mt.addColorStop(0.35, '#15171a'); mt.addColorStop(1, '#0b0c0e');
-  g.fillStyle = mt;
-  g.beginPath(); g.roundRect(G.TX0 - gl - 1.2, matY, G.TW + gl * 2 + 2.4, matH, [0, 0, rc2 * 0.85, rc2 * 0.85]); g.fill();
-  g.fillStyle = `rgba(255,255,255,${0.10 * edgeK})`; g.fillRect(G.TX0 - gl + 1, matY, G.TW + gl * 2 - 2, 0.5);
-  // 上のガラス断面（みがき面＋LED光の反射）
-  const tgG = g.createLinearGradient(0, G.TY0 - gl * 0.38, 0, G.TY0 + gl * 0.12);
-  tgG.addColorStop(0, `rgba(242,255,252,${0.68 * edgeK})`);
-  tgG.addColorStop(0.42, `rgba(136,208,196,${0.48 * edgeK})`);
-  tgG.addColorStop(1, `rgba(26,56,50,0.34)`);
-  g.fillStyle = tgG;
-  g.beginPath(); g.roundRect(G.TX0 - gl, G.TY0 - gl * 0.38, G.TW + gl * 2, gl * 0.50, [rc2 * 0.7, rc2 * 0.7, 0, 0]); g.fill();
-  g.fillStyle = `rgba(255,255,255,${0.52 * Math.max(light, 0.2)})`;
-  g.fillRect(G.TX0 - gl + rc2 * 0.5, G.TY0 - gl * 0.38, G.TW + gl * 2 - rc2, 0.7);
-  // 曲面ガラスのやさしい光沢ハイライト（シャープな継ぎ目線をなくしてカーブ調に）
-  for (const [sx, sgn] of [[G.TX0, 1], [G.TX0 + G.TW - 5, -1]]) {
-    const sg = g.createLinearGradient(sx, 0, sx + 5, 0);
-    if (sgn > 0) { sg.addColorStop(0, 'rgba(255,255,255,0.22)'); sg.addColorStop(0.55, 'rgba(220,248,244,0.06)'); sg.addColorStop(1, 'rgba(0,0,0,0)'); }
-    else { sg.addColorStop(0, 'rgba(0,0,0,0)'); sg.addColorStop(0.45, 'rgba(220,248,244,0.06)'); sg.addColorStop(1, 'rgba(255,255,255,0.22)'); }
-    g.fillStyle = sg; g.fillRect(sx, G.TY0 + 2, 5, G.TH - 4);
-  }
   // 水面と前ガラスの接点（メニスカスの細い光の帯）
   g.fillStyle = `rgba(232,252,250,${0.28 + light * 0.24})`;
   g.fillRect(G.TX0 + 1, wf - 0.8, G.TW - 2, 1.3);
-  g.fillStyle = 'rgba(14,42,46,0.22)';
-  g.fillRect(G.TX0 + 1, wf + 0.5, G.TW - 2, 1.1);
+  g.fillStyle = 'rgba(14,42,46,0.20)';
+  g.fillRect(G.TX0 + 1, wf + 0.5, G.TW - 2, 1.0);
   // 横のガラスの内側に、中が映る（全反射）
   for (const side of [0, 1]) {
     const x = side ? G.w : 0;
@@ -9496,11 +9439,23 @@ function drawGlass(g, t, now, light, RL, M, wf) {
     g.setTransform(1, 0, 0, 1, 0, 0);
     const dx0 = Math.min(a.X, d.X) * M.a + M.e, W = wpx * M.a;
     const srcX = side ? dx0 - W * 3 : dx0 + W;
-    g.globalAlpha = 0.28;
+    g.globalAlpha = 0.24;
     g.translate(dx0 + W, 0); g.scale(-1, 1);
     const sn = snapCanvas(g.canvas, srcX, a.Y * M.d + M.f, W * 3, (b.Y - a.Y) * M.d, 'glass' + side);
     if (sn) try { g.drawImage(sn.c, srcX - sn.x, a.Y * M.d + M.f - sn.y, W * 3, (b.Y - a.Y) * M.d, 0, a.Y * M.d + M.f, W, (b.Y - a.Y) * M.d); } catch (e) {}
     g.restore();
+  }
+  // 曲面曲げガラスのやわらかな回りこみ光沢（左右のカーブに沿って中心へフェード）
+  const bw = Math.max(18, rc * 1.9);
+  for (const side of [0, 1]) {
+    const gx0 = side ? G.TX0 + G.TW : G.TX0, gx1 = side ? G.TX0 + G.TW - bw : G.TX0 + bw;
+    const cg = g.createLinearGradient(gx0, 0, gx1, 0);
+    cg.addColorStop(0, `rgba(20,48,46,${0.20 * edgeK})`);
+    cg.addColorStop(0.14, `rgba(232,252,250,${0.32 * edgeK})`);
+    cg.addColorStop(0.32, `rgba(255,255,255,${0.14 * edgeK})`);
+    cg.addColorStop(0.60, 'rgba(200,235,230,0.03)');
+    cg.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = cg; g.fillRect(Math.min(gx0, gx1), G.TY0, bw, G.TH);
   }
   // 前のガラスの映りこみ（部屋の明るさが水槽より明るいと目立つ：ななめの窓の映り）
   const refl = clamp(RL.k * 0.44 - light * 0.22, 0.02, 0.14);
@@ -9508,11 +9463,41 @@ function drawGlass(g, t, now, light, RL, M, wf) {
   rg.addColorStop(0, 'rgba(255,255,255,0)'); rg.addColorStop(0.14, `rgba(255,255,255,${refl})`); rg.addColorStop(0.28, `rgba(255,255,255,${refl * 0.15})`);
   rg.addColorStop(0.45, 'rgba(255,255,255,0)'); rg.addColorStop(0.76, 'rgba(255,255,255,0)'); rg.addColorStop(0.81, `rgba(255,255,255,${refl * 0.45})`); rg.addColorStop(0.89, 'rgba(255,255,255,0)');
   g.fillStyle = rg; g.fillRect(G.TX0, G.TY0, G.TW, G.TH);
-  // ガラスのふちのほのかなかげ（ビネット）
-  const vg = g.createLinearGradient(G.TX0, 0, G.TX0 + 10, 0); vg.addColorStop(0, 'rgba(0,18,18,0.14)'); vg.addColorStop(1, 'rgba(0,18,18,0)');
-  g.fillStyle = vg; g.fillRect(G.TX0, G.TY0, 10, G.TH);
-  const vg2 = g.createLinearGradient(G.TX0 + G.TW - 10, 0, G.TX0 + G.TW, 0); vg2.addColorStop(0, 'rgba(0,18,18,0)'); vg2.addColorStop(1, 'rgba(0,18,18,0.16)');
-  g.fillStyle = vg2; g.fillRect(G.TX0 + G.TW - 10, G.TY0, 10, G.TH);
+  g.restore();
+
+  // 下の衝撃吸収マット（黒EVAウレタン：曲げガラスの底角に沿ったスリムな丸角）
+  const matY = G.TY0 + G.TH + rimT * 0.55, matH = Math.max(2.8, rimT * 1.15);
+  const mt = g.createLinearGradient(0, matY, 0, matY + matH);
+  mt.addColorStop(0, '#2c2f33'); mt.addColorStop(0.45, '#15171a'); mt.addColorStop(1, '#090a0c');
+  g.fillStyle = mt;
+  g.beginPath(); g.roundRect(G.TX0 - rimT * 0.9, matY - rimT * 0.3, G.TW + rimT * 1.8, matH + rimT * 0.3, [0, 0, rc * 0.9, rc * 0.9]); g.fill();
+  g.fillStyle = `rgba(255,255,255,${0.10 * edgeK})`; g.fillRect(G.TX0 - rimT * 0.5 + rc * 0.4, matY - rimT * 0.2, G.TW + rimT - rc * 0.8, 0.6);
+
+  // 一体の低鉄曲げガラス外枠（細く透き通ったリアルなカーブ調リム＋UV光の色づき）
+  const rx = G.TX0 - rimT * 0.5, ry = G.TY0 - rimT * 0.5, rw = G.TW + rimT, rh = G.TH + rimT;
+  const rOut = [rt + rimT * 0.5, rt + rimT * 0.5, rc + rimT * 0.5, rc + rimT * 0.5];
+  const rHi = [rt + rimT * 0.9, rt + rimT * 0.9, rc + rimT * 0.9, rc + rimT * 0.9];
+  const rIn = [Math.max(2, rt - 0.4), Math.max(2, rt - 0.4), Math.max(2, rc - 0.4), Math.max(2, rc - 0.4)];
+  const eg = g.createLinearGradient(0, ry, 0, ry + rh);
+  if (RL.uv) {
+    eg.addColorStop(0, `rgba(176,142,238,${0.56 * edgeK})`);
+    eg.addColorStop(0.28, `rgba(92,98,148,${0.48 * edgeK})`);
+    eg.addColorStop(0.76, `rgba(46,66,76,${0.52 * edgeK})`);
+    eg.addColorStop(1, `rgba(24,42,42,${0.62 * edgeK})`);
+  } else {
+    eg.addColorStop(0, `rgba(154,210,202,${0.56 * edgeK})`);
+    eg.addColorStop(0.28, `rgba(68,122,114,${0.46 * edgeK})`);
+    eg.addColorStop(0.76, `rgba(38,80,74,${0.48 * edgeK})`);
+    eg.addColorStop(1, `rgba(22,48,44,${0.62 * edgeK})`);
+  }
+  g.strokeStyle = eg; g.lineWidth = rimT;
+  g.beginPath(); g.roundRect(rx, ry, rw, rh, rOut); g.stroke();
+  // 外縁の細い磨きガラスのハイライト
+  g.strokeStyle = RL.uv ? `rgba(220,200,255,${0.50 * edgeK})` : `rgba(242,255,252,${0.58 * edgeK})`; g.lineWidth = 0.95;
+  g.beginPath(); g.roundRect(rx - rimT * 0.42, ry - rimT * 0.42, rw + rimT * 0.84, rh + rimT * 0.84, rHi); g.stroke();
+  // 内縁のほのかな屈折ライン
+  g.strokeStyle = `rgba(16,42,38,${0.26 * edgeK})`; g.lineWidth = 0.8;
+  g.beginPath(); g.roundRect(G.TX0 + 0.4, G.TY0 + 0.4, G.TW - 0.8, G.TH - 0.8, rIn); g.stroke();
 }
 function drawJumped(g, f, M) {
   // 台の上で、横たわって乾いていく
@@ -15416,7 +15401,7 @@ window.v360auto = function () { V360.cam.auto = !V360.cam.auto; V360.cam.idle = 
 // ============================================================================
 // game.html：セーブ・時計・天気・画面・手入れ・お店・魚の一覧・図鑑・設定・コイン連携・起動
 // ============================================================================
-const GAME_VERSION = 'v0.12.10';
+const GAME_VERSION = 'v0.12.11';
 const GAME_TITLE = 'おてんきアクアリウム';
 const SAVE_KEY = 'aqua_save';
 const ID_KEY = 'aqua_id';
