@@ -13597,7 +13597,11 @@ ROOM3D.mk = {
   oak: S => ROOMTEX.canvas('oak', S) || RTEX.planks(S, [205, 168, 124], 11),
   walnut: S => ROOMTEX.canvas('walnut', S) || RTEX.planks(S, [118, 82, 58], 23, 8),
   oakDark: S => ROOMTEX.canvas('oakDark', S) || RTEX.planks(S, [150, 118, 88], 31),
-  plaster: S => ROOMTEX.canvas('plaster', S) || RTEX.plaster(S, 3),
+  plaster: S => ROOMTEX.canvas('plaster', S, (g, im, sz) => {
+    // 360度壁で凹凸が大きく出すぎないよう、実写しっくいの質感を柔らかく抑えて上品なマット壁にする
+    g.fillStyle = '#ece9e2'; g.fillRect(0, 0, sz, sz);
+    g.globalAlpha = 0.28; g.drawImage(im, 0, 0, sz, sz); g.globalAlpha = 1;
+  }) || RTEX.plaster(S, 3),
   fabric: S => ROOMTEX.canvas('fabric', S) || RTEX.fabric(S, 5),
   wood: S => ROOMTEX.canvas('wood', S) || RTEX.wood(S, 7),
   leaf: S => RTEX.leaf(S, 13), pothos: S => RTEX.leaf(S, 17, 'pothos'),
@@ -13756,7 +13760,13 @@ ROOM3D.build = function (G, th) {
       const n = Math.max(2, Math.round((x1 - x0) / 45)), dw = (x1 - x0) / n;
       for (let i = 0; i < n; i++) RMS.box(m, x0 + i * dw + 0.25, FY + kick + 0.4, z0 + 0.3, x0 + (i + 1) * dw - 0.25, yT - tt - 0.4, z0 + 1);   // 扉（すき間で分かれる）
     });
-    add({ col: opt.handle || [0.75, 0.72, 0.66], gloss: 0.6 }, m => { const n = Math.max(2, Math.round((x1 - x0) / 45)), dw = (x1 - x0) / n; for (let i = 0; i < n; i++) { const hx = i % 2 ? x0 + i * dw + 4 : x0 + (i + 1) * dw - 4; RMS.box(m, hx - 0.5, (FY + yT) / 2 - 6, z0 - 0.6, hx + 0.5, (FY + yT) / 2 + 6, z0 + 0.3); } });
+    add({ col: opt.handle || [0.75, 0.72, 0.66], gloss: 0.6 }, m => {
+      const n = Math.max(2, Math.round((x1 - x0) / 45)), dw = (x1 - x0) / n;
+      for (let i = 0; i < n; i++) {
+        const hx = i % 2 ? x0 + i * dw + 3.2 : x0 + (i + 1) * dw - 3.2;
+        RMS.box(m, hx - 0.65, yT - 27, z0 - 1.4, hx + 0.65, yT - 8, z0 + 0.2);
+      }
+    });
     if (opt.led) add({ mode: 3, col: [0.7, 0.85, 1], glow: 'cove' }, m => RMS.box(m, x0 + 2, FY + 1, z0 + 2.6, x1 - 2, FY + 2, z0 + 3.2));
     foot(x0, z0, x1, z1, 72, 0.05, 0.45); foot(0, 0, w, d, G.h + 2, 0.72, 0, 0);   // 台と水槽（水とガラスは光を少し通す）
   };
@@ -14330,7 +14340,7 @@ const SOLID_FS = `#version 300 es
 precision highp float; precision highp sampler2DArray;
 in vec3 vP, vN, vU;
 uniform int uK, uNp; uniform vec3 uCam, uCol, uCol2, uMean, uRoom; uniform vec4 uRect, uFog, uPane, uCa; uniform float uCm, uCell, uT, uA, uFine;
-uniform sampler2D uTx; uniform sampler2DArray uCs; uniform vec3 uPal[16]; uniform sampler2D uGr; uniform vec2 uGt;
+uniform sampler2D uTx; uniform sampler2DArray uCs; uniform vec3 uPal[16]; uniform sampler2D uGr; uniform sampler2D uEq; uniform vec2 uGt;
 out vec4 o;
 float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 vec2 h22(vec2 p) { return vec2(h21(p), h21(p + 17.7)); }
@@ -14381,6 +14391,18 @@ void main() {
     o = vec4(q * uA, uA); return;
   }
   if (uK == 9) { o = vec4(uCol, 1.0); return; }
+  if (uK == 10) {
+    // 生成AIの器具アトラス（equip.webp）を3Dの器具にそのまま貼る
+    vec4 tx = texture(uEq, uRect.xy + clamp(vU.xy, 0.002, 0.998) * uRect.zw);
+    if (tx.a < 0.06) discard;
+    float lum = max(dot(uRoom, vec3(0.3, 0.59, 0.11)), 0.35);
+    vec3 col = tx.rgb * uCol * mix(lum, 1.0, uPane.z);
+    if (uA < 0.99) { o = vec4(clamp(col, 0.0, 1.0) * tx.a * uA, tx.a * uA); return; }
+    float dif = max(dot(N, L), 0.0);
+    col *= (0.72 + 0.34 * dif);
+    if (uPane.w > 0.0) col += vec3(0.95, 0.36, 0.10) * uPane.w;
+    o = vec4(clamp(col, 0.0, 1.0) * tx.a, tx.a); return;
+  }
   if (dot(N, V) < 0.0) N = -N;
   if (uK == 0) { if (uGt.y > 0.5) c = gravel(vP.xz); else c = pebble(vP.xz / uCell, N, 1.0); cs = 1.0; }
   else if (uK == 4) { vec3 n0 = N; if (uGt.y > 0.5) { c = gravel(vec2(vU.x, vP.y * 1.25)) * 0.72; ao = 0.85; } else { c = pebble(vec2(vU.x, vP.y) / (uCell * 0.8), N, -1.0) * 0.8; ao = 0.85; } N = n0; }
@@ -14615,7 +14637,7 @@ function gravelTile(t) {
 }
 // ---- 場面を作る（水槽が変わった・飾り・水草・底砂が変わったときだけ） ----
 function keyOf(t) {
-  return [S.cur, roomTheme(), t.size, t.seed, t.sub, t.subV || 0, t.decoV || 0, t.filter, t.back, S.gear.lid ? 1 : 0, S.gear.air && t.airOn ? 1 : 0, boxOn(t) ? 1 : 0, Math.round(t.lvl * 40),
+  return [S.cur, roomTheme(), t.size, t.seed, t.sub, t.subV || 0, t.decoV || 0, t.filter, t.back, S.gear.lid ? 1 : 0, S.gear.air && t.airOn ? 1 : 0, boxOn(t) ? 1 : 0, Math.round(t.lvl * 40), TANKTEX.im.equip ? 1 : 0,
     t.plants.map(p => p.k + (p.wid || '') + Math.round(p.x * 200) + ',' + Math.round(p.z * 200) + ',' + p.g.toFixed(1)).join(';')].join('|');
 }
 function build(t) {
@@ -14637,7 +14659,32 @@ function build(t) {
     { const g0 = gravelTile(t); st.grTx = g0 ? texImg(gl, st, g0.c, true) : null; st.grTile = g0 ? g0.cm : 0; }
     { const gp = st.plant, U = gp.U; gl.useProgram(gp.p); gl.uniform1i(U.uT, 6); gl.uniform1f(U.uF, 1); gl.uniform1f(U.uZm, 0); gl.uniform2f(U.uD, 1 / lim.naturalWidth, 1 / lim.naturalHeight);
       const M = new Float32Array(96); P3.cells.forEach((c, i) => { if (i < 32) for (let k = 0; k < 3; k++) M[i * 3 + k] = P3.R[c][5 + k] / 255; }); gl.uniform3fv(U.uM, M); }
-    { const U = st.solid.U; gl.useProgram(st.solid.p); gl.uniform1i(U.uTx, 5); gl.uniform1i(U.uCs, 7); gl.uniform1i(U.uGr, 4); }
+    { const U = st.solid.U; gl.useProgram(st.solid.p); gl.uniform1i(U.uTx, 5); gl.uniform1i(U.uCs, 7); gl.uniform1i(U.uGr, 4); if (U.uEq) gl.uniform1i(U.uEq, 10); }
+    // 生成AIの器具アトラス（equip.webp）を3D側でも共用（追加通信 0 KB）
+    const eqIm = TANKTEX.im.equip || (TANKTEX.get('equip'), null);
+    st.eqTx = eqIm ? texImg(gl, st, eqIm, false) : null;
+    st.eqGlass = [];
+    const eqRect = k => { const E = TANKTEX.eq, r = E.r[k]; return [r[0] / E.w, r[1] / E.h, r[2] / E.w, r[3] / E.h]; };
+    const eqQuad = (m, a, b, c, d, n, u0, v0, u1, v1) => {
+      const i = pt(m, a, n, [u0, v1, 0]); pt(m, b, n, [u1, v1, 0]); pt(m, c, n, [u1, v0, 0]); pt(m, d, n, [u0, v0, 0]);
+      m.I.push(i, i + 1, i + 2, i, i + 2, i + 3);
+    };
+    const addEq = (m, k, opt) => {
+      if (!m.I.length) return;
+      const u = upload(gl, m, st); st.tri += m.I.length / 3;
+      const o = Object.assign(u, { k: 10, col: [1, 1, 1], rect: eqRect(k), a: 1, bright: 0.35, heat: 0 }, opt);
+      if (opt && opt.glass) st.eqGlass.push(o); else st.S.push(o);
+    };
+    // 縦向きの円柱に equip.webp の横幅をぐるっと貼る（スポンジ・エアストーンなど360度どこから見ても立体的）
+    const eqCyl = (m, x, z, y0, y1, r, n, u0, u1) => {
+      n = n || 20; const st0 = m.n;
+      for (let i = 0; i <= n; i++) {
+        const a = i / n * 6.2832, cs = Math.cos(a), sn = Math.sin(a), uu = lerp(u0, u1, Math.abs(Math.sin(a)));
+        pt(m, [x + cs * r, y0, z + sn * r], [cs, 0, sn], [uu, 0.92, 0]);
+        pt(m, [x + cs * r, y1, z + sn * r], [cs, 0, sn], [uu, 0.14, 0]);
+      }
+      for (let i = 0; i < n; i++) { const a = st0 + i * 2; m.I.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+    };
     // エビ・貝の網
     const SM = S3D.mesh || (S3D.mesh = s3mesh()); st.shrVao = vao(gl, st, SM, [[0, 3, 0], [1, 3, 12], [2, 4, 24], [3, 2, 40]], 48);
     // 物の形
@@ -14679,29 +14726,117 @@ function build(t) {
       const col = K.col[R.seed % K.col.length].map(v => v / 255 * 1.05), mean = meanOf(sim, c[0] * q, c[1] * q, c[2] * q, c[3] * q);
       add(rockMesh(G, R, kind), { k: 2, col, rect, mean, cm: K.cm[0] * (kind === 'river' ? 1 : clamp(R.w / 11, 0.8, 1.35)), box: 1 });
     }
-    // 器具：ヒーター・すいこみ口・エアーストーン・ライト（見た目はかんたんに）
-    { const m = Mesh(), yb = G.subAt(G.heatX, G.heatZ) + 1.5; cylMesh(m, G.heatX, G.heatZ, yb, G.h + 0.5, 0.75); add(m, { k: 3, col: [0.6, 0.64, 0.64], heat: 1 }); }
-    { const m = Mesh(); cylMesh(m, G.heatX, G.heatZ, G.yW - 1.2, G.h + 1.2, 0.85); add(m, { k: 3, col: [0.08, 0.08, 0.09] }); }
-    if (t.filter === 'sump') { const m = Mesh(); boxMesh(m, G.w - 11, G.subAt(G.w - 6, G.d - 4), G.d - 9, G.w - 0.3, G.h - 0.5, G.d - 0.3); add(m, { k: 3, col: [0.06, 0.06, 0.07] }); }
-    else if (t.filter === 'sponge') { const m = Mesh(), x = G.spongeX, z = G.d - 3.2, y0 = G.subAt(x, z); cylMesh(m, x, z, y0, y0 + 9, 2.6); add(m, { k: 3, col: [0.16, 0.16, 0.15] }); const m2 = Mesh(); cylMesh(m2, x, z, y0 + 9, G.yW + 1, 0.5); add(m2, { k: 3, col: [0.7, 0.75, 0.75] }); }
-    else {
-      const x = filterLook(t.filter) === 'canister' ? G.w - 5 : G.outX + 5.5, z = G.d - 1.3, yb = G.subAt(x, z) + 3, m = Mesh();
-      const cn = filterLook(t.filter) === 'canister'; cylMesh(m, x, z, yb, G.h + 1, cn ? 0.45 : 0.7); add(m, { k: 3, col: cn ? [0.72, 0.8, 0.8] : [0.1, 0.1, 0.1] });
-      if (t.filter === 'hang') { const b = Mesh(); boxMesh(b, G.outX - 6, G.h - 13, G.d + 0.4, G.outX + 8, G.h + 2, G.d + 7); add(b, { k: 3, col: [0.22, 0.22, 0.23] }); const q = Mesh(); boxMesh(q, G.outX - 5, G.h - 1.2, G.d - 2.6, G.outX + 5, G.h + 1.6, G.d + 0.4); add(q, { k: 3, col: [0.22, 0.22, 0.23] }); }
-      if (t.filter === 'top') { const b = Mesh(); boxMesh(b, 1, G.h + 0.3, 1, G.w - 1, G.h + 7, G.d - 1); add(b, { k: 3, col: [0.15, 0.15, 0.16] }); }
-    }
-    if (S.gear.air && t.airOn) { const m = Mesh(), y0 = G.subAt(G.airX, G.airZ); cylMesh(m, G.airX, G.airZ, y0, y0 + 1.6, 1.3); add(m, { k: 3, col: [0.55, 0.5, 0.44] }); }
-    if (t.filter !== 'top') {   // ライト（アルミバー＋濃灰の端キャップ＋細いステンレス脚2本ずつ）
-      const y = G.h + 5.5, z0 = G.d * 0.36, z1 = G.d * 0.64;
-      const bar = Mesh(); boxMesh(bar, 1.4, y, z0, G.w - 1.4, y + 1.25, z1); add(bar, { k: 3, col: [0.80, 0.82, 0.84] });
-      const cap = Mesh();
-      boxMesh(cap, 0.1, y - 0.15, z0 - 0.2, 1.5, y + 1.4, z1 + 0.2);
-      boxMesh(cap, G.w - 1.5, y - 0.15, z0 - 0.2, G.w - 0.1, y + 1.4, z1 + 0.2);
-      add(cap, { k: 3, col: [0.18, 0.19, 0.21] });
-      const leg = Mesh();
-      for (const lx of [0.35, G.w - 0.65]) for (const lz of [z0 + 1.0, z1 - 1.4]) boxMesh(leg, lx, G.h - 0.2, lz, lx + 0.32, y + 0.2, lz + 0.32);
-      add(leg, { k: 3, col: [0.76, 0.78, 0.80] });
-      const gm = Mesh(); boxMesh(gm, 1.6, y - 0.06, z0 + 0.5, G.w - 1.6, y + 0.02, z1 - 0.5); add(gm, { k: 9, col: [1, 1, 1], lamp: 1 });
+    // 器具：equip.webp（生成AIの写真）をそのまま3Dの器具にも貼る（追加容量 0 KB！）
+    if (st.eqTx) {
+      // 1) ヒーター（石英ガラス管＋通電時の赤い発熱）
+      const ybH = G.subAt(G.heatX, G.heatZ) + 1.5, yh1 = G.h + 1.2, hwH = 2.0;
+      const hm = Mesh(); eqQuad(hm, [G.heatX - hwH, ybH, G.heatZ], [G.heatX + hwH, ybH, G.heatZ], [G.heatX + hwH, yh1, G.heatZ], [G.heatX - hwH, yh1, G.heatZ], [0, 0, -1], 0, 0, 1, 1);
+      addEq(hm, 'heater', { glass: 1, heat: 1, a: 0.96, bright: 0.45 });
+      // 2) 棒温度計（前ガラスの左端内側＋動的な赤い液）
+      const tx = 1.8, tz = 0.35, ty0 = Math.max(G.yW - 11.5, G.subAt(tx, 0) + 1.5), ty1 = G.yW - 0.8, thw = 0.95;
+      const tm = Mesh(); eqQuad(tm, [tx - thw, ty0, tz], [tx + thw, ty0, tz], [tx + thw, ty1, tz], [tx - thw, ty1, tz], [0, 0, -1], 0, 0, 1, 1);
+      addEq(tm, 'thermo', { glass: 1, a: 0.95, bright: 0.5 });
+      const liqY = lerp(ty0 + (ty1 - ty0) * 0.14, ty0 + (ty1 - ty0) * 0.72, clamp((t.T - 18) / 16, 0, 1));
+      const lm = Mesh(); boxMesh(lm, tx + 0.04, ty0 + (ty1 - ty0) * 0.08, tz - 0.06, tx + 0.24, liqY, tz - 0.02); add(lm, { k: 9, col: [0.9, 0.14, 0.16] });
+      // 3) ろ過機4種
+      if (t.filter === 'sump') {
+        const y0 = G.subAt(G.w - 6, G.d - 4), y1 = G.h - 0.5;
+        const bx = Mesh(); boxMesh(bx, G.w - 11, y0, G.d - 8.6, G.w - 0.3, y1, G.d - 0.3); add(bx, { k: 3, col: [0.05, 0.05, 0.06] });
+        const fm = Mesh();
+        eqQuad(fm, [G.w - 11.05, y0, G.d - 8.66], [G.w - 0.25, y0, G.d - 8.66], [G.w - 0.25, y1, G.d - 8.66], [G.w - 11.05, y1, G.d - 8.66], [0, 0, -1], 0, 0, 1, 1);
+        eqQuad(fm, [G.w - 11.06, y0, G.d - 0.3], [G.w - 11.06, y0, G.d - 8.6], [G.w - 11.06, y1, G.d - 8.6], [G.w - 11.06, y1, G.d - 0.3], [-1, 0, 0], 0, 0, 1, 1);
+        addEq(fm, 'overflow', { bright: 0.35 });
+      } else if (t.filter === 'sponge') {
+        const x = G.spongeX, z = G.d - 3.2, y0 = G.subAt(x, z), spm = Mesh();
+        eqCyl(spm, x, z, y0 + 0.6, y0 + 8.6, 2.55, 22, 0.14, 0.86); addEq(spm, 'sponge', { bright: 0.25 });
+        const bs = Mesh(); cylMesh(bs, x, z, y0, y0 + 0.8, 2.65, 20); add(bs, { k: 3, col: [0.12, 0.12, 0.13] });
+        const m2 = Mesh(); cylMesh(m2, x, z, y0 + 8.4, G.yW + 1, 0.52); add(m2, { k: 3, col: [0.76, 0.80, 0.82] });
+      } else {
+        const x = filterLook(t.filter) === 'canister' ? G.w - 5 : G.outX + 5.5, z = G.d - 1.3, yb = G.subAt(x, z) + 3;
+        const cn = filterLook(t.filter) === 'canister';
+        if (cn) {
+          const lm2 = Mesh(), lh = Math.min(G.h - yb, 13);
+          eqQuad(lm2, [x - 1.15, yb, z], [x + 1.15, yb, z], [x + 1.15, yb + lh, z], [x - 1.15, yb + lh, z], [0, 0, -1], 0, 0, 1, 1);
+          addEq(lm2, 'lily_in', { glass: 1, a: 0.92, bright: 0.55 });
+          const gt = Mesh(); cylMesh(gt, x, z, yb + lh - 0.5, G.h + 1, 0.45); add(gt, { k: 3, col: [0.72, 0.8, 0.82] });
+        } else {
+          const m = Mesh(); cylMesh(m, x, z, yb, G.h + 1, 0.7); add(m, { k: 3, col: [0.1, 0.1, 0.12] });
+        }
+        if (t.filter === 'hang') {
+          const bx0 = G.outX - 6.8, bx1 = G.outX + 8.2, by0 = G.h - 1.8, by1 = G.h + 7.2, bz0 = G.d + 0.3, bz1 = G.d + 6.8;
+          const b = Mesh(); boxMesh(b, bx0 + 0.55, by0 + 0.35, bz0 + 0.1, bx1 - 0.55, by1 - 0.4, bz1 - 0.1); add(b, { k: 3, col: [0.12, 0.12, 0.14] });
+          const fm = Mesh();
+          eqQuad(fm, [bx0, by0, bz0 - 0.08], [bx1, by0, bz0 - 0.08], [bx1, by1, bz0 - 0.08], [bx0, by1, bz0 - 0.08], [0, 0, -1], 0, 0, 1, 1);
+          eqQuad(fm, [bx1, by0, bz1 + 0.08], [bx0, by0, bz1 + 0.08], [bx0, by1, bz1 + 0.08], [bx1, by1, bz1 + 0.08], [0, 0, 1], 0, 0, 1, 1);
+          addEq(fm, 'hang', { bright: 0.35 });
+          const q = Mesh(); boxMesh(q, G.outX - 3.6, G.h - 1.6, G.d - 2.2, G.outX + 4.4, G.h - 0.6, G.d + 0.4); add(q, { k: 3, col: [0.14, 0.14, 0.16] });
+        }
+        if (t.filter === 'top') {
+          const tx0 = 2.5, tx1 = G.w - 2.5, ty0 = G.h + 0.3, ty1 = G.h + 7.4, tz0 = G.d * 0.48, tz1 = G.d - 0.5;
+          const b = Mesh(); boxMesh(b, tx0 + 1.1, ty0 + 0.4, tz0 + 0.15, tx1 - 1.1, ty1 - 0.65, tz1 - 0.15); add(b, { k: 3, col: [0.14, 0.15, 0.17] });
+          const fm = Mesh();
+          eqQuad(fm, [tx0, ty0, tz0 - 0.08], [tx1, ty0, tz0 - 0.08], [tx1, ty1, tz0 - 0.08], [tx0, ty1, tz0 - 0.08], [0, 0, -1], 0, 0, 1, 1);
+          eqQuad(fm, [tx1, ty0, tz1 + 0.08], [tx0, ty0, tz1 + 0.08], [tx0, ty1, tz1 + 0.08], [tx1, ty1, tz1 + 0.08], [0, 0, 1], 0, 0, 1, 1);
+          addEq(fm, 'top', { bright: 0.35 });
+        }
+      }
+      // 4) エアストーン（生成AIの多孔質セラミック）
+      if (S.gear.air && t.airOn) {
+        const y0 = G.subAt(G.airX, G.airZ) + 0.8, am = Mesh();
+        eqQuad(am, [G.airX - 2.4, y0 - 0.7, G.airZ], [G.airX + 2.4, y0 - 0.7, G.airZ], [G.airX + 2.4, y0 + 0.7, G.airZ], [G.airX - 2.4, y0 + 0.7, G.airZ], [0, 0, -1], 0, 0, 1, 1);
+        addEq(am, 'airstone', { bright: 0.3 });
+      }
+      // 5) LEDライト（equip.webp のアルミ放熱フィン＋濃灰端キャップ＋2本ステンレス脚）
+      if (t.filter !== 'top') {
+        const L0 = TANKTEX.eq.light, z0 = G.d * 0.36, z1 = G.d * 0.64, zm = (z0 + z1) * 0.5;
+        const barH = 2.4, sBarH = L0.barY1 - L0.barY0, fullH = barH / sBarH, yTop = G.h + 5.8 + barH, yBot = yTop - fullH;
+        const capW = fullH * (768 * L0.lCap / 133), barY = yTop - barH;
+        // 立体厚み（横・上から見たとき用）
+        const bar = Mesh(); boxMesh(bar, capW * 0.8, barY + 0.15, z0, G.w - capW * 0.8, yTop - 0.15, z1); add(bar, { k: 3, col: [0.76, 0.79, 0.82] });
+        const cap = Mesh();
+        boxMesh(cap, -0.4, barY - 0.1, z0 - 0.15, capW * 0.85, yTop + 0.1, z1 + 0.15);
+        boxMesh(cap, G.w - capW * 0.85, barY - 0.1, z0 - 0.15, G.w + 0.4, yTop + 0.1, z1 + 0.15);
+        add(cap, { k: 3, col: [0.18, 0.19, 0.21] });
+        // 前後両面に equip.webp の「light」本体だけ（0..barY1）を3スライス貼り付け（脚は立体3D脚で二重線を防ぐ）
+        const lm = Mesh();
+        for (const [zz, nz, flip] of [[z0 - 0.18, -1, 0], [z1 + 0.18, 1, 1]]) {
+          const Q = (xa, xb, u0, u1) => flip
+            ? eqQuad(lm, [xb, barY, zz], [xa, barY, zz], [xa, yTop, zz], [xb, yTop, zz], [0, 0, nz], u0, 0, u1, L0.barY1)
+            : eqQuad(lm, [xa, barY, zz], [xb, barY, zz], [xb, yTop, zz], [xa, yTop, zz], [0, 0, nz], u0, 0, u1, L0.barY1);
+          Q(-0.4, capW - 0.4, 0, L0.lCap);
+          Q(capW - 0.4, G.w - capW + 0.4, L0.lCap, L0.rCap);
+          Q(G.w - capW + 0.4, G.w + 0.4, L0.rCap, 1);
+        }
+        addEq(lm, 'light', { glass: 1, a: 1, bright: 0.7, lightUv: 1 });
+        const leg = Mesh();
+        for (const lx of [0.25, G.w - 0.55]) for (const lz of [z0 + 1.0, z1 - 1.4]) boxMesh(leg, lx, G.h - 0.2, lz, lx + 0.3, barY + 0.2, lz + 0.3);
+        add(leg, { k: 3, col: [0.78, 0.80, 0.82] });
+        const gm = Mesh(); boxMesh(gm, capW, barY - 0.05, z0 + 0.5, G.w - capW, barY + 0.05, z1 - 0.5); add(gm, { k: 9, col: [1, 1, 1], lamp: 1 });
+      }
+    } else {
+      { const m = Mesh(), yb = G.subAt(G.heatX, G.heatZ) + 1.5; cylMesh(m, G.heatX, G.heatZ, yb, G.h + 0.5, 0.75); add(m, { k: 3, col: [0.6, 0.64, 0.64], heat: 1 }); }
+      { const m = Mesh(); cylMesh(m, G.heatX, G.heatZ, G.yW - 1.2, G.h + 1.2, 0.85); add(m, { k: 3, col: [0.08, 0.08, 0.09] }); }
+      if (t.filter === 'sump') { const m = Mesh(); boxMesh(m, G.w - 11, G.subAt(G.w - 6, G.d - 4), G.d - 9, G.w - 0.3, G.h - 0.5, G.d - 0.3); add(m, { k: 3, col: [0.06, 0.06, 0.07] }); }
+      else if (t.filter === 'sponge') { const m = Mesh(), x = G.spongeX, z = G.d - 3.2, y0 = G.subAt(x, z); cylMesh(m, x, z, y0, y0 + 9, 2.6); add(m, { k: 3, col: [0.16, 0.16, 0.15] }); const m2 = Mesh(); cylMesh(m2, x, z, y0 + 9, G.yW + 1, 0.5); add(m2, { k: 3, col: [0.7, 0.75, 0.75] }); }
+      else {
+        const x = filterLook(t.filter) === 'canister' ? G.w - 5 : G.outX + 5.5, z = G.d - 1.3, yb = G.subAt(x, z) + 3, m = Mesh();
+        const cn = filterLook(t.filter) === 'canister'; cylMesh(m, x, z, yb, G.h + 1, cn ? 0.45 : 0.7); add(m, { k: 3, col: cn ? [0.72, 0.8, 0.8] : [0.1, 0.1, 0.1] });
+        if (t.filter === 'hang') { const b = Mesh(); boxMesh(b, G.outX - 6, G.h - 13, G.d + 0.4, G.outX + 8, G.h + 2, G.d + 7); add(b, { k: 3, col: [0.22, 0.22, 0.23] }); const q = Mesh(); boxMesh(q, G.outX - 5, G.h - 1.2, G.d - 2.6, G.outX + 5, G.h + 1.6, G.d + 0.4); add(q, { k: 3, col: [0.22, 0.22, 0.23] }); }
+        if (t.filter === 'top') { const b = Mesh(); boxMesh(b, 1, G.h + 0.3, 1, G.w - 1, G.h + 7, G.d - 1); add(b, { k: 3, col: [0.15, 0.15, 0.16] }); }
+      }
+      if (S.gear.air && t.airOn) { const m = Mesh(), y0 = G.subAt(G.airX, G.airZ); cylMesh(m, G.airX, G.airZ, y0, y0 + 1.6, 1.3); add(m, { k: 3, col: [0.55, 0.5, 0.44] }); }
+      if (t.filter !== 'top') {
+        const y = G.h + 5.5, z0 = G.d * 0.36, z1 = G.d * 0.64;
+        const bar = Mesh(); boxMesh(bar, 1.4, y, z0, G.w - 1.4, y + 1.25, z1); add(bar, { k: 3, col: [0.80, 0.82, 0.84] });
+        const cap = Mesh();
+        boxMesh(cap, 0.1, y - 0.15, z0 - 0.2, 1.5, y + 1.4, z1 + 0.2);
+        boxMesh(cap, G.w - 1.5, y - 0.15, z0 - 0.2, G.w - 0.1, y + 1.4, z1 + 0.2);
+        add(cap, { k: 3, col: [0.18, 0.19, 0.21] });
+        const leg = Mesh();
+        for (const lx of [0.35, G.w - 0.65]) for (const lz of [z0 + 1.0, z1 - 1.4]) boxMesh(leg, lx, G.h - 0.2, lz, lx + 0.32, y + 0.2, lz + 0.32);
+        add(leg, { k: 3, col: [0.76, 0.78, 0.80] });
+        const gm = Mesh(); boxMesh(gm, 1.6, y - 0.06, z0 + 0.5, G.w - 1.6, y + 0.02, z1 - 0.5); add(gm, { k: 9, col: [1, 1, 1], lamp: 1 });
+      }
     }
     // 水草（葉の形は plant3d の P3GROW・前景草・モス。この GL に作る）
     const keep = P3.gl; P3.gl = gl;
@@ -14881,11 +15016,13 @@ function frame(ts, dt) {
   if (caus) { gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D_ARRAY, caus); const p = (ts / 1000 / 3.2) % 1 * CAUS.count, i = Math.floor(p); gl.uniform4f(U.uCa, i % CAUS.count, (i + 1) % CAUS.count, p - i, light * 0.55); }
   else gl.uniform4f(U.uCa, 0, 0, 0, 0);
   const heating = t.T < t.set - 0.15 && t.lvl > 0.62 && !(S.elec && S.elec.bal <= 0);
+  if (st.eqTx) { gl.activeTexture(gl.TEXTURE10); gl.bindTexture(gl.TEXTURE_2D, st.eqTx); }
   for (const s of st.S) {
     gl.uniform1i(U.uK, s.k); gl.uniform4f(U.uBox, G.w, G.d, G.yW, s.box ? 1 : 0);
     gl.uniform3fv(U.uCol, s.lamp ? (uvOn(t) ? [0.68, 0.45, 1.0] : [0.4 + light * 0.6, 0.42 + light * 0.58, 0.45 + light * 0.55]).map((v, k) => v * (light > 0.05 ? 1 : room[k])) : s.heat && heating ? [0.66, 0.52, 0.46] : s.col);
     if (s.k === 1 || s.k === 2) { gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, s.k === 1 ? st.woodTx : st.stoneTx); }
     if (s.k === 1) gl.uniform3fv(U.uMean, st.woodMean); if (s.k === 2) { gl.uniform3fv(U.uMean, s.mean); gl.uniform4fv(U.uRect, s.rect); gl.uniform1f(U.uCm, s.cm); }
+    if (s.k === 10) { gl.uniform4fv(U.uRect, s.rect); gl.uniform1f(U.uA, s.a == null ? 1 : s.a); gl.uniform4f(U.uPane, 1, 1, s.bright || 0.35, s.heat && heating ? 0.25 : 0); }
     gl.bindVertexArray(s.vao); gl.drawElements(gl.TRIANGLES, s.n, gl.UNSIGNED_INT, 0); calls++;
   }
   // 1b) 部屋（水槽と台のあとに描くと、かくれるところの計算をしない）。床・かべは焼きつけた光を貼るだけ
@@ -14918,6 +15055,18 @@ function frame(ts, dt) {
   far.sort((a, b) => (b.back ? 1 : 0) - (a.back ? 1 : 0));
   for (const p of far) if (!p.back || backA > 0.01) { if (p.back) gl.depthMask(true); drawPane(p); gl.depthMask(false); }
   gl.depthMask(true);
+  // 3b) 生成AIの半透明ガラス器具・LEDライト前後面（equip.webp）
+  if (st.eqTx && st.eqGlass && st.eqGlass.length) {
+    gl.useProgram(so.p); gl.activeTexture(gl.TEXTURE10); gl.bindTexture(gl.TEXTURE_2D, st.eqTx);
+    gl.depthMask(false); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    for (const s of st.eqGlass) {
+      gl.uniform1i(U.uK, 10); gl.uniform4f(U.uBox, G.w, G.d, G.yW, 0);
+      gl.uniform3fv(U.uCol, s.lightUv && uvOn(t) ? [0.78, 0.62, 1.0] : s.col); gl.uniform4fv(U.uRect, s.rect); gl.uniform1f(U.uA, s.a == null ? 0.95 : s.a);
+      gl.uniform4f(U.uPane, 1, 1, s.bright || 0.4, s.heat && heating ? 0.35 : 0);
+      gl.bindVertexArray(s.vao); gl.drawElements(gl.TRIANGLES, s.n, gl.UNSIGNED_INT, 0); calls++;
+    }
+    gl.depthMask(true);
+  }
   // 4) 魚・エビ・貝（奥から）。泡とえさは、そのあいだに
   const list = [], all = SCENE_EXTRA && SCENE_EXTRA.length ? t.fish.concat(SCENE_EXTRA) : t.fish;
   for (const f of all) {
@@ -15085,7 +15234,7 @@ window.v360auto = function () { V360.cam.auto = !V360.cam.auto; V360.cam.idle = 
 // ============================================================================
 // game.html：セーブ・時計・天気・画面・手入れ・お店・魚の一覧・図鑑・設定・コイン連携・起動
 // ============================================================================
-const GAME_VERSION = 'v0.12.8';
+const GAME_VERSION = 'v0.12.9';
 const GAME_TITLE = 'おてんきアクアリウム';
 const SAVE_KEY = 'aqua_save';
 const ID_KEY = 'aqua_id';
