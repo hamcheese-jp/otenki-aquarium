@@ -1,7 +1,7 @@
 // おてんきアクアリウム ウェブアプリ版のサービスワーカー（おてんきプランターと同じ）
 // いつもは新しいファイルを取りにいき（すぐ新しい版になる）、電波がないときだけ取っておいたものを出す。
 // サーバー（GAS）や天気への問い合わせは取っておかない。
-const CACHE = 'aqua-mxylioke';
+const CACHE = 'aqua-mxym3qxk';
 const FISH = 'aqua-fish';   // 魚の写真（fish/〇〇.json?v=版）。大きいので、版が同じなら取っておいたものを出す（通信をへらす）
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 
