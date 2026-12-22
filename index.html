@@ -8140,111 +8140,123 @@ function drawOutflow(g, t, now) {
 // たてのすじ（水の束）がゆっくりゆれてちらつき、さざ波が速くなりながら下へ流れる。下のほうでふちから水の玉がちぎれる
 function drawWaterfall(g, cx, y0, y1, W, U, flow, now) {
   const fall = y1 - y0, T = now / 1000, px = Math.max(0.35, U * 0.03), ga = g.globalAlpha;
-  const neck = 0.15 + (1 - flow) * 0.35;
-  const hw = v => W / 2 * (1 - neck * Math.pow(v, 1.2));
+  const neck = 0.24 + (1 - flow) * 0.28;
+  const hw = v => W / 2 * (1 - neck * Math.pow(v, 1.35) + Math.sin(T * 5.2 + v * 9.0) * 0.025 * v);
   const sway = v => (Math.sin(T * 1.9 + v * 2.2) * 0.022 + Math.sin(T * 0.7 + 1.3) * 0.015) * U * v;
   const N = 8, at = (u, v) => cx + sway(v) + (u * 2 - 1) * hw(v);   // u：左0〜右1、v：上0〜下1
   const line = (u, wob, ph) => { g.beginPath(); for (let i = 0; i <= N; i++) { const v = i / N, X = at(u, v) + Math.sin(T * 5.3 + v * 7 + ph) * wob * v * U, Y = y0 + fall * v; if (i) g.lineTo(X, Y); else g.moveTo(X, Y); } };
   const sheet = () => { g.beginPath(); for (let i = 0; i <= N; i++) g.lineTo(at(0, i / N), y0 + fall * i / N); for (let i = N; i >= 0; i--) g.lineTo(at(1, i / N), y0 + fall * i / N); g.closePath(); };
-  // 膜：うしろの景色が少し暗くゆがんで見える（屈折）。上のふちと下は明るい
+  // 膜：澄んだガラスのような透明感＋うしろの景色がわずかにゆがむ屈折感（白っぽく塗りつぶさない）
   sheet();
   const vg = g.createLinearGradient(0, y0, 0, y1);
-  vg.addColorStop(0, `rgba(215,236,240,${0.34 * flow})`); vg.addColorStop(0.14, `rgba(40,70,80,${0.13 * flow})`);
-  vg.addColorStop(0.6, `rgba(120,160,170,${0.09 * flow})`); vg.addColorStop(1, `rgba(225,242,246,${0.32 * flow})`);
+  vg.addColorStop(0, `rgba(225,244,248,${0.30 * flow})`); vg.addColorStop(0.18, `rgba(120,168,180,${0.10 * flow})`);
+  vg.addColorStop(0.62, `rgba(170,210,220,${0.08 * flow})`); vg.addColorStop(1, `rgba(232,248,252,${0.26 * flow})`);
   g.fillStyle = vg; g.fill();
   g.save(); sheet(); g.clip();
-  // たてのすじ（水の束）：上のふちの近くはなめらかなガラスのよう。下へ行くほどすじがはっきりして、くねる
-  const sg = (c, a) => { const gr = g.createLinearGradient(0, y0, 0, y1); gr.addColorStop(0, `rgba(${c},0)`); gr.addColorStop(0.22, `rgba(${c},${a * 0.5})`); gr.addColorStop(0.7, `rgba(${c},${a})`); gr.addColorStop(1, `rgba(${c},${a * 0.7})`); return gr; };
-  const bri = sg('255,255,255', 0.34 * flow), drk = sg('10,30,40', 0.2 * flow);
-  const n = clamp(Math.round(W / (U * 0.26)), 7, 24), r = rng32(41);
-  let u = r() * 0.6 / n;
+  // たてのすじ（水の束）：うねる細い光の筋と暗い屈折すじで立体的な水のカーテンに
+  const sg = (c, a) => { const gr = g.createLinearGradient(0, y0, 0, y1); gr.addColorStop(0, `rgba(${c},${a * 0.25})`); gr.addColorStop(0.28, `rgba(${c},${a * 0.8})`); gr.addColorStop(0.75, `rgba(${c},${a})`); gr.addColorStop(1, `rgba(${c},${a * 0.55})`); return gr; };
+  const bri = sg('242,252,255', 0.44 * flow), drk = sg('14,38,48', 0.22 * flow);
+  const n = clamp(Math.round(W / (U * 0.22)), 9, 28), r = rng32(41);
+  let u = r() * 0.5 / n;
   for (let i = 0; i < n && u < 1; i++) {
-    const br = r() < 0.62, ph = r() * 6.28, fl = 0.55 + 0.45 * Math.sin(T * (6 + r() * 10) + ph), wd = 0.02 + r() * 0.08, wob = 0.03 + r() * 0.06, sp = 0.5 + r() * 0.8;
-    line(u + Math.sin(T * (0.4 + r() * 0.6) + ph) * 0.015, wob, ph);
-    g.lineWidth = Math.max(px, U * wd); g.globalAlpha = ga * (br ? fl * (0.4 + r() * 0.6) : 0.5 + r() * 0.5); g.strokeStyle = br ? bri : drk;
+    const br = r() < 0.65, ph = r() * 6.28, fl = 0.5 + 0.5 * Math.sin(T * (6.5 + r() * 11) + ph), wd = 0.018 + r() * 0.055, wob = 0.025 + r() * 0.05, sp = 0.45 + r() * 0.75;
+    line(u + Math.sin(T * (0.45 + r() * 0.65) + ph) * 0.018, wob, ph);
+    g.lineWidth = Math.max(px, U * wd); g.globalAlpha = ga * (br ? fl * (0.45 + r() * 0.55) : 0.4 + r() * 0.5); g.strokeStyle = br ? bri : drk;
     g.stroke();
     u += sp / n;
   }
   g.globalAlpha = ga;
-  // さざ波：短く弓なりの光が、速くなりながら下へ流れる（はばいっぱいの線にしない）
-  if (fall > U * 0.5) {
+  // 落下しながら加速して流下する、細くきらめく水面のゆらぎ
+  if (fall > U * 0.35) {
     const wr = rng32(47);
-    for (let j = 0; j < 9; j++) {
-      const p = (T * (1.6 + wr() * 1.2) + wr()) % 1, v = 0.18 + 0.82 * p * p, uc = 0.1 + wr() * 0.8, uw = 0.08 + wr() * 0.18, a = Math.sin(p * Math.PI) * flow * (0.12 + wr() * 0.16);
-      const Y = y0 + fall * v, bow = U * (0.04 + 0.06 * v);
+    for (let j = 0; j < 11; j++) {
+      const p = (T * (1.8 + wr() * 1.4) + wr()) % 1, v = 0.12 + 0.88 * p * p, uc = 0.08 + wr() * 0.84, uw = 0.05 + wr() * 0.14, a = Math.sin(p * Math.PI) * flow * (0.16 + wr() * 0.2);
+      const Y = y0 + fall * v, bow = U * (0.03 + 0.05 * v);
       g.beginPath();
       for (let i = 0; i <= 4; i++) { const k = i / 4, uu = clamp(uc + (k - 0.5) * uw * 2, 0, 1); const X = at(uu, v), YY = Y - Math.sin(k * Math.PI) * bow; if (i) g.lineTo(X, YY); else g.moveTo(X, YY); }
-      g.lineWidth = Math.max(px, U * 0.04); g.strokeStyle = `rgba(255,255,255,${a})`; g.stroke();
+      g.lineWidth = Math.max(px, U * 0.032); g.strokeStyle = `rgba(248,255,255,${a})`; g.stroke();
     }
   }
   g.restore();
-  // ふち：外は明るく、すぐ内側は暗い
+  // ふち：表面張力で丸く光る外縁とすぐ内側の屈折かげ
   for (const sd of [0, 1]) {
-    line(sd, 0.02, sd * 3); g.lineWidth = Math.max(px, U * 0.1); g.strokeStyle = `rgba(245,252,255,${0.5 * flow})`; g.stroke();
-    line(sd ? 0.95 : 0.05, 0.02, sd * 3); g.lineWidth = Math.max(px, U * 0.06); g.strokeStyle = `rgba(10,30,40,${0.16 * flow})`; g.stroke();
+    line(sd, 0.018, sd * 3); g.lineWidth = Math.max(px, U * 0.09); g.strokeStyle = `rgba(248,255,255,${0.56 * flow})`; g.stroke();
+    line(sd ? 0.94 : 0.06, 0.018, sd * 3); g.lineWidth = Math.max(px, U * 0.05); g.strokeStyle = `rgba(12,34,44,${0.18 * flow})`; g.stroke();
   }
-  // 受け皿のふちで水が丸くもり上がって光る
+  // 受け皿のふちで水が丸くもり上がって光る（リップハイライト）
   const lg = g.createLinearGradient(cx - W / 2, 0, cx + W / 2, 0);
-  lg.addColorStop(0, 'rgba(255,255,255,0)'); lg.addColorStop(0.12, `rgba(255,255,255,${0.6 * flow})`); lg.addColorStop(0.5, `rgba(255,255,255,${0.3 * flow})`);
-  lg.addColorStop(0.88, `rgba(255,255,255,${0.6 * flow})`); lg.addColorStop(1, 'rgba(255,255,255,0)');
+  lg.addColorStop(0, 'rgba(255,255,255,0)'); lg.addColorStop(0.14, `rgba(255,255,255,${0.66 * flow})`); lg.addColorStop(0.5, `rgba(240,252,255,${0.38 * flow})`);
+  lg.addColorStop(0.86, `rgba(255,255,255,${0.66 * flow})`); lg.addColorStop(1, 'rgba(255,255,255,0)');
   g.fillStyle = lg; g.fillRect(cx - W / 2, y0 - U * 0.05, W, Math.max(px, U * 0.1));
   // 下のほうで、ふちから水の玉がちぎれて落ちる
-  if (fall > U * 0.8) {
+  if (fall > U * 0.65) {
     const dr = rng32(53);
     for (let i = 0; i < 8; i++) {
-      const sd = i % 2, p = (T * (1.6 + dr() * 1.2) + dr()) % 1, v = 0.45 + 0.55 * p * p, o = 0.05 + dr() * 0.12, rr = 0.025 + dr() * 0.03;
-      g.fillStyle = `rgba(240,250,255,${0.55 * (1 - p * 0.5) * flow})`;
+      const sd = i % 2, p = (T * (1.7 + dr() * 1.2) + dr()) % 1, v = 0.4 + 0.6 * p * p, o = 0.04 + dr() * 0.11, rr = 0.024 + dr() * 0.028;
+      g.fillStyle = `rgba(242,252,255,${0.62 * (1 - p * 0.45) * flow})`;
       g.beginPath(); g.arc(at(sd, v) + (sd ? 1 : -1) * U * o * p, y0 + fall * v, Math.max(px, U * rr), 0, 6.283); g.fill();
     }
   }
-  // 落ちたところ：白くあわだつ（小さな泡がうまれて外へ流れ、はじける）・波紋・小さなしぶき
-  const e = flow * clamp(0.45 + fall / U * 0.2, 0.45, 1);
-  g.save(); g.translate(cx, y1 + U * 0.06); g.scale(1, U * 0.32 / (W * 0.62));
+  // 落ちたところ：白べた塗りをやめ、つやのある小泡のクラスター・繊細な波紋・放物線の水しぶき
+  const e = flow * clamp(0.55 + fall / U * 0.22, 0.55, 1.1);
+  g.save(); g.translate(cx, y1 + U * 0.02); g.scale(1, U * 0.24 / (W * 0.62));
   const rg = g.createRadialGradient(0, 0, 0, 0, 0, W * 0.62);
-  rg.addColorStop(0, `rgba(250,255,255,${0.45 * e})`); rg.addColorStop(0.5, `rgba(240,250,252,${0.2 * e})`); rg.addColorStop(1, 'rgba(240,250,252,0)');
+  rg.addColorStop(0, `rgba(248,255,255,${0.44 * e})`); rg.addColorStop(0.5, `rgba(232,248,252,${0.18 * e})`); rg.addColorStop(1, 'rgba(232,248,252,0)');
   g.fillStyle = rg; g.beginPath(); g.arc(0, 0, W * 0.62, 0, 6.283); g.fill();
   g.restore();
   for (let j = 0; j < 3; j++) {
-    const p = (T * 0.9 + j / 3) % 1;
-    g.strokeStyle = `rgba(230,245,250,${0.22 * (1 - p) * e})`; g.lineWidth = Math.max(px, U * 0.04);
-    g.beginPath(); g.ellipse(cx, y1 + U * 0.02, W * (0.55 + p * 1.1), U * (0.08 + p * 0.12), 0, 0, 6.283); g.stroke();
+    const p = (T * 0.85 + j / 3) % 1;
+    g.strokeStyle = `rgba(235,250,255,${0.26 * (1 - p) * e})`; g.lineWidth = Math.max(px * 0.9, U * 0.032);
+    g.beginPath(); g.ellipse(cx, y1 + U * 0.02, W * (0.50 + p * 1.15), U * (0.06 + p * 0.11), 0, 0, 6.283); g.stroke();
   }
-  const fr = rng32(77);
-  for (let i = 0; i < 40; i++) {
-    const p = (T * (0.45 + fr() * 0.9) + fr()) % 1, dir = fr() * 2 - 1, k = 0.6 + fr() * 0.4, jy = fr() - 0.35, rr = U * (0.03 + fr() * 0.09) * (0.7 + p * 0.5);
-    const X = cx + dir * W * (0.12 + 0.75 * p) * k, Y = y1 + jy * U * 0.32 + p * U * 0.05, a = e * (1 - p) * Math.min(1, p / 0.08);
-    g.beginPath(); g.arc(X, Y, Math.max(px, rr), 0, 6.283);
-    g.fillStyle = `rgba(255,255,255,${0.16 * a})`; g.fill();
-    g.strokeStyle = `rgba(255,255,255,${0.55 * a})`; g.lineWidth = Math.max(px * 0.8, rr * 0.3); g.stroke();
+  const sprF = bubSprite(12), fr = rng32(77);
+  for (let i = 0; i < 46; i++) {
+    const p = (T * (0.5 + fr() * 0.95) + fr()) % 1, dir = fr() * 2 - 1, spread = Math.pow(fr(), 0.72), jy = (fr() - 0.45);
+    const rr = Math.max(0.7, U * (0.032 + fr() * 0.082) * (0.85 + p * 0.35)), a = e * (1 - p * p) * Math.min(1, p / 0.08) * 0.88;
+    const X = cx + dir * W * (0.06 + 0.62 * spread + 0.28 * p), Y = y1 + jy * U * 0.24 + p * U * 0.04;
+    if (a < 0.03) continue;
+    g.globalAlpha = ga * a;
+    g.drawImage(sprF, X - rr, Y - rr, rr * 2, rr * 2);
   }
+  g.globalAlpha = ga;
   const sr = rng32(91);
-  for (let i = 0; i < 7; i++) {
-    const p = (T * (1.8 + sr()) + sr()) % 1, dir = sr() * 2 - 1, hgt = U * (0.15 + sr() * 0.35) * e;
-    g.fillStyle = `rgba(245,252,255,${0.6 * (1 - p) * e})`;
-    g.beginPath(); g.arc(cx + dir * W * 0.45 + dir * U * 0.4 * p, y1 - Math.sin(p * Math.PI) * hgt, Math.max(px, U * 0.028), 0, 6.283); g.fill();
+  for (let i = 0; i < 11; i++) {
+    const p = (T * (1.9 + sr() * 1.1) + sr()) % 1, dir = sr() * 2 - 1, hgt = U * (0.16 + sr() * 0.42) * e;
+    const rr = Math.max(px, U * (0.022 + sr() * 0.026));
+    g.fillStyle = `rgba(248,254,255,${0.76 * (1 - p) * e})`;
+    g.beginPath(); g.arc(cx + dir * W * (0.24 + 0.24 * sr()) + dir * U * 0.48 * p, y1 - Math.sin(p * Math.PI) * hgt, rr, 0, 6.283); g.fill();
   }
 }
-// 落ちた水が水の中へまきこむ白い泡の柱（水の中なので、魚や水草と同じく奥から順に描く）
+// 落ちた水が水の中へまきこむ、つやのある微細気泡のうず（ぼやけた白い雲をやめてリアルな泡粒に）
 function drawOutflowUnder(g, t, now) {
   if (t.filter !== 'hang' && t.filter !== 'top') return;
   const lip = G.proj(G.outX, G.h + 0.2, G.outZ + 0.8, true), surf = G.proj(G.outX, G.yW, G.outZ);
   const U = G.ppc * lip.s, W = (t.filter === 'top' ? 6 : 4.5) * U, flow = clamp(1 - t.dirt / 220, 0.15, 1);
   const fallCm = Math.max(0, (surf.Y - lip.Y) / U), T = now / 1000, x = lip.X, y = surf.Y;
-  const D = U * clamp(1.2 + fallCm * 0.7, 1.2, 6) * (0.6 + 0.4 * flow), k = 0.3 * flow * clamp(0.4 + fallCm * 0.25, 0.4, 1);
-  const blob = (X, Y, rx, ry, a) => {
-    if (a < 0.004 || rx < 0.3) return;
-    g.save(); g.translate(X, Y); g.scale(1, ry / rx);
-    const rg = g.createRadialGradient(0, 0, 0, 0, 0, rx);
-    rg.addColorStop(0, `rgba(232,246,250,${a})`); rg.addColorStop(0.55, `rgba(225,242,246,${a * 0.45})`); rg.addColorStop(1, 'rgba(225,242,246,0)');
-    g.fillStyle = rg; g.beginPath(); g.arc(0, 0, rx, 0, 6.283); g.fill(); g.restore();
-  };
-  blob(x, y + D * 0.12, W * 0.62, D * 0.42, k * 0.8);
-  const r = rng32(63);
-  for (let i = 0; i < 14; i++) {   // うずを巻きながら下へおしこまれて、うすれる白いかたまり
-    const p = (T * (0.7 + r() * 0.6) + r()) % 1, ox = r() - 0.5, sz = 0.7 + r() * 0.6, ph = r() * 6.28;
-    const X = x + ox * W * (0.5 + p * 0.9) + Math.sin(T * 3 + ph) * U * 0.12, rx = W * (0.14 + 0.2 * p) * sz;
-    blob(X, y + D * Math.pow(p, 0.8), rx, rx * 0.8, k * 0.55 * Math.pow(1 - p, 1.5) * Math.min(1, p / 0.1));
+  const D = U * clamp(1.8 + fallCm * 1.0, 2.0, 7.6) * (0.65 + 0.35 * flow), k = 0.26 * flow * clamp(0.45 + fallCm * 0.28, 0.45, 1);
+  // ほんのりとした光の屈折ベール（ごくうすく）
+  g.save(); g.translate(x, y + D * 0.18); g.scale(1, (D * 0.42) / (W * 0.52));
+  const rg = g.createRadialGradient(0, 0, 0, 0, 0, W * 0.52);
+  rg.addColorStop(0, `rgba(232,248,255,${k * 0.65})`); rg.addColorStop(1, 'rgba(225,244,250,0)');
+  g.fillStyle = rg; g.beginPath(); g.arc(0, 0, W * 0.52, 0, 6.283); g.fill();
+  g.restore();
+  // 水流にまきこまれて沈み、横へひろがりながらゆっくり浮き上がる微細な泡（48粒）
+  const spr = bubSprite(12), r = rng32(63), ga = g.globalAlpha;
+  for (let i = 0; i < 48; i++) {
+    const p = (T * (0.58 + r() * 0.72) + r()) % 1;
+    const ox = (r() - 0.5), dp = 0.32 + r() * 0.68, ph = r() * 6.28;
+    // 最初はまっすぐ下へ勢いよく、後半は減速して浮き上がる放物線カーブ
+    const depth = D * dp * Math.sin(Math.min(1, p * 1.15) * Math.PI * 0.78);
+    const spread = W * (0.40 + p * 0.96);
+    const X = x + ox * spread + Math.sin(T * (3.2 + r() * 2) + ph) * U * 0.11;
+    const Y = y + depth + U * 0.08;
+    const rr = Math.max(0.75, U * (0.032 + r() * 0.075) * (0.9 + 0.2 * (1 - p)));
+    const a = flow * Math.pow(1 - p, 0.95) * Math.min(1, p / 0.08) * (0.58 + r() * 0.38);
+    if (a < 0.03) continue;
+    g.globalAlpha = ga * a;
+    g.drawImage(spr, X - rr, Y - rr, rr * 2, rr * 2);
   }
+  g.globalAlpha = ga;
 }
 function drawThermometer(g, t) {
   // 前のガラスの内側、左はしに吸盤で貼ったガラスの棒温度計（本当の水温）：白いめもりの板・数字・赤い液・下の玉
@@ -9268,11 +9280,10 @@ function drawBubbles(g, list, now, light) {
     const r = b.r * G.ppc * q.s;
     { const X = q.X * T.a + q.Y * T.c + T.e, Y = q.X * T.b + q.Y * T.d + T.f, e = r * K * 1.6 + 3; if (X + e < 0 || X - e > cw || Y + e < 0 || Y - e > ch) continue; }   // 画面の外の泡は描かない
     const rp = r * K;   // 画面の画素で
-    if (rp < 1.1) {   // とても小さい泡は光の点
-      const s2 = Math.max(0.9, rp * 2) / K, s3 = s2 + 1.2 / K;
-      g.fillStyle = `rgba(20,36,42,${ga * 0.3})`; g.fillRect(q.X - s3 / 2, q.Y - s3 / 2, s3, s3);   // ふちのうすいかげ（明るい背景でも見える）
-      g.fillStyle = `rgba(228,242,250,${ga * 0.75 * Math.min(1, 0.35 + rp * 0.6)})`;
-      g.fillRect(q.X - s2 / 2, q.Y - s2 / 2, s2, s2);
+    if (rp < 1.1) {   // とても小さい泡も四角い点にせず、つやのある丸い泡粒に
+      const spr = bubSprite(12), rr = Math.max(0.85, rp * 1.15) / K;
+      g.globalAlpha = ga * clamp(0.45 + rp * 0.5, 0.45, 0.95);
+      g.drawImage(spr, q.X - rr, q.Y - rr, rr * 2, rr * 2);
       continue;
     }
     const spr = bubSprite(rp < 4 ? 12 : rp < 12 ? 32 : rp < 30 ? 64 : 128), rr = r * spr.width / (spr.width - 2);
@@ -9314,7 +9325,7 @@ function drawRays(g, t, now, light) {
   g.restore();
 }
 function drawSurface(g, t, now, light, M, wf, wb) {
-  // 水面の裏：下から見ると鏡（全反射）。中の魚や水草がさかさまにゆれて映る。奥ほど明るく映る
+  // 水面の裏：下から見ると鏡（全反射）。横じまや硬い水平線が出ないよう、なめらかに奥へフェードさせる
   const T = now / 1000;
   const p0 = G.proj(0, G.yW, 0), p1 = G.proj(G.w, G.yW, 0), p2 = G.proj(G.w, G.yW, G.d), p3 = G.proj(0, G.yW, G.d);
   const bandH = p3.Y - p0.Y;
@@ -9323,39 +9334,48 @@ function drawSurface(g, t, now, light, M, wf, wb) {
   g.beginPath(); g.moveTo(p0.X, p0.Y); g.lineTo(p1.X, p1.Y); g.lineTo(p2.X, p2.Y); g.lineTo(p3.X, p3.Y); g.closePath();
   g.clip();
   const tone = waterTone(t);
-  g.fillStyle = 'rgba(' + (tone[0] * 0.25) + ',' + (tone[1] * 0.3) + ',' + (tone[2] * 0.3) + ',0.9)';
+  // なめらかな透明グラデーション（下端で急に切れる横線をなくす）
+  const base = g.createLinearGradient(0, p0.Y, 0, p3.Y);
+  base.addColorStop(0, `rgba(${tone[0] * 0.28},${tone[1] * 0.36},${tone[2] * 0.38},${0.34 + light * 0.16})`);
+  base.addColorStop(0.45, `rgba(${tone[0] * 0.26},${tone[1] * 0.34},${tone[2] * 0.36},${0.16 + light * 0.08})`);
+  base.addColorStop(1, `rgba(${tone[0] * 0.22},${tone[1] * 0.30},${tone[2] * 0.32},0)`);
+  g.fillStyle = base;
   g.fillRect(G.TX0, p0.Y, G.TW, bandH);
+  // 鏡の映りこみ（細かい帯で横じまを出さず、奥 p3.Y に向けて alpha を 0 へフェード）
   const srcTop = p3.Y * M.d + M.f;
   const H = bandH * M.d;
   g.setTransform(1, 0, 0, 1, 0, 0);
-  const strips = Math.max(6, Math.min(48, Math.round(H / 1.5)));
-  const x0 = p0.X * M.a + M.e, x1 = p1.X * M.a + M.e;
-  const sn = snapCanvas(g.canvas, x0, srcTop, x1 - x0, H * 2.2 + H * 2.2 / strips + 1, 'surf');
+  const strips = Math.max(12, Math.min(72, Math.round(H)));
+  const x0 = p0.X * M.a + M.e, x1 = p1.X * M.a + M.e, xW = x1 - x0;
+  const sn = snapCanvas(g.canvas, x0, srcTop, xW, H * 1.9 + H * 1.9 / strips + 1, 'surf');
   for (let i = 0; sn && i < strips; i++) {
-    const k = i / strips;
-    const dy = p0.Y * M.d + M.f + H * k;
-    const sy = srcTop + H * (1 - k) * 2.2;
-    const off = (Math.sin(T * 1.3 + k * 11) * 2.2 + Math.sin(T * 2.9 + k * 23) * 1.0) * M.a;
-    g.globalAlpha = 0.55 + 0.4 * k;
-    try { g.drawImage(sn.c, x0 - sn.x, sy - sn.y, x1 - x0, H * 2.2 / strips + 1, x0 + off, dy, x1 - x0, H / strips + 1); } catch (e) {}
+    const k = i / strips, fade = Math.pow(1 - k, 1.35);
+    const dy = p0.Y * M.d + M.f + H * k, dh = H / strips + 0.35;
+    const sy = srcTop + H * (1 - k) * 1.9;
+    const off = (Math.sin(T * 1.3 + k * 7.5) * 1.1 + Math.sin(T * 2.6 + k * 15) * 0.45) * M.a;
+    g.globalAlpha = 0.38 * fade * (0.65 + 0.35 * light);
+    if (g.globalAlpha < 0.01) continue;
+    try { g.drawImage(sn.c, x0 - sn.x, sy - sn.y, xW, H * 1.9 / strips + 0.5, x0 + off - 2 * M.a, dy, xW + 4 * M.a, dh); } catch (e) {}
   }
   g.setTransform(M);
   g.globalAlpha = 1;
-  // ライトのゆらめき（水面のでこぼこが光る）
+  // ライトのゆらめき（横の直線にせず、水面でゆるやかに流れる光の網）
   const cp = causticPair(now);
   if (cp && light > 0.05) {
     g.globalCompositeOperation = 'lighter';
     for (const [img, k] of [[cp.a, 1 - cp.k], [cp.b, cp.k]]) {
       const pat = g.createPattern(img, 'repeat');
-      pat.setTransform(new DOMMatrix([6 * G.ppc / CAUS.N, 0, 0, bandH / CAUS.N * 1.2, G.TX0 + T * 3, p0.Y]));
-      g.fillStyle = pat; g.globalAlpha = light * k * 0.07;
+      pat.setTransform(new DOMMatrix([7.5 * G.ppc / CAUS.N, 0, 0, bandH / CAUS.N * 1.15, G.TX0 + T * 2.4, p0.Y]));
+      g.fillStyle = pat; g.globalAlpha = light * k * 0.085;
       g.fillRect(G.TX0, p0.Y, G.TW, bandH);
     }
     g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
   }
-  // 奥ほど鏡が明るい（フレネル）
+  // 手前上部のほのかなツヤ（フレネル）
   const sh = g.createLinearGradient(0, p0.Y, 0, p3.Y);
-  sh.addColorStop(0, 'rgba(220,240,245,0.02)'); sh.addColorStop(1, 'rgba(220,240,245,' + (0.06 + light * 0.1) + ')');
+  sh.addColorStop(0, `rgba(226,246,250,${0.08 + light * 0.14})`);
+  sh.addColorStop(0.55, `rgba(220,242,248,${0.02 + light * 0.03})`);
+  sh.addColorStop(1, 'rgba(220,242,248,0)');
   g.fillStyle = sh; g.fillRect(G.TX0, p0.Y, G.TW, bandH);
   for (const p of FOOD) {
     if (p.state !== 'float') continue;
@@ -9366,17 +9386,21 @@ function drawSurface(g, t, now, light, M, wf, wb) {
   for (const r of RIPPLES) {
     const q = G.proj(r.x, G.yW, r.z);
     const rad = (r.small ? 1.2 : 3.5) * r.t * G.ppc;
-    g.strokeStyle = 'rgba(255,255,255,' + ((1 - r.t / 1.6) * 0.4) + ')'; g.lineWidth = 0.6;
+    g.strokeStyle = 'rgba(240,252,255,' + ((1 - r.t / 1.6) * 0.34) + ')'; g.lineWidth = 0.6;
     g.beginPath(); g.ellipse(q.X, q.Y, rad, rad * bandH / (G.d * G.ppc) * 0.9, 0, 0, Math.PI * 2); g.stroke();
   }
   g.restore();
-  // 前のふちの水面（メニスカス）：細く光る線と、その下の暗い線
-  g.strokeStyle = 'rgba(255,255,255,' + (0.3 + light * 0.35) + ')'; g.lineWidth = 0.8;
+  // 前のふちの水面（メニスカス）：硬い黒線・二重線をやめ、やわらかな光のゆらぎとごく薄い影グラデーションに
+  const mg = g.createLinearGradient(0, wf, 0, wf + 4.5);
+  mg.addColorStop(0, `rgba(10,36,42,${0.14})`); mg.addColorStop(1, 'rgba(10,36,42,0)');
+  g.fillStyle = mg; g.fillRect(G.TX0 + 1, wf, G.TW - 2, 4.5);
+  g.strokeStyle = `rgba(228,250,252,${0.26 + light * 0.26})`; g.lineWidth = 1.05;
   g.beginPath();
-  for (let x = G.TX0; x <= G.TX0 + G.TW; x += 4) { const y = wf + Math.sin(x / 13 + T * 2) * 0.35; if (x === G.TX0) g.moveTo(x, y); else g.lineTo(x, y); }
+  for (let x = G.TX0; x <= G.TX0 + G.TW; x += 6) {
+    const y = wf + Math.sin(x / 18 + T * 1.9) * 0.45 + Math.sin(x / 43 - T * 1.1) * 0.25;
+    if (x === G.TX0) g.moveTo(x, y); else g.lineTo(x, y);
+  }
   g.stroke();
-  g.strokeStyle = 'rgba(0,0,0,0.3)'; g.lineWidth = 0.7;
-  g.beginPath(); g.moveTo(G.TX0, wf + 1.3); g.lineTo(G.TX0 + G.TW, wf + 1.3); g.stroke();
 }
 
 function drawNest(g, t, now) {
@@ -9424,11 +9448,6 @@ function drawGlass(g, t, now, light, RL, M, wf) {
       g.fillStyle = 'rgba(255,255,255,0.6)'; g.beginPath(); g.arc(x - rad * 0.3, y - rad * 0.3, rad * 0.3, 0, Math.PI * 2); g.fill();
     }
   }
-  // 水面と前ガラスの接点（メニスカスの細い光の帯）
-  g.fillStyle = `rgba(232,252,250,${0.28 + light * 0.24})`;
-  g.fillRect(G.TX0 + 1, wf - 0.8, G.TW - 2, 1.3);
-  g.fillStyle = 'rgba(14,42,46,0.20)';
-  g.fillRect(G.TX0 + 1, wf + 0.5, G.TW - 2, 1.0);
   // 横のガラスの内側に、中が映る（全反射）
   for (const side of [0, 1]) {
     const x = side ? G.w : 0;
@@ -14433,11 +14452,15 @@ precision mediump float; in vec4 vC; in float vR; uniform vec4 uFog; out vec4 o;
 void main() {
   vec2 q = gl_PointCoord * 2.0 - 1.0; float d = length(q); if (d > 1.0) discard;
   float a; vec3 c;
-  if (vC.a < 0.0) {   // 泡：ふちが光り、まん中はすきとおる。上に光の点
-    float k = clamp(vR / 6.0, 0.0, 1.0), rim = smoothstep(0.62, 0.95, d) * smoothstep(1.0, 0.9, d);
-    float hl = smoothstep(0.32, 0.0, length(q - vec2(-0.3, -0.35)));
-    a = mix(0.7, rim * 0.75 + 0.06, k) + hl * 0.8; c = vec3(0.92, 0.98, 1.0);
-    a *= smoothstep(1.0, 0.85, d) * -vC.a;
+  if (vC.a < 0.0) {   // 泡：細い暗い屈折のふち＋光る全反射リング＋左上のハイライト＋右下の三日月
+    float e1 = (d - 0.96) / 0.05, e2 = (d - 0.70) / 0.14;
+    float rim = smoothstep(0.56, 0.90, d) * (1.0 - smoothstep(0.93, 1.0, d) * 0.55);
+    float edgeDark = exp(-(e1 * e1)) * 0.60;
+    float hl = smoothstep(0.30, 0.0, length(q - vec2(-0.34, -0.36)));
+    float cres = exp(-(e2 * e2)) * smoothstep(0.25, 0.95, q.y) * 0.45;
+    float aw = clamp(0.08 + rim * 0.68 + cres + hl * 0.95, 0.0, 1.0);
+    a = clamp(aw + edgeDark * (1.0 - aw), 0.0, 1.0) * smoothstep(1.0, 0.88, d) * -vC.a;
+    c = mix(vec3(0.08, 0.20, 0.26), vec3(0.94, 0.99, 1.0), aw / max(aw + edgeDark * (1.0 - aw), 0.001));
   } else { a = vC.a * smoothstep(1.0, 0.7, d); c = vC.rgb * (0.75 + 0.35 * (1.0 - d)); }
   c = mix(c, uFog.rgb, uFog.a * 0.5); o = vec4(c * a, a);
 }`;
@@ -15401,7 +15424,7 @@ window.v360auto = function () { V360.cam.auto = !V360.cam.auto; V360.cam.idle = 
 // ============================================================================
 // game.html：セーブ・時計・天気・画面・手入れ・お店・魚の一覧・図鑑・設定・コイン連携・起動
 // ============================================================================
-const GAME_VERSION = 'v0.12.11';
+const GAME_VERSION = 'v0.12.12';
 const GAME_TITLE = 'おてんきアクアリウム';
 const SAVE_KEY = 'aqua_save';
 const ID_KEY = 'aqua_id';
