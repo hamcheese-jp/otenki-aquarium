@@ -9503,16 +9503,16 @@ function drawSurface(g, t, now, light, M, wf, wb) {
   const topY = Math.min(p0.Y, p3.Y), botY = Math.max(p0.Y, p3.Y), bandH = botY - topY, fromAbove = p3.Y <= p0.Y;
   const hasFall = t.filter === 'hang' || t.filter === 'top', fx = hasFall ? G.proj(G.outX, G.yW, G.outZ).X : -1e5;
   const waveY = (X, k) => {
-    const dip = hasFall ? Math.exp(-(((X - fx) / (G.ppc * 5.2)) ** 2)) * G.ppc * 0.22 * (1 - k * 0.35) : 0;
-    return Math.sin(X / 17 + T * 2.1) * 0.85 + Math.sin(X / 39 - T * 1.25) * 0.52 + Math.cos(X / 9.5 + T * 3.1) * 0.26 + dip;
+    const dip = hasFall ? Math.exp(-(((X - fx) / (G.ppc * 4.8)) ** 2)) * G.ppc * 0.09 * (1 - k * 0.35) : 0;
+    return Math.sin(X / 20 + T * 1.15) * 0.30 + Math.sin(X / 44 - T * 0.78) * 0.18 + Math.cos(X / 11 + T * 1.65) * 0.09 + dip;
   };
   const tone = waterTone(t);
   if (bandH >= 1) {
     g.save();
     g.beginPath();
     const steps = 28;
-    for (let i = 0; i <= steps; i++) { const X = lerp(p3.X, p2.X, i / steps); const Y = lerp(p3.Y, p2.Y, i / steps) + waveY(X, 0) * 0.45; i ? g.lineTo(X, Y) : g.moveTo(X, Y); }
-    for (let i = steps; i >= 0; i--) { const X = lerp(p0.X, p1.X, i / steps); const Y = lerp(p0.Y, p1.Y, i / steps) + waveY(X, 1) * 0.85; g.lineTo(X, Y); }
+    for (let i = 0; i <= steps; i++) { const X = lerp(p3.X, p2.X, i / steps); const Y = lerp(p3.Y, p2.Y, i / steps) + waveY(X, 0) * 0.30; i ? g.lineTo(X, Y) : g.moveTo(X, Y); }
+    for (let i = steps; i >= 0; i--) { const X = lerp(p0.X, p1.X, i / steps); const Y = lerp(p0.Y, p1.Y, i / steps) + waveY(X, 1) * 0.55; g.lineTo(X, Y); }
     g.closePath();
     g.clip();
     if (fromAbove) {
@@ -9536,10 +9536,10 @@ function drawSurface(g, t, now, light, M, wf, wb) {
       // 頭上LEDがさざ波で細かく砕けて映るハイライト群（真っ直ぐな白い帯にしない）
       if (light > 0.05) {
         for (let i = 0; i < 18; i++) {
-          const u = (i + 0.5) / 18, sx = G.TX0 + G.TW * (0.06 + u * 0.88) + Math.sin(T * 2.2 + i * 1.7) * 5;
-          const sy = topY + bandH * (0.28 + 0.36 * (0.5 + 0.5 * Math.sin(T * 2.7 + i * 2.3)));
-          const sw = G.TW * (0.022 + 0.018 * Math.sin(T * 3.1 + i)), sh = Math.max(1.2, bandH * (0.09 + 0.06 * Math.cos(T * 3.7 + i * 1.3)));
-          g.fillStyle = `rgba(246,254,255,${(0.14 + 0.18 * (0.5 + 0.5 * Math.sin(T * 4.2 + i * 3.1))) * light})`;
+          const u = (i + 0.5) / 18, sx = G.TX0 + G.TW * (0.06 + u * 0.88) + Math.sin(T * 1.1 + i * 1.7) * 2.2;
+          const sy = topY + bandH * (0.32 + 0.28 * (0.5 + 0.5 * Math.sin(T * 1.3 + i * 2.3)));
+          const sw = G.TW * (0.022 + 0.015 * Math.sin(T * 1.5 + i)), sh = Math.max(1.2, bandH * (0.09 + 0.05 * Math.cos(T * 1.8 + i * 1.3)));
+          g.fillStyle = `rgba(246,254,255,${(0.14 + 0.14 * (0.5 + 0.5 * Math.sin(T * 2.0 + i * 3.1))) * light})`;
           g.beginPath(); g.ellipse(sx, sy, sw, sh, 0, 0, 6.283); g.fill();
         }
       }
@@ -9570,8 +9570,8 @@ function drawSurface(g, t, now, light, M, wf, wb) {
   // 手前のふちの水面（メニスカス）：真っ直ぐな定規の線にせず、波の高低に合わせて光が強弱する繊細な二重曲線
   for (let x = G.TX0 + 2; x < G.TX0 + G.TW - 2; x += 6) {
     const x2 = Math.min(G.TX0 + G.TW - 2, x + 6);
-    const yA = wf + waveY(x, 1) * 0.85, yB = wf + waveY(x2, 1) * 0.85;
-    const slope = Math.abs(yB - yA), glK = clamp(0.45 + Math.sin(x / 23 + T * 2.4) * 0.35 + slope * 0.45, 0.18, 1.0);
+    const yA = wf + waveY(x, 1) * 0.55, yB = wf + waveY(x2, 1) * 0.55;
+    const slope = Math.abs(yB - yA), glK = clamp(0.48 + Math.sin(x / 25 + T * 1.2) * 0.25 + slope * 0.35, 0.25, 1.0);
     g.strokeStyle = `rgba(10,38,46,${0.26 * glK + 0.08})`; g.lineWidth = 1.45;
     g.beginPath(); g.moveTo(x, yA + 1.0); g.lineTo(x2, yB + 1.0); g.stroke();
     g.strokeStyle = `rgba(238,254,255,${(0.32 + light * 0.42) * glK})`; g.lineWidth = 0.95;
@@ -14787,14 +14787,14 @@ uniform mat4 uVP; uniform vec4 uBox, uOut; uniform float uT; out vec3 vP, vN, vU
 void main() {
   vec3 p = aP;
   if (uBox.w > 1.5) {
-    float w1 = sin(dot(p.xz, vec2(0.55, 0.42)) + uT * 1.85) * 0.09;
-    float w2 = sin(dot(p.xz, vec2(-0.88, 0.65)) - uT * 1.45) * 0.06;
-    float w3 = sin(dot(p.xz, vec2(1.45, -1.10)) + uT * 2.55) * 0.035;
+    float w1 = sin(dot(p.xz, vec2(0.55, 0.42)) + uT * 1.15) * 0.028;
+    float w2 = sin(dot(p.xz, vec2(-0.88, 0.65)) - uT * 0.90) * 0.018;
+    float w3 = sin(dot(p.xz, vec2(1.45, -1.10)) + uT * 1.55) * 0.010;
     float dy = w1 + w2 + w3;
     if (uOut.w > 0.5) {
       float dl = length((p.xz - uOut.xy) * vec2(0.85, 1.15));
-      dy -= exp(-dl * dl * 0.35) * 0.48;
-      dy += sin(dl * 2.8 - uT * 6.5) * exp(-dl * 0.19) * 0.14;
+      dy -= exp(-dl * dl * 0.45) * 0.18;
+      dy += sin(dl * 2.6 - uT * 4.2) * exp(-dl * 0.28) * 0.05;
     }
     p.y += dy;
   } else if (uBox.w > 0.5) { p.x = clamp(p.x, 0.1, uBox.x - 0.1); p.z = clamp(p.z, 0.1, uBox.y - 0.1); }
@@ -14851,7 +14851,7 @@ void main() {
       // ガラス際の波打つ水面メニスカス（本物の表面張力の明るい上線＋直下の細い暗線）
       float wm = 0.0, wmSh = 0.0;
       if (uPane.z < 3.5 && vP.y > 1.0 && abs(vP.y - uBox.z) < 0.95) {
-        float wave = sin(vU.x * 0.52 + uT * 1.85) * 0.08 + sin(vU.x * 0.24 - uT * 1.15) * 0.05;
+        float wave = sin(vU.x * 0.48 + uT * 1.15) * 0.028 + sin(vU.x * 0.22 - uT * 0.78) * 0.016;
         float dy = (vP.y - uBox.z) + wave;
         wm = exp(-pow(dy / 0.075, 2.0)) * (0.26 + 0.34 * uLit);
         wmSh = exp(-pow((dy + 0.18) / 0.14, 2.0)) * 0.28;
@@ -14864,27 +14864,27 @@ void main() {
     else {
       // 3D 物理ベース水面：実画面屈折（uRefr）＋水の本当のフレネル（F0=0.02）＋頭上LEDのゆらぐ鏡面反射＋スネルの窓
       vec2 w = vP.xz, suv = gl_FragCoord.xy / max(uRefrRes, vec2(1.0));
-      vec2 wp = w + vec2(sin(w.y * 0.22 + uT * 0.9), cos(w.x * 0.24 - uT * 0.7)) * 0.6;
-      vec2 grad = vec2(0.55 * cos(dot(wp, vec2(0.55, 0.42)) + uT * 1.85) - 0.88 * cos(dot(wp, vec2(-0.88, 0.65)) - uT * 1.45),
-                       0.42 * cos(dot(wp, vec2(0.55, 0.42)) + uT * 1.85) + 0.65 * cos(dot(wp, vec2(-0.88, 0.65)) - uT * 1.45)) * 0.055
-                + vec2(1.45 * cos(dot(wp, vec2(1.45, -1.10)) + uT * 2.55) - 2.35 * cos(dot(wp, vec2(-2.35, -1.75)) + uT * 3.15),
-                       -1.10 * cos(dot(wp, vec2(1.45, -1.10)) + uT * 2.55) - 1.75 * cos(dot(wp, vec2(-2.35, -1.75)) + uT * 3.15)) * 0.028
-                + vec2(3.8 * cos(dot(wp, vec2(3.8, 2.4)) - uT * 4.2), 2.4 * cos(dot(wp, vec2(3.8, 2.4)) - uT * 4.2)) * 0.012;
+      vec2 wp = w + vec2(sin(w.y * 0.22 + uT * 0.55), cos(w.x * 0.24 - uT * 0.45)) * 0.35;
+      vec2 grad = vec2(0.55 * cos(dot(wp, vec2(0.55, 0.42)) + uT * 1.15) - 0.88 * cos(dot(wp, vec2(-0.88, 0.65)) - uT * 0.90),
+                       0.42 * cos(dot(wp, vec2(0.55, 0.42)) + uT * 1.15) + 0.65 * cos(dot(wp, vec2(-0.88, 0.65)) - uT * 0.90)) * 0.022
+                + vec2(1.45 * cos(dot(wp, vec2(1.45, -1.10)) + uT * 1.55) - 2.35 * cos(dot(wp, vec2(-2.35, -1.75)) + uT * 1.90),
+                       -1.10 * cos(dot(wp, vec2(1.45, -1.10)) + uT * 1.55) - 1.75 * cos(dot(wp, vec2(-2.35, -1.75)) + uT * 1.90)) * 0.011
+                + vec2(3.8 * cos(dot(wp, vec2(3.8, 2.4)) - uT * 2.6), 2.4 * cos(dot(wp, vec2(3.8, 2.4)) - uT * 2.6)) * 0.005;
       float ripL = 0.0;
       if (uOut.w > 0.5) {
         vec2 dv = w - uOut.xy; float dl = length(dv) + 1e-4;
-        float env = exp(-dl * 0.16);
-        float rw = cos(dl * 2.8 - uT * 6.5) * env;
-        grad += (dv / dl) * rw * 0.18;
-        ripL += max(0.0, sin(dl * 2.8 - uT * 6.5) * env) * 0.34;
+        float env = exp(-dl * 0.24);
+        float rw = cos(dl * 2.6 - uT * 4.2) * env;
+        grad += (dv / dl) * rw * 0.075;
+        ripL += max(0.0, sin(dl * 2.6 - uT * 4.2) * env) * 0.22;
       }
       for (int i = 0; i < uNrip; i++) {
         vec2 dv = w - uRip[i].xy; float dl = length(dv) + 1e-4;
         float rad = uRip[i].z, amp = uRip[i].w;
         float env = exp(-pow((dl - rad) / 0.55, 2.0)) * amp;
         float rw = sin((dl - rad) * 10.5) * env;
-        grad += (dv / dl) * rw * 0.25;
-        ripL += max(0.0, rw) * 0.52;
+        grad += (dv / dl) * rw * 0.14;
+        ripL += max(0.0, rw) * 0.36;
       }
       vec3 n = normalize(vec3(grad.x, 1.0, grad.y));
       float cosT = clamp(abs(dot(n, V)), 0.0, 1.0);
@@ -14896,8 +14896,8 @@ void main() {
         float tir = smoothstep(0.72, 0.56, cosT);
         float critRing = exp(-pow((cosT - 0.64) / 0.065, 2.0)) * 0.45;
         if (uHasRefr > 0.5) {
-          vec2 mirUv = clamp(vec2(suv.x + n.x * 0.028, suv.y - abs(n.z) * 0.045 - 0.07 - (1.0 - cosT) * 0.24), 0.004, 0.996);
-          vec2 skyUv = clamp(suv + n.xz * 0.015, 0.004, 0.996);
+          vec2 mirUv = clamp(vec2(suv.x + n.x * 0.014, suv.y - abs(n.z) * 0.022 - 0.07 - (1.0 - cosT) * 0.24), 0.004, 0.996);
+          vec2 skyUv = clamp(suv + n.xz * 0.008, 0.004, 0.996);
           vec3 mirC = texture(uRefr, mirUv).rgb * vec3(0.84, 0.96, 0.98) + vec3(0.10, 0.22, 0.26) * (0.28 + ca * 0.45);
           vec3 skyC = mix(texture(uRefr, skyUv).rgb, vec3(0.86, 0.96, 0.98), 0.35 * uLit);
           col = mix(skyC, mirC, tir * 0.78) + vec3(0.75, 0.95, 1.0) * (critRing * 0.45 + ripL * 0.42 + ca * 0.16 * uLit + meniscus * 0.4);
@@ -14927,7 +14927,7 @@ void main() {
         vec3 reflCol = mix(vec3(0.18, 0.30, 0.34), vec3(0.84, 0.94, 0.96), clamp(ceilRefl * 2.0 + ca * 0.32, 0.0, 1.0))
                      + vec3(0.98, 1.0, 1.0) * (ledHit * 0.48 + sp1 + sp2 * uLit + ripL * 0.52 + meniscus * 0.58);
         if (uHasRefr > 0.5) {
-          vec2 rOff = clamp(n.xz * 0.015, vec2(-0.022), vec2(0.022));
+          vec2 rOff = clamp(n.xz * 0.008, vec2(-0.012), vec2(0.012));
           vec3 bg = texture(uRefr, clamp(suv + rOff, 0.003, 0.997)).rgb;
           // 屈折光はわずかに澄んだ水色を帯び、斜め視線のフレネル部・波の輝きだけ鏡のように光る
           vec3 refrCol = mix(bg, bg * (vec3(0.93, 0.99, 0.99) + uWt * 0.06), 0.30);
@@ -16424,7 +16424,7 @@ window.v360auto = function () { V360.cam.auto = !V360.cam.auto; V360.cam.idle = 
 // ============================================================================
 // game.html：セーブ・時計・天気・画面・手入れ・お店・魚の一覧・図鑑・設定・コイン連携・起動
 // ============================================================================
-const GAME_VERSION = 'v0.14.0';
+const GAME_VERSION = 'v0.14.1';
 const GAME_TITLE = 'おてんきアクアリウム';
 const SAVE_KEY = 'aqua_save';
 const ID_KEY = 'aqua_id';
