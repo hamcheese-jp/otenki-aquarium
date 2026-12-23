@@ -5078,6 +5078,7 @@ function updateSwim(t, G, dt, now, light) {
       if (sv) { dx += sv[0] * 2.2; dy += sv[1] * 1.6; dz += sv[2] * 2.2; }
       const pv = plantSteer(t, f, A, DL, look + f.L * 0.35, big);
       if (pv) { dx += pv[0]; dy += pv[1]; dz += pv[2]; }
+      if (t.salt) { const cv = coralSteer(t, f, A, DL, look + f.L * 0.35); if (cv) { dx += cv[0]; dy += cv[1]; dz += cv[2]; } }
       const pd = plantDragOf(t, f, A, DL);
       if (pd < 1) wantV *= pd;
     }
@@ -5132,7 +5133,7 @@ function updateSwim(t, G, dt, now, light) {
     };
     clampTank();
     boxKeepOut(t, f, A, G, dt);   // 産卵箱の中には入らない
-    if (DL) { decoAvoid(A, f, DL); plantAvoid(t, f, A, DL); clampTank(); }
+    if (DL) { decoAvoid(A, f, DL); plantAvoid(t, f, A, DL); if (t.salt) coralAvoid(t, f, A, DL); clampTank(); }
     // 尾の振り・胸びれ（Bainbridge 1958 / Videler 1993：静止・張りつき時は尾びれをほぼ止め、泳速に応じて振動数を上げる）
     const vk = clamp(A.v / maxV, 0, 1);
     const still = A.rest > 0 || (vk < 0.03 && (f.sp === 'oto' || d.bottom));
@@ -5167,6 +5168,7 @@ function updateSwim(t, G, dt, now, light) {
     A.roll = 0;
   }
   updatePlantPush(t, G, Math.min(dt, 0.1), live);
+  if (t.salt) updateCoralPush(t, G, Math.min(dt, 0.1), live);
 }
 // ===========================================================================
 // 魚と水草・飾り（2026-12-12、「魚が水草に当たったときに水草がちゃんと動くように」「魚が装飾に当たると消える」と言われて）
@@ -5426,6 +5428,9 @@ function fishPuff(A, f, u, r, back) {
   addBubble(A.x + hx * k, Math.min(G.yW - 0.05, A.y + hy * k - f.L * 0.03), Math.max(0.4, A.z + hz * k - f.L * 0.05), r,
     { vx: -hx * back * 4, vz: -hz * back * 2, vy: 1.5, tur: 0.5, puff: 1 });
 }
+// 魚の体重（g）と水の押し出し係数（ネオン 0.24g→0.34 / クマノミ 7.5g→1.07 / ディスカス 93g→2.47 / アロワナ 386g→3.95）
+function fishMassG(f) { const mk = (SPECIES[f.sp] && SPECIES[f.sp].mk) || 12; return mk * f.L * f.L * f.L / 1000; }
+function fishPushK(f) { return clamp(Math.pow(fishMassG(f) / 6.0, 0.34), 0.28, 4.4); }
 // 水草ごとの物理プロファイル（硬さ・厚み・しなり・減衰・曲がり曲線・草むらの抵抗・後流余韻）
 //   stiff：魚が側線で避ける強さ（アヌビアスは極厚で硬いので魚が回りこむ。バリスネリアは極薄で魚が少し通れば大きく避ける）
 const PLANT_PHYS = {
@@ -5461,18 +5466,110 @@ function plantSteer(t, f, A, L, look, big) {
   }
   return (sx || sy || sz) ? [sx, sy, sz] : null;
 }
-// 柔らかい草むらの中に入ると、水と葉の摩擦で少しゆっくり泳ぐ
+// 柔らかい草むらの中に入ると、水と葉の摩擦で少しゆっくり泳ぐ（軽い小魚ほど強く減速、重い魚は慣性で抜けやすい）
 function plantDragOf(t, f, A, L) {
   if (!t.plants.length || SPECIES[f.sp].crit) return 1;
+  const massK = clamp(Math.pow(fishMassG(f) / 6.0, 0.20), 0.65, 1.55);
   let k = 1;
   for (const p of t.plants) {
     const ph = PLANT_PHYS[p.k]; if (!ph || ph.drag >= 0.99) continue;
     const hb = plantHitBox(t, p, L); if (!hb) continue;
     if (A.y < hb.b[1] || A.y > hb.b[1] + hb.H) continue;
     const d = Math.hypot(A.x - hb.b[0], (A.z - hb.b[2]) * 1.2);
-    if (d < hb.hw * 0.88) k = Math.min(k, ph.drag);
+    if (d < hb.hw * 0.88) k = Math.min(k, clamp(1 - (1 - ph.drag) / massK, 0.55, 0.97));
   }
   return k;
+}
+// サンゴ・イソギンチャクの物理プロファイル（海水の双方向当たり＆ゆれ）
+const CORAL_PHYS = {
+  acropora: { solid: 0.72, stiff: 0.98, flex: 0.0,  damp: 4.0, lmK: 0.0,  sting: false },   // 硬い骨格：魚は必ず避ける
+  lps:      { solid: 0.66, stiff: 0.95, flex: 0.03, damp: 3.6, lmK: 0.02, sting: false },   // 骨格＋肉厚：上や横を泳ぐ
+  leather:  { solid: 0.28, stiff: 0.58, flex: 0.42, damp: 2.6, lmK: 0.16, sting: false },   // 弾力あるソフトコーラル
+  starpoly: { solid: 0.0,  stiff: 0.22, flex: 0.85, damp: 2.2, lmK: 0.24, sting: false },   // 柔らかいポリプ：通過でなびく＋少し縮む
+  anemone:  { solid: 0.0,  stiff: 0.82, flex: 1.30, damp: 1.75, lmK: 0.34, sting: true }    // 刺胞あり：クマノミは共生してもぐり、他の魚は避ける
+};
+const CORAL_PUSH = new Map();
+function coralBox(t, it) {
+  const bx = it.x * G.w, bz = it.z * G.d, by = G.subAt(clamp(bx, 0, G.w), clamp(bz, 0, G.d));
+  return { bx, by, bz, rx: Math.max(1.2, (it.w || 6) * 0.52), h: Math.max(1.4, (it.h || 5) * 0.95) };
+}
+function coralSteer(t, f, A, L, look) {
+  const corals = (t.deco || []).filter(it => DECOS[it.k] && DECOS[it.k].kind === 'coral');
+  if (!corals.length || SPECIES[f.sp].crit) return null;
+  const fx = Math.cos(A.yaw), fz = Math.sin(A.yaw), px = A.x + fx * Math.min(look, 2.8 + f.L * 0.45), pz = A.z + fz * Math.min(look, 2.8 + f.L * 0.45);
+  let sx = 0, sy = 0, sz = 0;
+  for (const it of corals) {
+    const cp = CORAL_PHYS[it.k]; if (!cp) continue;
+    // カクレクマノミはイソギンチャクと共生するので避けない！
+    if (cp.sting && f.sp === 'clown') continue;
+    if (cp.stiff < 0.35) continue;
+    const cb = coralBox(t, it), r = cb.rx * (cp.sting ? 1.32 : 1.08) + f.L * 0.22;
+    if (A.y > cb.by + cb.h + f.L * 0.28) continue;
+    const dx = px - cb.bx, dz = pz - cb.bz, d = Math.hypot(dx, dz * 1.15);
+    if (d < r) {
+      const w = (1 - d / r) * cp.stiff * (cp.sting ? 2.6 : 2.1);
+      sx += (d > 0.05 ? dx / d : 1) * w;
+      sz += (d > 0.05 ? dz / d : 1) * w;
+      if (A.y > cb.by + cb.h * 0.45) sy += w * 0.95;
+    }
+  }
+  return (sx || sy || sz) ? [sx, sy, sz] : null;
+}
+function coralAvoid(t, f, A, L) {
+  const corals = (t.deco || []).filter(it => DECOS[it.k] && DECOS[it.k].kind === 'coral');
+  if (!corals.length || SPECIES[f.sp].crit) return false;
+  let hit = false;
+  for (const it of corals) {
+    const cp = CORAL_PHYS[it.k]; if (!cp) continue;
+    if (cp.sting && f.sp === 'clown') continue;   // クマノミは中にもぐりこむ
+    const sFac = cp.sting ? 0.62 : cp.solid;
+    if (sFac <= 0) continue;
+    const cb = coralBox(t, it), rx = cb.rx * sFac + f.L * 0.10, rz = Math.max(0.9, rx * 0.78), hMax = cb.by + cb.h * (cp.sting ? 0.95 : 0.92);
+    if (A.y < cb.by - 0.1 || A.y > hMax) continue;
+    const dx = A.x - cb.bx, dz = A.z - cb.bz, ex = dx / rx, ez = dz / rz, q = ex * ex + ez * ez;
+    if (q < 1) {
+      hit = true;
+      const topGap = hMax - A.y, sideGap = (1 - Math.sqrt(q)) * Math.min(rx, rz);
+      if (topGap < sideGap * 1.15 && topGap < 2.6) A.y = hMax + 0.06;
+      else {
+        const d = Math.hypot(dx, dz), sc = 1 / Math.sqrt(Math.max(q, 0.01));
+        if (d < 0.05) A.z += rz + 0.05;
+        else { A.x = cb.bx + dx * sc; A.z = cb.bz + dz * sc; }
+      }
+    }
+  }
+  return hit;
+}
+function updateCoralPush(t, G, dt, live) {
+  const corals = (t.deco || []).filter(it => DECOS[it.k] && DECOS[it.k].kind === 'coral');
+  if (!corals.length) { CORAL_PUSH.clear(); return; }
+  for (const it of corals) {
+    const cp = CORAL_PHYS[it.k]; if (!cp || cp.flex <= 0) continue;
+    const cb = coralBox(t, it);
+    let st = CORAL_PUSH.get(it); if (!st) CORAL_PUSH.set(it, st = { x: 0, v: 0, sq: 0, sv: 0 });
+    let fx = 0, fsq = 0;
+    for (const f of live) {
+      const A = ANIM.get(f.id); if (!A || !Number.isFinite(A.x + A.y + A.z)) continue;
+      const r = cb.rx * 1.35 + f.L * 0.35;
+      if (A.y > cb.by + cb.h + f.L * 0.45) continue;
+      const dx = A.x - cb.bx, dz = A.z - cb.bz, d = Math.hypot(dx, dz);
+      if (d > r) continue;
+      const w = 1 - d / r, pk = fishPushK(f);
+      const vx = Math.cos(A.yaw || 0) * (A.v || 0);
+      // 体重・サイズに比例した押し出し（重いハギは大きく、小さなスズメダイは軽く。クマノミはイソギンチャクを心地よく揺らす）
+      const cozy = (cp.sting && f.sp === 'clown') ? 1.35 * Math.sin(performance.now() / 220 + f.id) : 0;
+      const side = Math.abs(dx) > 0.1 ? -Math.sign(dx) : 1;
+      fx += (vx * 0.28 + side * 0.24 * (0.4 + Math.min(2, A.v || 0)) + cozy * 0.42) * w * pk * cp.flex;
+      if (it.k === 'starpoly' || it.k === 'anemone') fsq += w * (cp.sting && f.sp === 'clown' ? 0.12 : 0.18) * Math.min(1.6, pk);
+    }
+    const k = 12, c = cp.damp * 2.2;
+    st.v += (fx * 2.6 - st.x * k - st.v * c) * dt;
+    st.x = clamp(st.x + st.v * dt, -cp.lmK, cp.lmK);
+    st.sv += (Math.min(0.24, fsq) * 14 - st.sq * 16 - st.sv * 5.2) * dt;
+    st.sq = clamp(st.sq + st.sv * dt, 0, 0.22);
+    if (!Number.isFinite(st.x + st.v + st.sq + st.sv)) st.x = st.v = st.sq = st.sv = 0;
+  }
+  if (CORAL_PUSH.size > corals.length + 6) for (const q of [...CORAL_PUSH.keys()]) if (!corals.includes(q)) CORAL_PUSH.delete(q);
 }
 // 硬い葉・株元の芯（アヌビアス・ソード中心・ミクロソリウムの芯）は体が突き抜けないよう外へ滑らせる
 function plantAvoid(t, f, A, L) {
@@ -5534,8 +5631,9 @@ function updatePlantPush(t, G, dt, live) {
       const fr = f.L * 0.25, dx = A.x - hb.b[0], dz = A.z - hb.b[2], h = A.y - hb.b[1];
       if (Math.abs(dx) > hb.hw + fr || Math.abs(dz) > 1.6 + fr || h < 0 || h > hb.H + fr * 0.5) continue;
       // 押す力：魚の横の速さ（と、魚がいる側から反対へ）×魚の大きさ×当たった高さ（上で当たるほど先が大きく動く）×まん中に近いほど
+      const pk = fishPushK(f);
       const vx = Math.cos(A.yaw) * A.v, side = dx > 0 ? -1 : 1, near = 1 - Math.abs(dx) / (hb.hw + fr);
-      const fi = (vx * 0.7 + side * A.v * 0.3) * Math.min(2.5, f.L / 3) * (0.35 + 0.65 * clamp(h / hb.H, 0, 1)) * near * 16;
+      const fi = (vx * 0.7 + side * A.v * 0.3) * pk * (0.35 + 0.65 * clamp(h / hb.H, 0, 1)) * near * 16;
       F += fi; cw += Math.abs(fi); cs += Math.abs(fi) * clamp(dx / hb.hw, -1, 1);
     }
     // 当たった場所（水草のはばの中の左右 -1〜1）。そこの茎・葉ほど大きく動く
@@ -9617,13 +9715,15 @@ function drawCoral2D(g, o, t, now) {
     const hueD = Math.round((rnC(3) - 0.5) * 32), satK = (0.90 + rnC(4) * 0.24).toFixed(2), briK = (0.90 + rnC(5) * 0.20).toFixed(2);
     const swayCfg = o.k === 'anemone' ? [0.068, 1.25] : o.k === 'starpoly' ? [0.044, 1.55] : o.k === 'leather' ? [0.028, 0.85] : [0, 0];
     const ph = (o.seed % 17) * 0.73;
+    const cpPush = (typeof CORAL_PUSH !== 'undefined' && CORAL_PUSH.get(it)) || null;
+    const pX = cpPush ? cpPush.x : 0, pSq = cpPush ? cpPush.sq : 0;
     const drawPhoto = () => {
       if (swayCfg[0] > 0) {
-        const N = 8, shStrip = sh / N, dhStrip = dh / N;
+        const N = 8, shStrip = sh / N, dhStrip = dh * (1 - pSq * 0.55) / N;
         for (let i = 0; i < N; i++) {
-          const v = 1 - (i + 0.5) / N;   // 底 = 0（砂に固定）、先端 = 1（水流でゆらぐ）
-          const dx = (Math.sin(T * swayCfg[1] + ph + v * 2.1) + Math.sin(T * swayCfg[1] * 1.85 + ph) * 0.32) * swayCfg[0] * dw * v * v * flow;
-          g.drawImage(corIm, sx, sy + i * shStrip, sw, shStrip + 0.8, -dw * 0.5 + dx, -dh + i * dhStrip - 0.3, dw, dhStrip + 0.9);
+          const v = 1 - (i + 0.5) / N;   // 底 = 0（砂に固定）、先端 = 1（水流＋魚とのふれあいでゆらぐ）
+          const dx = (Math.sin(T * swayCfg[1] + ph + v * 2.1) + Math.sin(T * swayCfg[1] * 1.85 + ph) * 0.32) * swayCfg[0] * dw * v * v * flow + pX * dw * v * v * flip;
+          g.drawImage(corIm, sx, sy + i * shStrip, sw, shStrip + 0.8, -dw * 0.5 + dx, -dh * (1 - pSq * 0.55) + i * dhStrip - 0.3, dw, dhStrip + 0.9);
         }
       } else {
         g.drawImage(corIm, sx, sy, sw, sh, -dw * 0.5, -dh, dw, dh);
@@ -14161,7 +14261,7 @@ P3.T = 0;
 // 1コマ分：葉1枚ずつのしなり。ばね（もどる力）＋水の流れに押される力＋近くを泳ぐ魚（体が葉をよけさせ、まわりの水が葉を引っぱる）
 function p3dyn(t, G1, dt, live) {
   if (!P3.gl || !P3.mesh.size || !(dt > 0)) return;
-  const fs = []; for (const f of live) { if (SPECIES[f.sp].crit) continue; const A = ANIM.get(f.id); if (!A || !Number.isFinite(A.x + A.y + A.z + A.yaw)) continue; const cp = Math.cos(A.pitch || 0), v = A.v || 0, ax = Math.cos(A.yaw) * cp, ay = Math.sin(A.pitch || 0), az = Math.sin(A.yaw) * cp; fs.push({ id: f.id, L: f.L, x: A.x, y: A.y, z: A.z, ax, ay, az, vx: ax * v, vz: az * v, hh: (P3HR[f.sp] || 0.15) * f.L, th: f.L * 0.075 + 0.12 }); }
+  const fs = []; for (const f of live) { if (SPECIES[f.sp].crit) continue; const A = ANIM.get(f.id); if (!A || !Number.isFinite(A.x + A.y + A.z + A.yaw)) continue; const cp = Math.cos(A.pitch || 0), v = A.v || 0, ax = Math.cos(A.yaw) * cp, ay = Math.sin(A.pitch || 0), az = Math.sin(A.yaw) * cp, pk = typeof fishPushK === 'function' ? fishPushK(f) : clamp(f.L / 4, 0.4, 3.5); fs.push({ id: f.id, L: f.L, pk, x: A.x, y: A.y, z: A.z, ax, ay, az, vx: ax * v, vz: az * v, hh: (P3HR[f.sp] || 0.15) * f.L, th: f.L * 0.075 + 0.12 }); }
   const ns = dt > 0.04 ? Math.ceil(dt / 0.034) : 1, h = dt / ns; P3.T += dt;
   for (const p of t.plants) {
     const m = P3.mesh.get(p); if (!m) continue;
@@ -14185,7 +14285,7 @@ function p3dyn(t, G1, dt, live) {
           if (w > bw) { bw = w; bf = [e, rx, rz, c, al]; }
         }
         if (!bf) continue;
-        const [e, rx, rz, c, al] = bf, big = clamp(f.L / 4, 0.5, 3), k = bw * 3.8 * big * q.fx * PH.flex;
+        const [e, rx, rz, c, al] = bf, big = f.pk, k = bw * 3.8 * big * q.fx * PH.flex;
         // 通過速度による水流の引きずり
         fx += (f.vx - q.vx * c) * k; fz += (f.vz - q.vz * c) * k * 0.65;
         // 尾のうしろの後流（wake）：通りすぎた直後に、魚の軌跡へ一瞬だけふわっと引き込まれる余韻
@@ -14198,7 +14298,7 @@ function p3dyn(t, G1, dt, live) {
         if (e < tc) {
           const sd = q.sd.get(f.id), sgZ = sd ? (sd.s ? -1 : 1) : (rz >= 0 ? 1 : -1);
           const sgX = Math.abs(rx) > 0.08 ? Math.sign(rx) : (f.ax >= 0 ? -1 : 1);
-          const ps = (tc - e) * 115 * Math.max(0.18, q.fx * PH.flex);
+          const ps = (tc - e) * 95 * Math.max(0.18, q.fx * PH.flex) * Math.min(2.6, 0.55 + big * 0.6);
           pz += sgZ * ps * 0.95; px += sgX * ps * 0.85;
         }
       }
@@ -15647,7 +15747,7 @@ function camera(eye, tgt, fovY, asp, near = 2) {
 //   uK：0 砂利 1 流木 2 石 3 色だけ 4 砂利の断面 5 ガラス 6 水面 7 バックスクリーン 8 部屋の床 9 光るもの
 const SOLID_VS = `#version 300 es
 layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2) in vec3 aU;
-uniform mat4 uVP; uniform vec4 uBox, uOut, uCard, uCardSz; uniform vec3 uCam; uniform float uT; out vec3 vP, vN, vU;
+uniform mat4 uVP; uniform vec4 uBox, uOut, uCard, uCardSz; uniform vec2 uCardPush; uniform vec3 uCam; uniform float uT; out vec3 vP, vN, vU;
 void main() {
   vec3 p = aP, n = aN, uv = aU;
   if (uCardSz.x > 0.0) {
@@ -15655,8 +15755,8 @@ void main() {
     vec3 right = vec3(-dir.y, 0.0, dir.x), fwd = vec3(dir.x, 0.0, dir.y);
     float v = aP.y, sw = v * v * uCardSz.z;
     float spd = uCardSz.w > 100.0 ? 0.85 : uCardSz.z > 0.05 ? 1.25 : 1.55;
-    float dx = (sin(uT * spd + uCardSz.w + v * 2.1) + sin(uT * spd * 1.85 + uCardSz.w) * 0.32) * sw * uCardSz.x;
-    p = uCard.xyz + right * (aP.x * uCardSz.x + dx) + vec3(0.0, v * uCardSz.y, 0.0) + fwd * (aP.z * uCardSz.x * 0.14);
+    float dx = (sin(uT * spd + uCardSz.w + v * 2.1) + sin(uT * spd * 1.85 + uCardSz.w) * 0.32) * sw * uCardSz.x + uCardPush.x * v * v * uCardSz.x;
+    p = uCard.xyz + right * (aP.x * uCardSz.x + dx) + vec3(0.0, v * uCardSz.y * (1.0 - uCardPush.y * 0.55 * v), 0.0) + fwd * (aP.z * uCardSz.x * 0.14);
     n = normalize(fwd * 0.82 + vec3(0.0, 0.56, 0.0));
     uv = vec3(uCard.w > 0.0 ? (0.5 - aP.x) : (aP.x + 0.5), 1.0 - v, v);
   } else if (uBox.w > 2.5) {
@@ -16578,7 +16678,7 @@ function build(t) {
         const rnC = k => { const x = Math.sin((co.seed || 1) * (12.9898 + k * 7.13)) * 43758.5453; return x - Math.floor(x); };
         const dwS = dw * (0.94 + rnC(1) * 0.12), dhS = dh * (0.94 + rnC(2) * 0.12);
         const tint = [0.88 + rnC(3) * 0.24, 0.88 + rnC(4) * 0.24, 0.88 + rnC(5) * 0.24];
-        st.coralCards.push({ pos: [bx, by - 0.12, bz], sz: [dwS, dhS, sway, ph], flip: (co.seed & 1) ? 1 : 0, tint, rect: [sx / TANKTEX.corals.w, sy / TANKTEX.corals.h, sw / TANKTEX.corals.w, sh / TANKTEX.corals.h] });
+        st.coralCards.push({ it: co.it, pos: [bx, by - 0.12, bz], sz: [dwS, dhS, sway, ph], flip: (co.seed & 1) ? 1 : 0, tint, rect: [sx / TANKTEX.corals.w, sy / TANKTEX.corals.h, sw / TANKTEX.corals.w, sh / TANKTEX.corals.h] });
         continue;
       }
       const m = Mesh();
@@ -17327,6 +17427,8 @@ function frame(ts, dt) {
     if (st.coralTx && st.coralCards && st.coralCards.length) {
       gl.activeTexture(gl.TEXTURE12); gl.bindTexture(gl.TEXTURE_2D, st.coralTx); gl.uniform1f(U.uA, 1);
       for (const cc of st.coralCards) {
+        const cpP = (typeof CORAL_PUSH !== 'undefined' && cc.it && CORAL_PUSH.get(cc.it)) || null;
+        if (U.uCardPush) gl.uniform2f(U.uCardPush, cpP ? cpP.x : 0, cpP ? cpP.sq : 0);
         gl.uniform3fv(U.uCol, cc.tint || [1, 1, 1]);
         gl.uniform4f(U.uCard, cc.pos[0], cc.pos[1], cc.pos[2], cc.flip);
         gl.uniform4f(U.uCardSz, cc.sz[0], cc.sz[1], cc.sz[2], cc.sz[3]);
@@ -17335,6 +17437,7 @@ function frame(ts, dt) {
       }
     }
     if (st.mossTx && st.mossCards && st.mossCards.length) {
+      if (U.uCardPush) gl.uniform2f(U.uCardPush, 0, 0);
       gl.activeTexture(gl.TEXTURE12); gl.bindTexture(gl.TEXTURE_2D, st.mossTx); gl.uniform1f(U.uA, 0.85);
       for (const mc of st.mossCards) {
         gl.uniform3fv(U.uCol, mc.tint || [1, 1, 1]);
@@ -17696,7 +17799,7 @@ window.v360auto = function () { V360.cam.auto = !V360.cam.auto; V360.cam.idle = 
 // ============================================================================
 // game.html：セーブ・時計・天気・画面・手入れ・お店・魚の一覧・図鑑・設定・コイン連携・起動
 // ============================================================================
-const GAME_VERSION = 'v0.24.0';
+const GAME_VERSION = 'v0.25.0';
 const GAME_TITLE = 'おてんきアクアリウム';
 const SAVE_KEY = 'aqua_save';
 const ID_KEY = 'aqua_id';
