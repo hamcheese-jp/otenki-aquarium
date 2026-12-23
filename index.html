@@ -6476,7 +6476,7 @@ function tankDim(light, RL) {
 // ---------------------------------------------------------------------------
 const TANKTEX = {
   im: {}, ld: {}, base: 'tank/',
-  ver: { wall_plaster: 'c533a3', wood_walnut: '9849ef', light_alu: '0c4449', back_frost: 'c4e2b0', equip: '72f28d', tool_scraper: 'ecc9a0', tool_net: 'f32104', corals: 'b6d52c' },
+  ver: { wall_plaster: 'c533a3', wood_walnut: '9849ef', light_alu: '0c4449', back_frost: 'c4e2b0', equip: '72f28d', tool_scraper: 'ecc9a0', tool_net: 'f32104', corals: 'b6d52c', shrimp: '74daa6' },
   tools: {
     scraper: { w: 94, h: 340, bladeY: 0.009, gripY: 0.8456 },
     net: { w: 131, h: 360, gripY: 0.0715, hoopY: 0.802, hoopTopY: 0.6531 }
@@ -10480,6 +10480,7 @@ uniform vec4 uPat;        // x 色素のおおい y 種類（0 チェリー・1 
 uniform vec4 uMode;       // x ぬけがら y 死んだ z 時刻 w 卵の育ち
 uniform vec3 uPos;        // 水槽の中の場所（光の網のため）
 uniform float uSeed, uPx, uFace;   // uFace：1 内側だけ・2 外側だけ
+uniform sampler2D uShrTex; uniform float uHasTex;
 out vec4 oC;
 float ss(float a, float b, float x) { float t = clamp((x - a) / (b - a), 0.0, 1.0); return t * t * (3.0 - 2.0 * t); }
 float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21) + uSeed); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -10575,6 +10576,25 @@ void main() {
     float e = 0.003; vec2 qb = q * 48.0; float b0 = vn(qb), bx = vn(qb + vec2(0.35, 0.0)) - b0, by = vn(qb + vec2(0.0, 0.35)) - b0;
     vec3 tx = normalize(cross(N, vec3(0.31, 0.2, 0.93))), ty = cross(N, tx); vec3 nb = normalize(N + (tx * bx + ty * by) * 0.16);
     vec3 base = mix(clr, pig, p);
+    // 生成AI実写エビ殻テクスチャ（web/tank/shrimp.webp 19KB：ヤマト上段・チェリー下段）
+    if (uHasTex > 0.5 && molt < 0.5 && dead < 0.5) {
+      vec2 stUv = vec2(clamp((u - 0.145) / (0.91 - 0.145), 0.008, 0.992), (yam > 0.5 ? 0.015 : 0.515) + clamp(ap, 0.01, 0.98) * 0.47);
+      vec3 texC = lin(texture(uShrTex, stUv).rgb);
+      if (yam > 0.5) {
+        float lumT = dot(texC, vec3(0.30, 0.55, 0.15));
+        float darkP = clamp((0.40 - lumT) * 2.8, 0.0, 1.0);
+        base = mix(base, texC * 1.08, 0.90);
+        p = max(p * 0.30, darkP * 0.94);
+        ca = mix(ca, 0.36, 0.72);
+      } else {
+        float lumT = dot(texC, vec3(0.299, 0.587, 0.114));
+        bool isRed = uCol.r > uCol.b + 0.12 && uCol.r > uCol.g * 1.65;
+        vec3 chCol = isRed ? mix(texC, uCol * (0.48 + lumT * 2.3), 0.20) : uCol * clamp(0.40 + lumT * 3.2, 0.32, 1.62);
+        base = mix(base, chCol, 0.86);
+        p = max(p, 0.62 * clamp(cov + 0.30, 0.0, 1.0));
+        ca = mix(ca, 0.42, 0.45);
+      }
+    }
     float al = mix(ca, 0.955, p); al = 1.0 - pow(1.0 - al, min(1.0 / ndv, 4.5) * 0.62 + 0.38); al = mix(al, min(1.0, al + 0.16), fr);
     col = base * lite(nb, 0.45, ao);
     col += base * (1.0 - p * 0.55) * 0.28 * max(0.0, 0.4 - nb.y) * vec3(1.05, 0.95, 0.85);     // 上の光がすけて、下側が明るい
@@ -10677,7 +10697,23 @@ void main() {
   oC.rgb = min(oC.rgb, vec3(oC.a));
 }`;
 
-function s3reset() { if (S3D.gl) S3D.lost = true; S3D.retry = 0; S3D.cells.clear(); S3D.cellFrame = -1; }   // GPU が落ちたとき（dropPictures から）
+function s3reset() { if (S3D.gl) S3D.lost = true; S3D.retry = 0; S3D.tex = null; S3D.cells.clear(); S3D.cellFrame = -1; }   // GPU が落ちたとき（dropPictures から）
+function s3ensureTex(gl) {
+  if (S3D.tex) return S3D.tex;
+  if (typeof TANKTEX === 'undefined') return null;
+  const im = TANKTEX.get('shrimp');
+  if (!im) return null;
+  const tx = gl.createTexture();
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tx);
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, im);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  gl.generateMipmap(gl.TEXTURE_2D);
+  return (S3D.tex = tx);
+}
 function s3init() {
   if (S3D.bad) return false;
   if (S3D.gl && !S3D.lost && !S3D.gl.isContextLost()) return true;
@@ -11049,6 +11085,9 @@ function s3render(list) {   // 大きな1枚にならべて、まとめて描く
   if (S3D.cv.height < H) S3D.cv.height = Math.min(cap, Math.ceil(H / 256) * 256);
   const CH = S3D.cv.height;
   gl.viewport(0, 0, S3D.cv.width, CH); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  const stx = s3ensureTex(gl);
+  if (U.uShrTex) { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, stx || null); gl.uniform1i(U.uShrTex, 0); }
+  if (U.uHasTex) gl.uniform1f(U.uHasTex, stx ? 1 : 0);
   for (const c of list) {
     if (!c.ok) continue;
     const P = c.P;
@@ -17115,7 +17154,13 @@ function frame(ts, dt) {
       gl.uniform3f(FU.uMx, c.pxcm, 0, 0); gl.uniform3f(FU.uMy, 0, c.pxcm, 0); gl.uniform4f(FU.uFog, fog[0], fog[1], fog[2], fogA(c.d));
       f3drawOne(gl, FU, { f: c.f, A: c.A, T: c.T, P }, E, X3.dot(P.Sd, E) > 0 ? 1 : -1, X3.dot(P.F, E) < -0.25, P.SL * c.pxcm); calls += 12;
     } else if (c.k === 'sh') {
-      if (cur !== 'sh') { gl.useProgram(sh.p); gl.uniformMatrix4fv(SU.uVP, false, cam.VP); gl.uniform4f(SU.uCell, 0, 0, 1, 1); gl.bindVertexArray(st.shrVao); cur = 'sh'; }
+      if (cur !== 'sh') {
+        gl.useProgram(sh.p); gl.uniformMatrix4fv(SU.uVP, false, cam.VP); gl.uniform4f(SU.uCell, 0, 0, 1, 1); gl.bindVertexArray(st.shrVao);
+        if (!st.shrTx && typeof TANKTEX !== 'undefined') { const sim = TANKTEX.get('shrimp'); if (sim) st.shrTx = texImg(gl, st, sim, false); }
+        if (SU.uShrTex) { gl.activeTexture(gl.TEXTURE14); gl.bindTexture(gl.TEXTURE_2D, st.shrTx || null); gl.uniform1i(SU.uShrTex, 14); }
+        if (SU.uHasTex) gl.uniform1f(SU.uHasTex, st.shrTx ? 1 : 0);
+        cur = 'sh';
+      }
       const look = critLook(c.f); look.s3 = look.s3 || s3look(c.f, look); const P = s3pose(c.f.id, c.f, c.A, {}, look), E = X3.nm([eye[0] - P.C[0], eye[1] - P.C[1], eye[2] - P.C[2]]);
       gl.uniform4f(SU.uFg, fog[0], fog[1], fog[2], fogA(c.d));
       s3drawOne(gl, SU, { f: c.f, A: c.A, P, look, opt: {} }, E, X3.dot(P.Sd, E) < 0 ? 1 : 0, c.f.L * c.pxcm); calls += 20;
@@ -17319,7 +17364,7 @@ window.v360auto = function () { V360.cam.auto = !V360.cam.auto; V360.cam.idle = 
 // ============================================================================
 // game.html：セーブ・時計・天気・画面・手入れ・お店・魚の一覧・図鑑・設定・コイン連携・起動
 // ============================================================================
-const GAME_VERSION = 'v0.20.3';
+const GAME_VERSION = 'v0.21.0';
 const GAME_TITLE = 'おてんきアクアリウム';
 const SAVE_KEY = 'aqua_save';
 const ID_KEY = 'aqua_id';
