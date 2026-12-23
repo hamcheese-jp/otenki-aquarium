@@ -5432,14 +5432,14 @@ function fishPuff(A, f, u, r, back) {
 function fishMassG(f) { const mk = (SPECIES[f.sp] && SPECIES[f.sp].mk) || 12; return mk * f.L * f.L * f.L / 1000; }
 function fishPushK(f) { return clamp(Math.pow(fishMassG(f) / 6.0, 0.34), 0.28, 4.4); }
 // 水草ごとの物理プロファイル（硬さ・厚み・しなり・減衰・曲がり曲線・草むらの抵抗・後流余韻）
-//   stiff：魚が側線で避ける強さ（アヌビアスは極厚で硬いので魚が回りこむ。バリスネリアは極薄で魚が少し通れば大きく避ける）
+//   stiff：魚が側線で避ける強さ・kMul：戻りバネの強さ・zeta：減衰比（1.0以上で跳ね返り0%）・raDec：通過後の余韻減衰・flut：葉のさざ波速さ
 const PLANT_PHYS = {
-  vallis:   { stiff: 0.06, flex: 1.35, damp: 1.55, lmK: 0.56, drag: 0.86, curve: 1.45, wake: 1.55, solid: 0.0 },
-  rotala:   { stiff: 0.18, flex: 1.05, damp: 1.95, lmK: 0.48, drag: 0.78, curve: 1.65, wake: 1.25, solid: 0.0 },
-  moss:     { stiff: 0.38, flex: 0.30, damp: 2.90, lmK: 0.18, curve: 1.90, wake: 0.60, solid: 0.35 },
-  javafern: { stiff: 0.58, flex: 0.48, damp: 2.45, lmK: 0.26, curve: 2.05, wake: 0.75, solid: 0.48 },
-  sword:    { stiff: 0.68, flex: 0.42, damp: 2.55, lmK: 0.24, curve: 2.15, wake: 0.70, solid: 0.54 },
-  anubias:  { stiff: 0.94, flex: 0.14, damp: 3.30, lmK: 0.09, curve: 2.40, wake: 0.35, solid: 0.82 }
+  vallis:   { stiff: 0.06, flex: 1.35, damp: 1.67, kMul: 0.62, zeta: 1.06, raDec: 2.4,  lmK: 0.56, drag: 0.86, curve: 1.45, wake: 1.55, flut: 2.10, solid: 0.0 },
+  rotala:   { stiff: 0.18, flex: 1.05, damp: 2.37, kMul: 1.25, zeta: 1.06, raDec: 3.6,  lmK: 0.48, drag: 0.78, curve: 1.65, wake: 1.25, flut: 1.70, solid: 0.0 },
+  moss:     { stiff: 0.38, flex: 0.30, damp: 2.90, kMul: 1.60, zeta: 1.10, raDec: 5.0,  lmK: 0.18, curve: 1.90, wake: 0.60, flut: 0.90, solid: 0.35 },
+  javafern: { stiff: 0.58, flex: 0.48, damp: 2.88, kMul: 1.85, zeta: 1.06, raDec: 6.2,  lmK: 0.26, curve: 2.05, wake: 0.75, flut: 1.40, solid: 0.48 },
+  sword:    { stiff: 0.68, flex: 0.42, damp: 3.00, kMul: 2.00, zeta: 1.06, raDec: 6.6,  lmK: 0.24, curve: 2.15, wake: 0.70, flut: 1.30, solid: 0.54 },
+  anubias:  { stiff: 0.94, flex: 0.14, damp: 5.07, kMul: 5.50, zeta: 1.08, raDec: 12.0, lmK: 0.09, curve: 2.40, wake: 0.35, flut: 0.75, solid: 0.82 }
 };
 // 魚の側線・視覚による水草の回避（硬い葉は回りこむ／大きい魚は密な草むらを少し避ける）
 function plantSteer(t, f, A, L, look, big) {
@@ -5480,13 +5480,13 @@ function plantDragOf(t, f, A, L) {
   }
   return k;
 }
-// サンゴ・イソギンチャクの物理プロファイル（海水の双方向当たり＆ゆれ）
+// サンゴ・イソギンチャクの物理プロファイル（海水の双方向当たり＆ゆれ。過減衰 ζ>=1.1 で跳ね返り 0%、スターポリプは素早く閉じてゆっくり開く）
 const CORAL_PHYS = {
-  acropora: { solid: 0.72, stiff: 0.98, flex: 0.0,  damp: 4.0, lmK: 0.0,  sting: false },   // 硬い骨格：魚は必ず避ける
-  lps:      { solid: 0.66, stiff: 0.95, flex: 0.03, damp: 3.6, lmK: 0.02, sting: false },   // 骨格＋肉厚：上や横を泳ぐ
-  leather:  { solid: 0.28, stiff: 0.58, flex: 0.42, damp: 2.6, lmK: 0.16, sting: false },   // 弾力あるソフトコーラル
-  starpoly: { solid: 0.0,  stiff: 0.22, flex: 0.85, damp: 2.2, lmK: 0.24, sting: false },   // 柔らかいポリプ：通過でなびく＋少し縮む
-  anemone:  { solid: 0.0,  stiff: 0.82, flex: 1.30, damp: 1.75, lmK: 0.34, sting: true }    // 刺胞あり：クマノミは共生してもぐり、他の魚は避ける
+  acropora: { solid: 0.72, stiff: 0.98, flex: 0.0,  k: 0,   zeta: 1.2,  lmK: 0.0,  sting: false, sqClose: 0,   sqOpen: 0 },    // 硬い骨格：魚は必ず避ける
+  lps:      { solid: 0.66, stiff: 0.95, flex: 0.03, k: 14,  zeta: 1.15, lmK: 0.02, sting: false, sqClose: 0,   sqOpen: 0 },    // 骨格＋肉厚：上や横を泳ぐ
+  leather:  { solid: 0.28, stiff: 0.58, flex: 0.42, k: 5.5, zeta: 1.15, lmK: 0.16, sting: false, sqClose: 0,   sqOpen: 0 },    // 肉厚で弾力あるソフトコーラル（約2秒でゆっくり戻る）
+  starpoly: { solid: 0.0,  stiff: 0.22, flex: 0.85, k: 9.0, zeta: 1.10, lmK: 0.24, sting: false, sqClose: 7.5, sqOpen: 0.65 }, // 柔らかいポリプ：通過でなびく＋すぐ縮み約3.5〜4.5秒かけて開く
+  anemone:  { solid: 0.0,  stiff: 0.82, flex: 1.30, k: 5.8, zeta: 1.12, lmK: 0.34, sting: true,  sqClose: 3.4, sqOpen: 1.35 }  // 刺胞あり：跳ね返らず滑らかに波打つ（クマノミのみ共生）
 };
 const CORAL_PUSH = new Map();
 function coralBox(t, it) {
@@ -5562,11 +5562,20 @@ function updateCoralPush(t, G, dt, live) {
       fx += (vx * 0.28 + side * 0.24 * (0.4 + Math.min(2, A.v || 0)) + cozy * 0.42) * w * pk * cp.flex;
       if (it.k === 'starpoly' || it.k === 'anemone') fsq += w * (cp.sting && f.sp === 'clown' ? 0.12 : 0.18) * Math.min(1.6, pk);
     }
-    const k = 12, c = cp.damp * 2.2;
-    st.v += (fx * 2.6 - st.x * k - st.v * c) * dt;
-    st.x = clamp(st.x + st.v * dt, -cp.lmK, cp.lmK);
-    st.sv += (Math.min(0.24, fsq) * 14 - st.sq * 16 - st.sv * 5.2) * dt;
-    st.sq = clamp(st.sq + st.sv * dt, 0, 0.22);
+    const k = cp.k || 6, c = 2 * (cp.zeta || 1.12) * Math.sqrt(k);
+    const ns = dt > 0.025 ? Math.ceil(dt / 0.016) : 1, h = dt / ns;
+    for (let n = 0; n < ns; n++) {
+      st.v += (fx * (k * 0.22) - st.x * k - st.v * c) * h;
+      st.x = clamp(st.x + st.v * h, -cp.lmK, cp.lmK);
+    }
+    if (cp.sqClose > 0) {
+      const wantSq = Math.min(0.22, fsq);
+      const rate = wantSq > st.sq ? cp.sqClose : cp.sqOpen;
+      st.sq = clamp(st.sq + (wantSq - st.sq) * Math.min(1, dt * rate), 0, 0.22);
+      st.sv = 0;
+    } else {
+      st.sq = 0; st.sv = 0;
+    }
     if (!Number.isFinite(st.x + st.v + st.sq + st.sv)) st.x = st.v = st.sq = st.sv = 0;
   }
   if (CORAL_PUSH.size > corals.length + 6) for (const q of [...CORAL_PUSH.keys()]) if (!corals.includes(q)) CORAL_PUSH.delete(q);
@@ -5607,8 +5616,8 @@ function plantHitBox(t, p, L) {   // 当たる範囲（cm）：根もと b・高
   if (p.k === 'vallis') { H = room * Math.min(1, Math.min(1.25, g) * 0.8); hw = 2.4; }
   else if (p.k === 'rotala') { H = room * Math.min(0.95, Math.min(1.6, g) * 0.72); hw = 2.6; }
   else if (p.k === 'sword') { const l = 11 * Math.min(1.25, g) * hk; H = Math.min(room, l * 0.95); hw = l * 0.6; }
-  else if (p.k === 'javafern') { H = 5 * Math.min(1.25, g) * hk; hw = 3; }
-  else if (p.k === 'anubias') { H = 4 * Math.min(1.25, g) * hk; hw = 3; }
+  else if (p.k === 'javafern') { H = Math.min(room, 7.6 * Math.min(1.25, g) * hk); hw = Math.max(2.6, 5.2 * Math.min(1.25, g) * hk); }
+  else if (p.k === 'anubias') { const hkA = Math.min(1.2, Math.pow(Math.max(1, hk), 0.25)); H = Math.min(room, 4.2 * Math.min(1.25, g) * hkA); hw = Math.max(2.4, 3.8 * Math.min(1.25, g) * hkA); }
   else if (p.k === 'moss') { H = 1.4 + Math.min(1.25, g) * 2.2; hw = H; }
   else return null;
   return { b, H, hw };
@@ -5636,11 +5645,16 @@ function updatePlantPush(t, G, dt, live) {
       const fi = (vx * 0.7 + side * A.v * 0.3) * pk * (0.35 + 0.65 * clamp(h / hb.H, 0, 1)) * near * 16;
       F += fi; cw += Math.abs(fi); cs += Math.abs(fi) * clamp(dx / hb.hw, -1, 1);
     }
-    // 当たった場所（水草のはばの中の左右 -1〜1）。そこの茎・葉ほど大きく動く
+    // 当たった場所（水草のはばの中の左右 -1〜1）。種ごとに硬さ・戻り時間を変え、全種オーバーシュート 0% に
+    const ph = PLANT_PHYS[p.k] || {};
+    const kP = 6 * (ph.kMul || 1.0), cP = 2 * (ph.zeta || 1.10) * Math.sqrt(kP), wDec = ph.raDec || 1.4;
     if (cw > 0) st.cx = lerp(st.cx, cs / cw, clamp(dt * 5, 0, 1));
-    st.w = (st.w || 0) + ((cw > 0 ? F * K * 0.17 : 0) - (st.w || 0)) * clamp(dt * (cw > 0 ? 6 : 1.4), 0, 1);
-    st.v += (D * (st.w - st.v) - k * st.x - c0 * st.v - qd * st.v * Math.abs(st.v)) * dt;
-    st.x += st.v * dt;
+    st.w = (st.w || 0) + ((cw > 0 ? F * K * 0.17 : 0) - (st.w || 0)) * clamp(dt * (cw > 0 ? 6 : wDec), 0, 1);
+    const ns = dt > 0.025 ? Math.ceil(dt / 0.016) : 1, hh = dt / ns;
+    for (let n = 0; n < ns; n++) {
+      st.v += (D * (st.w * Math.sqrt(ph.kMul || 1.0) - st.v) - kP * st.x - (cP - D) * st.v - qd * st.v * Math.abs(st.v)) * hh;
+      st.x += st.v * hh;
+    }
     if (!Number.isFinite(st.x + st.v + st.w)) st.x = st.v = st.w = 0;
     const lim = hb.H * 0.3;
     if (st.x > lim) { st.x = lim; st.v = Math.min(0, st.v); } else if (st.x < -lim) { st.x = -lim; st.v = Math.max(0, st.v); }
@@ -7731,7 +7745,7 @@ function drawPlant(g, t, p, L, now, flow) {
     const n = Math.round(4 + Math.min(1.25, p.g) * 5);
     for (let i = 0; i < n; i++) {
       const a = (i / n - 0.5) * 2.6 + (r() - 0.5) * 0.3;
-      const len = (2.6 + r() * 1.6) * Math.min(1.25, p.g) * (G.h / 24);
+      const len = (2.6 + r() * 1.6) * Math.min(1.25, p.g) * Math.min(1.2, Math.pow(Math.max(1, G.h / 24), 0.25));
       const stem = [base[0] + Math.sin(a) * len * 0.5, base[1] + Math.cos(a) * len * 0.5 + 0.4, base[2] + (r() - 0.5) * 1.2];
       const tip = [stem[0] + Math.sin(a) * len + sway(0.4, i) * 0.2, stem[1] + Math.cos(a) * len * 0.8, stem[2]];
       const pb = G.proj(...base), ps = G.proj(...stem);
@@ -13927,8 +13941,9 @@ uniform vec4 uV; uniform vec4 uW; uniform vec4 uG; uniform vec4 uQ; uniform vec3
 out vec2 vU; out vec3 vN; out vec3 vT; out vec3 vC; out vec2 vA; flat out int vI; out vec2 vP; out float vZ;
 void main(){
   int li = int(aM.y / 64.0 + 0.001); vI = int(aM.y - 64.0 * float(li) + 0.5) - 1;
-  vec4 b = uB[min(li, 63)]; float cv = max(uCurve, 1.0), y = aM.w, c = pow(max(y, 0.0001), cv), q = uW.x * 2.1 - y * 5.0 + aM.z; vec3 p = aP, N = aN;
+  vec4 b = uB[min(li, 63)]; float cv = max(uCurve, 1.0), y = aM.w, c = pow(max(y, 0.0001), cv), fl = uW.y > 0.01 ? uW.y : 2.1, q = uW.x * fl - y * 5.0 + aM.z; vec3 p = aP, N = aN;
   p.x += b.x * c + sin(q) * b.z * y; p.z += b.y * c + cos(q * 0.83) * b.z * y * 0.7;
+  if (uQ.x > 1.0) p.x = clamp(p.x, 0.15, uQ.x * 2.0 - 0.15);
   p.y += sin(q * 1.31 + 1.0) * b.z * y * 0.2 - dot(b.xy, b.xy) * c * y * 0.5 / max(b.w, 1.0); p.y = min(p.y, uQ.w);
   float th = clamp((b.x * cv * pow(max(y, 0.0001), max(0.0, cv - 1.0)) - cos(q) * b.z * 5.0 * y) / max(b.w, 1.0), -0.9, 0.9); N = vec3(N.x + N.y * th, N.y - N.x * th, N.z);
   float s = uG.w / (uG.w - p.z / 1.33);
@@ -14083,7 +14098,7 @@ function p3render(m, rx, ry, x0, y0, w, h, s, gq, ppc, L, sick, alg, part, pn, g
   if (dz) { const Yd = P3.cv.height - dz[1] - dz[3]; gl.viewport(dz[0], Yd, dz[2], dz[3]); gl.scissor(dz[0], Yd, dz[2], dz[3]); }   // 奥行きの絵：同じところを、小さく（dz：場所と大きさ）
   else { gl.viewport(rx, Y, w, h); gl.scissor(rx, Y, w, h); }
   gl.clear(gl.COLOR_BUFFER_BIT);
-  gl.uniform4f(U.uV, x0, y0, 2 * s / w, 2 * s / h); gl.uniform4f(U.uW, P3.T, 0, 0, 0); gl.uniform4fv(U.uG, gq[0]); gl.uniform4fv(U.uQ, gq[1]); gl.uniform4fv(U.uB, m.B);
+  gl.uniform4f(U.uV, x0, y0, 2 * s / w, 2 * s / h); gl.uniform4f(U.uW, P3.T, L.flut || 2.1, 0, 0); gl.uniform4fv(U.uG, gq[0]); gl.uniform4fv(U.uQ, gq[1]); gl.uniform4fv(U.uB, m.B);
   gl.uniform4f(U.uK, L.mono, L.con, L.bump, L.blur || 0); gl.uniform4f(U.uH, sick, alg, L.trans, L.gloss);
   if (U.uFg) { if (fg) gl.uniform4f(U.uFg, fg[0], fg[1], fg[2], fg[3]); else gl.uniform4f(U.uFg, 0, 0, 0, 0); }
   if (U.uCurve) gl.uniform1f(U.uCurve, L.curve || 1.7);
@@ -14108,13 +14123,13 @@ function p3render(m, rx, ry, x0, y0, w, h, s, gq, ppc, L, sick, alg, part, pn, g
 // 見え方：mono 写真の色を使わない割合・con 写真の濃淡・bump でこぼこ・trans 光のすけ・gloss つや・sh かげ
 const P3LOOK = {
 
-  sword: { mono: 0.35, con: 1.15, bump: 1.1, trans: 1.0, gloss: 0.16, sh: 0.34, sx: 0.12, sy: 0.4, blur: 3, curve: 2.15 },
-  anubias: { mono: 0.45, con: 1.1, bump: 1.2, trans: 0.45, gloss: 0.34, sh: 0.5, sx: 0.1, sy: 0.35, blur: 2.6, curve: 2.40 },
-  javafern: { mono: 0.4, con: 1.05, bump: 1.4, trans: 0.75, gloss: 0.2, sh: 0.4, sx: 0.1, sy: 0.35, blur: 2.6, curve: 2.05 },
-  vallis: { mono: 0.75, con: 0.8, bump: 0.5, trans: 1.0, gloss: 0.14, sh: 0.26, sx: 0.12, sy: 0.1, blur: 3, curve: 1.45 },
-  rotala: { mono: 0.8, con: 1.1, bump: 0.5, trans: 1.0, gloss: 0.1, sh: 0.3, sx: 0.08, sy: 0.3, blur: 3, curve: 1.65 },
+  sword: { mono: 0.35, con: 1.15, bump: 1.1, trans: 1.0, gloss: 0.16, sh: 0.34, sx: 0.12, sy: 0.4, blur: 3, curve: 2.15, flut: 1.30 },
+  anubias: { mono: 0.45, con: 1.1, bump: 1.2, trans: 0.45, gloss: 0.34, sh: 0.5, sx: 0.1, sy: 0.35, blur: 2.6, curve: 2.40, flut: 0.75 },
+  javafern: { mono: 0.4, con: 1.05, bump: 1.4, trans: 0.75, gloss: 0.2, sh: 0.4, sx: 0.1, sy: 0.35, blur: 2.6, curve: 2.05, flut: 1.40 },
+  vallis: { mono: 0.75, con: 0.8, bump: 0.5, trans: 1.0, gloss: 0.14, sh: 0.26, sx: 0.12, sy: 0.1, blur: 3, curve: 1.45, flut: 2.10 },
+  rotala: { mono: 0.8, con: 1.1, bump: 0.5, trans: 1.0, gloss: 0.1, sh: 0.3, sx: 0.08, sy: 0.3, blur: 3, curve: 1.65, flut: 1.70 },
   montecarlo: { mono: 0.75, con: 0.95, bump: 0.6, trans: 0.8, gloss: 0.12, sh: 0 },
-  moss: { mono: 0.75, con: 0.85, bump: 0.3, trans: 0.5, gloss: 0.04, sh: 0.3, sx: 0.0, sy: 0.12, blur: 3, curve: 1.90 }
+  moss: { mono: 0.75, con: 0.85, bump: 0.3, trans: 0.5, gloss: 0.04, sh: 0.3, sx: 0.0, sy: 0.12, blur: 3, curve: 1.90, flut: 0.90 }
 };
 // 水草の種類ごとの形。場所・長さの乱数の順は、前の絵（drawPlant）と同じ（植えてある水草の形があまり変わらないように）
 const P3GROW = {
@@ -14124,10 +14139,10 @@ const P3GROW = {
     for (let i = 0; i < n; i++) {
       const cw = i % nc, bx0 = b[0] + (nc > 1 ? (cw / (nc - 1) - 0.5) * 4.6 : 0) + (h(cw, 31) - 0.5) * 1.4, bz0 = b[2] + (h(cw, 32) - 0.5) * 3, a = h(i, 33) * 6.283, bx = bx0 + Math.cos(a) * 0.22, bz = bz0 + Math.sin(a) * 0.2, by = G.subAt(bx0, bz0) - 0.1;
       const len = (top - by) * g * (0.5 + r() * 0.62), wid = 0.42 + r() * 0.3, ph = r() * 6, tw = r() * 6, out = (0.7 + r() * 2.6) * Math.min(1, len / 22), bw = (r() - 0.5) * len * 0.05;
-      const N = 18, P = [], hs = []; let lay = false, ox = 0;
+      const N = 18, P = [], hs = []; let lay = false, ox = null;
       for (let k = 0; k <= N; k++) { const s = k / N, l = len * s, e = 1 - Math.exp(-l / 7); if (!lay && by + l >= top - 0.3) { lay = true; }
         const x = bx + Math.cos(a) * out * e + bw * Math.sin(s * 3.1) + Math.sin(s * 5.2 + ph) * 0.22 * Math.min(1, l / 6), z = bz + Math.sin(a) * out * e * 0.6 + Math.sin(s * 3.4 + ph * 2) * 0.35 * Math.min(1, l / 6);
-        if (lay) { const ov = by + l - (top - 0.3); if (!ox) ox = x; P.push([ox + ov * 0.9 * fd, top - 0.3 - Math.min(0.6, ov * 0.04), -(z + ov * 0.1)]); hs.push(Math.min(1.25, l / (top - by))); } else { P.push([x, by + l, -z]); hs.push(l / (top - by)); } }
+        if (lay) { const ov = by + l - (top - 0.3); if (ox == null) ox = x; P.push([ox + ov * 0.9 * fd, top - 0.3 - Math.min(0.6, ov * 0.04), -(z + ov * 0.1)]); hs.push(Math.min(1.0, l / (top - by))); } else { P.push([x, by + l, -z]); hs.push(Math.min(1.0, l / (top - by))); } }
       p3grp(1.15, len, wid * 0.6); const dl = 1 + jit(i, 2) * 0.4, dh = jit(i, 1) * 0.09, c = [(0.27 + dh) * dl, 0.42 * dl, 0.12 * dl];
       p3leaf(P, wid * 0.52, [Math.sin(tw) * 0.8, 0.1, 1], 'vallis', [c[0] * 1.25, c[1] * 1.1, c[2] * 1.7], [c[0] * 0.95, c[1] * 1.05, c[2]], { nv: 2, tw: jit(i, 3) * 4.2, cup: 0.25, ph, hs: k => hs[k], uv: k => k % 2, ao0: 0.4, ao1: 1.05, prof: s => (s > 0.92 ? 0.2 + 0.8 * Math.sqrt((1 - s) / 0.08) : 1) * Math.min(1, 0.42 + s * 5) });
     }
@@ -14142,8 +14157,9 @@ const P3GROW = {
       for (let k = 1; k <= sg; k++) {
         const s = k / sg, tip = clamp((s - 0.5) / 0.5, 0, 1), a0 = (k % 2) * 1.571 + ph + k * 0.12, crown = k >= sg - 1, up = crown ? 1.5 : lerp(0.15, 0.6, tip), ln = (1.08 + 0.35 * (1 - tip)) * (crown ? 0.62 : 1) * (0.9 + 0.2 * h(i * 40 + k, 3));
         const lo = [0.25, 0.38, 0.10], hi = strong ? [0.74, 0.30, 0.22] : [0.52, 0.56, 0.18], c = p3v.mix(lo, hi, Math.pow(tip, 1.3)), d = 0.86 + 0.28 * h(i * 40 + k, 5);
-        for (let m = 0; m < (crown ? 4 : 2); m++) {
-          const a = a0 + m * (crown ? 1.571 : 3.1416), D = p3v.nm([Math.cos(a), up, Math.sin(a)]), q = P[k], e = [q[0] + D[0] * ln, q[1] + D[1] * ln, q[2] + D[2] * ln];
+        const cnt = (crown && k === sg) ? 3 : 2;
+        for (let m = 0; m < cnt; m++) {
+          const a = a0 + m * (cnt === 3 ? 2.0944 : 3.1416), D = p3v.nm([Math.cos(a), up, Math.sin(a)]), q = P[k], e = [q[0] + D[0] * ln, q[1] + D[1] * ln, q[2] + D[2] * ln];
           p3leaf(p3arc(q, e, 2, [0, 0.06, 0], crown ? 0 : 0.16), ln * 0.205, [-D[0] * up * 0.8, 1, -D[2] * up * 0.8 + 0.25], 'rotala' + Math.floor(h(i * 97 + k * 4 + m, 7) * 4.99), c.map(v => v * d * 0.9), c.map(v => v * d * 1.08), { nv: 2, cup: 0.35, flip: m, ph, hs: () => hs(k), ao0: lerp(0.42, 0.95, s), ao1: lerp(0.62, 1.08, s), ns: 1, z: -bz + D[2] * 0.35 + (h(i * 31 + k, 9) - 0.5) * 0.2 });
         }
       }
@@ -14169,7 +14185,7 @@ const P3GROW = {
       const a = (r() - 0.5) * 1.9, len = (6 + r() * 7) * Math.min(1.25, p.g) * (G.h / 24), dz = (r() - 0.5) * 2, k = 1 + (r() - 0.5) * 0.3; r(); r();
       const oz = jit(i, 1) * 1.5, rp = atR(0.5 + jit(i, 2) * 0.85), st = [rp[0], rp[1] + 0.05, rp[2] + jit(i, 3) * 0.16], tp = [st[0] + Math.sin(a) * len * 0.8, st[1] + Math.cos(a) * len * 0.78, st[2] - dz + oz * len * 0.15];
       const cell = 'fern' + [0, 1, 2, 0, 3][Math.floor(h(i, 6) * 4.99)], c = [0.20 * k, 0.335 * k, 0.085 * k], z = cell === 'fern0';
-      p3grp(0.45, len, len * 0.06); p3leaf(p3arc(st, tp, 14, [Math.sign(a || 1) * len * 0.07, len * 0.06, 0], len * (0.08 + 0.22 * h(i, 4))), len * (z ? 0.082 : 0.062), [-Math.sin(a) * 0.5, 0.35, 0.85 + oz * 0.2], cell, c.map(v => v * 0.78), c.map((v, q) => v * [1.2, 1.15, 0.9][q]), { nv: 4, flip: h(i, 5) > 0.5, cup: 0.18, wave: 0.28, wn: 4 + h(i, 9) * 3, ph: i * 1.7, roll: jit(i, 7) * 1.1, tw: jit(i, 10) * 1.4, hs: q => q / 14, ao0: 0.5, ao1: 1.05, prof: z ? null : s => Math.min(1, 0.3 + s * 4) * (s > 0.8 ? 1 - (s - 0.8) * 2.6 : 1) });
+      p3grp(0.45, len, len * 0.08); p3leaf(p3arc(st, tp, 14, [Math.sign(a || 1) * len * 0.07, len * 0.06, 0], len * (0.08 + 0.22 * h(i, 4))), len * (z ? 0.095 : 0.078), [-Math.sin(a) * 0.5, 0.35, 0.85 + oz * 0.2], cell, c.map(v => v * 0.78), c.map((v, q) => v * [1.2, 1.15, 0.9][q]), { nv: 4, flip: h(i, 5) > 0.5, cup: 0.18, wave: 0.28, wn: 4 + h(i, 9) * 3, ph: i * 1.7, roll: jit(i, 7) * 1.1, tw: jit(i, 10) * 1.4, hs: q => q / 14, ao0: 0.5, ao1: 1.05, prof: z ? null : s => Math.min(1, 0.3 + s * 4) * (s > 0.8 ? 1 - (s - 0.8) * 2.6 : 1) });
     }
   },
   anubias(p, b, r, h, jit) {
@@ -14177,7 +14193,7 @@ const P3GROW = {
     const RP = p3rhizome(B, 1.5 * Math.min(1, 0.5 + p.g * 0.5), 0.26, [0.20, 0.25, 0.10], h, 6, p);
     const atR = u => { const f = clamp(u, 0, 1) * (RP.length - 1), i0 = Math.min(RP.length - 2, f | 0), t = f - i0; return [0, 1, 2].map(k => lerp(RP[i0][k], RP[i0 + 1][k], t)); };
     for (let i = 0; i < n; i++) {
-      const a = (i / n - 0.5) * 2.6 + (r() - 0.5) * 0.3, len = (2.6 + r() * 1.6) * gk * (G.h / 24), oz = jit(i, 1) * 2; r();
+      const a = (i / n - 0.5) * 2.6 + (r() - 0.5) * 0.3, len = (2.6 + r() * 1.6) * gk * Math.min(1.2, Math.pow(Math.max(1, G.h / 24), 0.25)), oz = jit(i, 1) * 2; r();
       const rp = atR((i + 0.5) / n), s0 = [rp[0], rp[1] + 0.06, rp[2] + jit(i, 2) * 0.14], st = [s0[0] + Math.sin(a) * len * 0.5, s0[1] + Math.cos(a) * len * 0.55 + 0.45, s0[2] + oz * len * 0.22], tp = [st[0] + Math.sin(a) * len * 0.95, st[1] + Math.cos(a) * len * 0.45 - 0.12 * len * Math.abs(Math.sin(a)), st[2] + oz * len * 0.35 + len * 0.18];
       const k = 1 + jit(i, 3) * 0.35, nw = h(i, 8) < 0.2, c = nw ? [0.26, 0.46, 0.13] : [0.125 * k, 0.285 * k, 0.095 * k], cell = 'anubias' + [2, 1, 0, 2][Math.floor(h(i, 6) * 3.99)];
       p3grp(0.16, len * 1.6, len * 0.28); p3tube(p3arc(s0, st, 5, [0, 0.12, 0], 0), 0.085, 0.07, [0.24, 0.36, 0.14], { ao0: 0.5, ao1: 0.85, ph: i, hs: q => q / 5 * 0.35, sm: 1 });
@@ -14214,13 +14230,19 @@ function p3woodSeg(B, halfLen, pl) {
     }
     const e = br[idx]; return [e[0], e[1], e[2], e[3]];
   };
-  const P = [], R = [];
+  const Q = [], R = [], N = [];
   for (let i = 0; i <= 6; i++) {
     const q = atArc((i / 6 - 0.5) * 2 * span);
-    P.push([q[0], q[1] + q[3] * 0.30, -q[2] + q[3] * 0.14]);
-    R.push(q[3]);
+    Q.push([q[0], q[1], -q[2]]); R.push(q[3]);
   }
-  return { P, R, r0 };
+  for (let i = 0; i <= 6; i++) {
+    const T = p3v.nm(p3v.sub(Q[Math.min(6, i + 1)], Q[Math.max(0, i - 1)]));
+    let pr = [0, 1, 0.35], d = p3v.dt(pr, T), n = [pr[0] - T[0] * d, pr[1] - T[1] * d, pr[2] - T[2] * d];
+    if (Math.hypot(n[0], n[1], n[2]) < 0.15) { pr = [0, 0, 1]; d = p3v.dt(pr, T); n = [pr[0] - T[0] * d, pr[1] - T[1] * d, pr[2] - T[2] * d]; }
+    N.push(p3v.nm(n));
+  }
+  const P = Q.map((q, i) => [q[0] + N[i][0] * R[i] * 0.32, q[1] + N[i][1] * R[i] * 0.32, q[2] + N[i][2] * R[i] * 0.32]);
+  return { P, R, N, r0 };
 }
 // 根茎（流木の枝のカーブに密着させる）と、枝の側面へ抱きつく細い根
 function p3rhizome(B, len, rad, c, h, nr, pl) {
@@ -14235,11 +14257,13 @@ function p3rhizome(B, len, rad, c, h, nr, pl) {
     const u = clamp(0.08 + h(i, 21) * 0.84, 0, 1), rp = atR(u);
     const sd = h(i, 23) < 0.5 ? -1 : 1;
     // 流木上の根は枝の太さの範囲内で側面へ沿わせ、空中へ長く垂れないようにする
-    const l = seg ? Math.min(0.4 + h(i, 22) * 0.85, wr * 1.35) : (0.35 + h(i, 22) * 0.55);
+    const l = seg ? Math.min(0.4 + h(i, 22) * 0.85, wr * 1.15) : (0.35 + h(i, 22) * 0.55);
+    const nb = seg ? seg.N[Math.min(6, Math.round(u * 6))] : [0, 1, 0];
     const pts = [0, 1, 2, 3, 4].map(k => {
-      const f = k / 4, wrap = seg ? Math.sin(f * Math.PI) * wr * 0.24 : 0;
-      const sx = (h(i, 24) - 0.5) * 0.22 * f;
-      return [rp[0] + sx + Math.sin(k * 2 + i) * 0.04, rp[1] - l * f, rp[2] + sd * wrap - (seg ? f * wr * 0.16 : 0)];
+      const f = k / 4, wrap = seg ? Math.sin(f * Math.PI) * wr * 0.26 : 0;
+      const sx = (h(i, 24) - 0.5) * 0.20 * f;
+      if (!seg) return [rp[0] + sx + Math.sin(k * 2 + i) * 0.04, rp[1] - l * f, rp[2]];
+      return [rp[0] - nb[0] * l * f * 0.62 + sx + Math.sin(k * 2 + i) * 0.03, rp[1] - (nb[1] * 0.62 + 0.42) * l * f, rp[2] - nb[2] * l * f * 0.55 + sd * wrap];
     });
     p3tube(pts, 0.028, 0.014, [0.30, 0.25, 0.15], { ao0: 0.7, ao1: 0.6 });
   }
@@ -14262,7 +14286,7 @@ P3.T = 0;
 function p3dyn(t, G1, dt, live) {
   if (!P3.gl || !P3.mesh.size || !(dt > 0)) return;
   const fs = []; for (const f of live) { if (SPECIES[f.sp].crit) continue; const A = ANIM.get(f.id); if (!A || !Number.isFinite(A.x + A.y + A.z + A.yaw)) continue; const cp = Math.cos(A.pitch || 0), v = A.v || 0, ax = Math.cos(A.yaw) * cp, ay = Math.sin(A.pitch || 0), az = Math.sin(A.yaw) * cp, pk = typeof fishPushK === 'function' ? fishPushK(f) : clamp(f.L / 4, 0.4, 3.5); fs.push({ id: f.id, L: f.L, pk, x: A.x, y: A.y, z: A.z, ax, ay, az, vx: ax * v, vz: az * v, hh: (P3HR[f.sp] || 0.15) * f.L, th: f.L * 0.075 + 0.12 }); }
-  const ns = dt > 0.04 ? Math.ceil(dt / 0.034) : 1, h = dt / ns; P3.T += dt;
+  const ns = dt > 0.025 ? Math.ceil(dt / 0.016) : 1, h = dt / ns; P3.T += dt;
   for (const p of t.plants) {
     const m = P3.mesh.get(p); if (!m) continue;
     const b = m.bb, nr = fs.filter(f => { const e = f.L * 0.6 + 3; return f.x > b.x0 - e && f.x < b.x1 + e && f.y > b.y0 - e && f.y < b.y1 + e && f.z > b.z0 - e && f.z < b.z1 + e; });
@@ -14302,9 +14326,10 @@ function p3dyn(t, G1, dt, live) {
           pz += sgZ * ps * 0.95; px += sgX * ps * 0.85;
         }
       }
-      const ra = Math.abs(fx) > Math.abs(q.ax || 0) ? 12 : (1.5 + PH.stiff * 2.2), rb = Math.abs(fz) > Math.abs(q.az || 0) ? 12 : (1.5 + PH.stiff * 2.2);
+      const raD = PH.raDec || (2.4 + PH.stiff * 7.5);
+      const ra = Math.abs(fx) > Math.abs(q.ax || 0) ? 20 : raD, rb = Math.abs(fz) > Math.abs(q.az || 0) ? 20 : raD;
       q.ax = (q.ax || 0) + (fx * 1.4 - (q.ax || 0)) * Math.min(1, dt * ra); q.az = (q.az || 0) + (fz * 1.4 - (q.az || 0)) * Math.min(1, dt * rb);
-      const k = q.w * q.w * (0.45 + PH.stiff * 1.35), c = PH.damp * q.w, lm = q.H * PH.lmK;
+      const k = q.w * q.w * (PH.kMul || (0.45 + PH.stiff * 1.35)), c = 2 * (PH.zeta || 1.06) * Math.sqrt(k), lm = q.H * PH.lmK;
       for (let n = 0; n < ns; n++) { q.vx += ((aim - q.dx) * k - q.vx * c + q.ax + px) * h; q.vz += (-q.dz * k - q.vz * c + q.az + pz) * h; q.dx += q.vx * h; q.dz += q.vz * h; }
       if (Math.abs(q.dx) > lm) { q.dx = Math.sign(q.dx) * lm; q.vx *= 0.25; } if (Math.abs(q.dz) > lm * 0.65) { q.dz = Math.sign(q.dz) * lm * 0.65; q.vz *= 0.25; }
       if (!Number.isFinite(q.dx + q.dz + q.vx + q.vz + q.ax + q.az)) q.dx = q.dz = q.vx = q.vz = q.ax = q.az = 0;
@@ -14334,13 +14359,14 @@ function p3scene(t, plist, L, M, cw, ch, F, sickOf, dzF) {
     const wood = PLANTS[p.k].where === 'wood', z0 = base[2] - (wood ? 0.6 : 0), bb = m.bb, N = m.lf.length, kp = G.ppc, part = new Int16Array(N), gs = new Map(), hard = new Uint8Array(N);
     // この水草と重なって見えそうな魚
     const c0 = G.proj(bb.x0 - 4, bb.y1 + 2, bb.z0), c1 = G.proj(bb.x1 + 4, bb.y0 - 2, bb.z0), c2 = G.proj(bb.x0 - 4, bb.y1 + 2, bb.z1), c3 = G.proj(bb.x1 + 4, bb.y0 - 2, bb.z1), X0 = Math.min(c0.X, c2.X), X1 = Math.max(c1.X, c3.X), Y0 = Math.min(c0.Y, c2.Y), Y1 = Math.max(c1.Y, c3.Y);
+    const cv = (typeof PLANT_PHYS !== 'undefined' && PLANT_PHYS[p.k] ? PLANT_PHYS[p.k].curve : 1.7);
     const nr = []; F.forEach((f, r) => { if (f.x + f.hx > X0 && f.x - f.hx < X1 && f.y + f.hy > Y0 && f.y - f.hy < Y1) nr.push([f, r]); });
     const lz = m.lf.map(q => q.fx === 0 ? z0 : q.z - (wood ? 0.6 : 0));
     m.lf.forEach((q, i) => {
       const C = []; let k0 = 0; for (const f of F) if (f.z > lz[i]) k0++; else break;
       if (nr.length && q.S.length) {
         // 画面で見た葉の線（しなったあと）。魚ごとに、いちばん近い所で前後を見る
-        const P = q.S.map(a => { const c = Math.pow(Math.max(0, a[3]), 1.7), z = a[2] + q.dz * c, v = G.proj(a[0] + q.dx * c, a[1], z); return [v.X, v.Y, z, v.s]; }), w = (q.hw + (m.B[i * 4 + 2] || 0)) * kp;
+        const P = q.S.map(a => { const c = Math.pow(Math.max(0, a[3]), cv), z = a[2] + q.dz * c, v = G.proj(a[0] + q.dx * c, a[1], z); return [v.X, v.Y, z, v.s]; }), w = (q.hw + (m.B[i * 4 + 2] || 0)) * kp;
         for (const [f, r] of nr) {
           let bd = 1e9, z = 0; const hx = f.hx + w, hy = f.hy + w * 0.5;
           for (let n = 0; n < P.length; n++) { const a = P[n], b = P[n + 1] || a, ex = (b[0] - a[0]) / hx, ey = (b[1] - a[1]) / hy, qx = (f.x - a[0]) / hx, qy = (f.y - a[1]) / hy, e2 = ex * ex + ey * ey, u = e2 > 0 ? clamp((qx * ex + qy * ey) / e2, 0, 1) : 0, d = Math.hypot(qx - ex * u, qy - ey * u); if (d < bd) { bd = d; z = a[2] + (b[2] - a[2]) * u; } }
@@ -14353,7 +14379,7 @@ function p3scene(t, plist, L, M, cw, ch, F, sickOf, dzF) {
     if (nr.length) { const o = m.cmd.map(a => a[2]); let v = 0; for (const i of o) { if (!hard[i]) part[i] = Math.max(part[i], v); v = Math.max(v, part[i]); } v = 1e4; for (let n = o.length - 1; n >= 0; n--) { const i = o[n]; if (!hard[i]) part[i] = Math.min(part[i], v); v = Math.min(v, part[i]); } }
     const boxOf = (n, gh) => {
       let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9, zs = 0, zn = 0;
-      m.lf.forEach((q, i) => { if (gh ? !gh.ga[i] : part[i] !== n) return; zs += lz[i]; zn++; const fl = m.B[i * 4 + 2] + 0.3; for (const a of q.S) { const k = Math.pow(Math.max(0, a[3]), 1.7), P = G.proj(a[0] + q.dx * k, a[1], a[2] + q.dz * k), r = (q.hw + fl + 0.5) * G.ppc * P.s, dn = (q.dx * q.dx + q.dz * q.dz) * k * 0.6 / q.H * G.ppc; x0 = Math.min(x0, P.X - r); x1 = Math.max(x1, P.X + r); y0 = Math.min(y0, P.Y - r); y1 = Math.max(y1, P.Y + r + dn); } });
+      m.lf.forEach((q, i) => { if (gh ? !gh.ga[i] : part[i] !== n) return; zs += lz[i]; zn++; const fl = m.B[i * 4 + 2] + 0.3; for (const a of q.S) { const k = Math.pow(Math.max(0, a[3]), cv), P = G.proj(a[0] + q.dx * k, a[1], a[2] + q.dz * k), r = (q.hw + fl + 0.5) * G.ppc * P.s, dn = (q.dx * q.dx + q.dz * q.dz) * k * 0.6 / q.H * G.ppc; x0 = Math.min(x0, P.X - r); x1 = Math.max(x1, P.X + r); y0 = Math.min(y0, P.Y - r); y1 = Math.max(y1, P.Y + r + dn); } });
       if (N && m.lf[0].fx === 0 && (gh ? gh.ga[0] : part[0] === n)) y1 += 2 * G.ppc;   // 根
       if (gh) { const f = gh.f; x0 = Math.max(x0, f.x - f.hx * 1.25); x1 = Math.min(x1, f.x + f.hx * 1.25); y0 = Math.max(y0, f.y - f.hy * 1.3); y1 = Math.min(y1, f.y + f.hy * 1.3); }   // 魚の上にもう1回：その魚の四角だけ
       x0 = Math.max(x0, vx0); y0 = Math.max(y0, vy0); x1 = Math.min(x1, vx1); y1 = Math.min(y1, vy1); if (x1 - x0 < 0.5 / s0 || y1 - y0 < 0.5 / s0) return;
@@ -14412,7 +14438,7 @@ function p3sprite(t, p, L, R, sick, alg) {
   y1 += 2 * G.ppc;   // 根
   const pw = Math.ceil((x1 - x0) * R), ph = Math.ceil((y1 - y0) * R); if (!(pw > 0 && ph > 0)) return null;
   const k = Math.min(1, 2048 / Math.max(pw, ph)), w = Math.max(1, Math.ceil(pw * k)), h = Math.max(1, Math.ceil(ph * k));
-  const B = m.B.slice(); for (let i = 0; i < 32; i++) m.B[i * 4] = m.B[i * 4 + 1] = m.B[i * 4 + 2] = 0;   // しならせない形で
+  const B = m.B.slice(); for (let i = 0; i < 64; i++) m.B[i * 4] = m.B[i * 4 + 1] = m.B[i * 4 + 2] = 0;   // しならせない形で
   p3size(w, h); p3render(m, 0, 0, x0, y0, w, h, R * k, [new Float32Array([G.TX0, G.TY0, G.ppc, G.f]), new Float32Array([G.w / 2, G.h, G.yEye, G.yW - 0.12])], G.ppc, P3LOOK[p.k], sick, alg); m.B.set(B);
   const c = makeCanvas(w, h); c.getContext('2d').drawImage(P3.cv, 0, 0, w, h, 0, 0, w, h);
   return { c, x0, y0, w, h, R: R * k };
@@ -14431,7 +14457,7 @@ function p3spriteBins(t, p, L, sp, sick, alg) {
   const n = clamp(Math.round((z1 - z0) / 1.5), 1, 3); if (n < 2) return null;   // 3枚まで（ふやすと、魚のそばで写す画素がふえて重い）
   const part = new Int16Array(N); lz.forEach((z, i) => { part[i] = clamp(Math.floor((z1 - z) / (z1 - z0) * n), 0, n - 1); });
   { let v = 0; for (const c of m.cmd) { part[c[2]] = Math.max(part[c[2]], v); v = part[c[2]]; } }   // 描く順（奥から）とそろえる
-  const B = m.B.slice(); for (let i = 0; i < 32; i++) m.B[i * 4] = m.B[i * 4 + 1] = m.B[i * 4 + 2] = 0;   // しならせない形で（p3sprite と同じ）
+  const B = m.B.slice(); for (let i = 0; i < 64; i++) m.B[i * 4] = m.B[i * 4 + 1] = m.B[i * 4 + 2] = 0;   // しならせない形で（p3sprite と同じ）
   const gq = [new Float32Array([G.TX0, G.TY0, G.ppc, G.f]), new Float32Array([G.w / 2, G.h, G.yEye, G.yW - 0.12])], out = [];
   for (let b = 0; b < n; b++) {
     let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9, zs = 0, zn = 0;
@@ -14466,8 +14492,8 @@ function p3carpetQuads(L) {
 function p3moss3(p, b, R) {
   const r = rng32(p.seed ^ 0x305), X = p3v; p3begin(); p3grp(0, 1, 1);
   const leaf = (dir, l, cell, k, hw, d0) => {
-    const D = X.nm(dir), s = [b[0] + D[0] * R * d0, b[1] + D[1] * R * d0 * 0.7, -(b[2] + D[2] * R * d0)], e = [s[0] + D[0] * l, s[1] + D[1] * l, s[2] - D[2] * l], c = [0.17 * k, 0.285 * k, 0.075 * k], bow = (r() - 0.5) * l * 0.25;
-    p3leaf(p3arc(s, e, 3, [-D[1] * bow, D[0] * bow, 0], l * 0.05), l * hw, X.nm([D[0], D[1] + 0.35, -D[2]]), cell, c.map(v => v * 0.75), c.map((v, q) => v * [1.25, 1.2, 1][q]), { nv: 2, flip: r() > 0.5, cup: -0.3, ao0: 0.8, ao1: 1.05, ns: 1 });
+    const D = X.nm(dir), s = [b[0] + D[0] * R * d0 * 1.15, b[1] + D[1] * R * d0 * 0.48, -(b[2] + D[2] * R * d0 * 1.05)], e = [s[0] + D[0] * l * 1.1, s[1] + D[1] * l * 0.68, s[2] - D[2] * l], c = [0.17 * k, 0.285 * k, 0.075 * k], bow = (r() - 0.5) * l * 0.25;
+    p3leaf(p3arc(s, e, 3, [-D[1] * bow, D[0] * bow, 0], l * (0.14 + (1 - Math.abs(D[1])) * 0.14)), l * hw, X.nm([D[0], D[1] + 0.35, -D[2]]), cell, c.map(v => v * 0.75), c.map((v, q) => v * [1.25, 1.2, 1][q]), { nv: 2, flip: r() > 0.5, cup: -0.3, ao0: 0.8, ao1: 1.05, ns: 1 });
   };
   const rnd = up => { const a = r() * 6.283, y = up + r() * (1 - up), q = Math.sqrt(1 - y * y); return [Math.cos(a) * q, y, Math.sin(a) * q]; };
   for (let i = 0; i < 9; i++) leaf(rnd(0.2), R * (0.6 + r() * 0.3), 'clump', 0.55 + i / 9 * 0.45, 0.5, 0.1);
@@ -17475,6 +17501,7 @@ function frame(ts, dt) {
     for (const q of st.P) {
       const Lk = q.L, m2 = q.sway && P3.mesh && P3.mesh.get(q.p), B = m2 && m2.lf.length === q.m.lf.length ? m2.B : zero;
       if (B === zero) for (let i = 0; i < Math.min(64, q.m.lf.length); i++) zero[i * 4 + 3] = q.m.lf[i].H;
+      if (PU.uW) gl.uniform4f(PU.uW, P3.T || 0, Lk.flut || 2.1, 0, 0);
       if (PU.uCurve) gl.uniform1f(PU.uCurve, (typeof PLANT_PHYS !== 'undefined' && PLANT_PHYS[q.p.k] ? PLANT_PHYS[q.p.k].curve : 1.7));
       gl.uniform4fv(PU.uB, B); gl.uniform4f(PU.uK, Lk.mono, Lk.con, Lk.bump, Lk.blur || 0); gl.uniform4f(PU.uH, clamp(1 - q.p.hp / 100, 0, 1), alg, Lk.trans, Lk.gloss);
       gl.bindVertexArray(q.m.vao); gl.drawElements(gl.TRIANGLES, q.m.ni, gl.UNSIGNED_INT, 0); calls++;
@@ -17799,7 +17826,7 @@ window.v360auto = function () { V360.cam.auto = !V360.cam.auto; V360.cam.idle = 
 // ============================================================================
 // game.html：セーブ・時計・天気・画面・手入れ・お店・魚の一覧・図鑑・設定・コイン連携・起動
 // ============================================================================
-const GAME_VERSION = 'v0.25.0';
+const GAME_VERSION = 'v0.25.1';
 const GAME_TITLE = 'おてんきアクアリウム';
 const SAVE_KEY = 'aqua_save';
 const ID_KEY = 'aqua_id';
