@@ -8219,7 +8219,9 @@ function carpetSprite(t, p, base, sick, alg) {
   const gg = Math.min(1.6, p.g);
   const sc = 0.7 + G.w / 150;
   const rx = (2 + gg * 5.5) * sc, rz = Math.min(G.d * 0.3, rx * 0.6), hgt = 0.7 + gg * 1.7;
-  const res = CARPET_RES.find(s => s >= PLANT_RES * 0.92) || 24;
+  const rawRes = CARPET_RES.find(s => s >= PLANT_RES * 0.92) || 24;
+  const estSpan = Math.max(rx * 2.4, rz * 2.0) * G.ppc + 8;
+  const res = Math.max(1, Math.min(rawRes, Math.floor(2048 / Math.max(1, estSpan))));
   const key = [p.seed, Math.round(gg * 20), Math.round(sick * 6), Math.round(alg * 6), res, Math.round(base[0] * 2), Math.round(base[2] * 2), G.LW, G.LH, t.size].join('|');
   let C = CARPET.get(key);
   if (C) return C;
@@ -8232,8 +8234,9 @@ function carpetSprite(t, p, base, sick, alg) {
   y1 = Math.max(y1, sh0.Y + 2); x0 = Math.min(x0, sh0.X - rx * G.ppc * sh0.s); x1 = Math.max(x1, sh0.X + rx * G.ppc * sh0.s);
   if (!(x1 > x0)) return null;
   x0 -= 2; y0 -= 2; x1 += 2; y1 += 2;
-  const c = makeCanvas((x1 - x0) * res, (y1 - y0) * res), cx = c.getContext('2d');
-  cx.scale(res, res); cx.translate(-x0, -y0);
+  const rUse = Math.min(res, 2048 / Math.max(1, x1 - x0, y1 - y0));
+  const c = makeCanvas((x1 - x0) * rUse, (y1 - y0) * rUse), cx = c.getContext('2d');
+  cx.scale(rUse, rUse); cx.translate(-x0, -y0);
   // 下の砂利に落ちるかげ
   {
     const cy = (sh0.Y + sh1.Y) / 2, ry = Math.max(1, (sh0.Y - sh1.Y) / 2 * 1.1), rxp = rx * G.ppc * (sh0.s + sh1.s) / 2 * 1.05;
@@ -8246,7 +8249,7 @@ function carpetSprite(t, p, base, sick, alg) {
   cx.strokeStyle = 'rgba(150,175,110,0.8)'; cx.lineWidth = Math.max(0.25, 0.04 * G.ppc);
   for (const s of stems) { cx.beginPath(); s.forEach((v, i) => { const q = G.proj(v[0], v[1], v[2]); i ? cx.lineTo(q.X, q.Y) : cx.moveTo(q.X, q.Y); }); cx.stroke(); }
   // 写真の葉（plant3d.html）
-  if (typeof P3 !== 'undefined' && p3carpet(cx, L, x0, y0, x1 - x0, y1 - y0, res, sick, alg, p.seed)) L.length = 0;
+  if (typeof P3 !== 'undefined' && p3carpet(cx, L, x0, y0, x1 - x0, y1 - y0, rUse, sick, alg, p.seed)) L.length = 0;
   // 奥・下の葉から。上の葉ほど明るい黄緑、中は暗い緑。元気がないと黄色っぽく、コケがつくと茶色っぽく
   const ord = L.map((o, i) => i).sort((a, b) => (L[b].z - L[b].y * 0.9) - (L[a].z - L[a].y * 0.9));
   const hue0 = lerp(96, 58, sick * 0.8) - alg * 30, sat = lerp(58, 34, sick) - alg * 18;
@@ -8283,7 +8286,8 @@ function carpetSprite(t, p, base, sick, alg) {
 const MOSS = new Map();
 function mossSprite(p, R, sick, alg) {
   const ph = typeof P3 !== 'undefined' && p3ok();   // 写真のモス（plant3d.html）
-  const res = ph ? CARPET_RES.find(s => s >= PLANT_RES * 0.92) || 24 : Math.min(3, (window.devicePixelRatio || 1) * (typeof VIEW !== 'undefined' ? VIEW.zoom : 1));
+  const rawRes = ph ? CARPET_RES.find(s => s >= PLANT_RES * 0.92) || 24 : Math.min(3, (window.devicePixelRatio || 1) * (typeof VIEW !== 'undefined' ? VIEW.zoom : 1));
+  const res = Math.max(1, Math.min(rawRes, 1024 / Math.max(1, R * 2.6)));
   const key = p.seed + '|' + Math.round(R * res) + '|' + Math.round(sick * 5) + '|' + Math.round(alg * 5);
   let c = MOSS.get(key);
   if (c) return c;
@@ -15753,7 +15757,7 @@ function room2d(g, G, RL, th) {
 // ===========================================================================
 const V360 = {
   on: false, st: null, fail: 0, msg: '',
-  cam: { yaw: 0, el: 7, dist: 0, yawTo: 0, elTo: 7, distTo: 0, tgt: null, tgtTo: null, fol: null, auto: false, idle: 0, pov: 3, lookYaw: 0, lookEl: 0, yawOff: 0, elOff: 6, povYaw: 0, povPitch: 0, povEye: null, povTgt: null, povInit: false },
+  cam: { yaw: 0, el: 7, dist: 0, yawTo: 0, elTo: 7, distTo: 0, tgt: null, tgtTo: null, fol: null, auto: false, idle: 0, pov: 3, lookYaw: 0, lookEl: 0, yawOff: 0, elOff: 6, povYaw: 0, povPitch: 0, povEye: null, povTgt: null, povInit: false, curFov: 36, zoomK: 1, eyeDist: 0 },
   scale: 1, slow: 0, fast: 0, last: 0, stat: { ms: 0, fish: 0, calls: 0, W: 0, H: 0 }
 };
 (() => {
@@ -17278,24 +17282,33 @@ function camStep(dt, asp) {
   }
   const k = 1 - Math.exp(-dt * (c.fol != null ? 3 : 5));
   for (let i = 0; i < 3; i++) c.tgt[i] += (goal[i] - c.tgt[i]) * k;
-  c.elTo = clamp(c.elTo, -4, 75); c.distTo = clamp(c.distTo, c.fol != null ? 18 : fit * 0.45, fit * 1.6);
+  const dMin = c.fol != null ? 3.5 : Math.max(2.5, fit * 0.06), dMax = fit * 3.2;
+  c.elTo = clamp(c.elTo, -4, 75); c.distTo = clamp(c.distTo, dMin, dMax);
   const kk = 1 - Math.exp(-dt * 9);
   c.yaw += (c.yawTo - c.yaw) * kk; c.el += (c.elTo - c.el) * kk; c.dist += (c.distTo - c.dist) * kk;
   const yaw = c.yaw * Math.PI / 180, el = c.el * Math.PI / 180, dir = [Math.sin(yaw) * Math.cos(el), Math.sin(el), -Math.cos(yaw) * Math.cos(el)];
-  // 目は、いつも水槽の外（中に入ると、ガラス・水面・明るさの重ね方がくずれる）
-  let dist = c.dist; const m = 3, x0 = -m, x1 = G.w + m, y0 = -m, y1 = G.h + m, z0 = -m, z1 = G.d + m;
+  // 目はいつも水槽の外（ガラスよりさらに寄る時は望遠レンズ 36°→9.5°、部屋の壁よりさらに引く時は広角レンズ 36°→58.3° へなめらかに移行）
+  const m = 3, x0 = -m, x1 = G.w + m, y0 = -m, y1 = G.h + m, z0 = -m, z1 = G.d + m;
   const inside = p => p[0] > x0 && p[0] < x1 && p[1] > y0 && p[1] < y1 && p[2] > z0 && p[2] < z1;
+  let tOutDist = 0;
+  if (inside(c.tgt)) {
+    let tOut = 1e9;
+    for (let i = 0; i < 3; i++) { const lo = [x0, y0, z0][i], hi = [x1, y1, z1][i]; if (dir[i] > 1e-6) tOut = Math.min(tOut, (hi - c.tgt[i]) / dir[i]); else if (dir[i] < -1e-6) tOut = Math.min(tOut, (lo - c.tgt[i]) / dir[i]); }
+    tOutDist = tOut + 1;
+  }
   const RB = V360.st && V360.st.rm && V360.st.rm.box;
-  if (RB) {   // 部屋のかべ・天井・床より外へ出ない（かべから18cm）
-    const lo = [RB.X0 + 18, RB.FY + 22, RB.Z0 + 18], hi = [RB.X1 - 18, RB.CY - 15, RB.Z1 - 18]; let tm = 1e9;
+  let tRoomMax = 1e9;
+  if (RB) {   // 部屋のかべ・天井・床より外へ出ない（かべから10cm）
+    const lo = [RB.X0 + 10, RB.FY + 18, RB.Z0 + 10], hi = [RB.X1 - 10, RB.CY - 12, RB.Z1 - 10]; let tm = 1e9;
     for (let i = 0; i < 3; i++) { if (dir[i] > 1e-6) tm = Math.min(tm, (hi[i] - c.tgt[i]) / dir[i]); else if (dir[i] < -1e-6) tm = Math.min(tm, (lo[i] - c.tgt[i]) / dir[i]); }
-    if (tm > 5) dist = Math.min(dist, tm);
+    if (tm > 5) tRoomMax = tm;
   }
-  let eye = X3.add(c.tgt, X3.sc(dir, dist));
-  if (inside(eye)) {   // 目から見て水槽の箱を出るところまで下がる
-    let tOut = 1e9; for (let i = 0; i < 3; i++) { const lo = [x0, y0, z0][i], hi = [x1, y1, z1][i]; if (dir[i] > 1e-6) tOut = Math.min(tOut, (hi - c.tgt[i]) / dir[i]); else if (dir[i] < -1e-6) tOut = Math.min(tOut, (lo - c.tgt[i]) / dir[i]); }
-    dist = Math.max(dist, tOut + 1); eye = X3.add(c.tgt, X3.sc(dir, dist));
-  }
+  const rawDist = c.dist, eyeDist = clamp(rawDist, tOutDist, Math.max(tOutDist, tRoomMax));
+  let fovDeg = 36;
+  if (tOutDist > 0.1 && rawDist < tOutDist) fovDeg = 36 * clamp(Math.pow(rawDist / tOutDist, 0.88), 0.264, 1.0);
+  else if (tRoomMax < 1e8 && rawDist > tRoomMax) fovDeg = 36 * clamp(Math.pow(rawDist / tRoomMax, 0.55), 1.0, 1.62);
+  c.curFov = fovDeg; c.zoomK = fovDeg / 36; c.eyeDist = eyeDist;
+  let eye = X3.add(c.tgt, X3.sc(dir, eyeDist));
   if (eye[1] < -60) eye[1] = -60;   // 床より下へは行かない
   return { eye, tgt: c.tgt };
 }
@@ -17390,7 +17403,7 @@ function frame(ts, dt) {
   const small = typeof F3P !== 'undefined' && F3P.small, budget = (small ? 1.0e6 : 2.1e6) * V360.scale * V360.scale;
   const s = Math.min(1, Math.sqrt(budget / (cv.width * cv.height))), W = Math.max(64, Math.round(cv.width * s)), H = Math.max(64, Math.round(cv.height * s));
   if (F3.cv.width !== W || F3.cv.height !== H) { F3.cv.width = W; F3.cv.height = H; F3.cellFrame = -1; }
-  const asp = W / H, { eye, tgt } = camStep(dt, asp), pov = V360.cam.pov || 3, fovDeg = pov === 1 ? 58 : pov === 2 ? 44 : 36, nearC = pov === 1 ? 0.35 : pov === 2 ? 0.6 : 2;
+  const asp = W / H, { eye, tgt } = camStep(dt, asp), pov = V360.cam.pov || 3, fovDeg = pov === 1 ? 58 : pov === 2 ? 44 : clamp(V360.cam.curFov || 36, 9, 60), nearC = pov === 1 ? 0.35 : pov === 2 ? 0.6 : clamp((V360.cam.eyeDist || 10) * 0.04, 0.4, 2);
   const cam = camera(eye, tgt, fovDeg * Math.PI / 180, asp, nearC), pxu = cam.fy * H / 2;
   V360.lastCam = cam; V360.lastWH = [W, H];
   const ms = gameNow(), light = lightLevel(t, ms), RL = roomLight(ms);
@@ -17788,7 +17801,7 @@ function v360ui() {
       if (P.size === 1) {
         if (c.pov === 1) { c.lookYaw = clamp((c.lookYaw || 0) - dx / r.width * 180, -110, 110); c.lookEl = clamp((c.lookEl || 0) + dy / r.height * 95, -55, 55); }
         else if (c.pov === 2) { c.yawOff = (c.yawOff == null ? 22 : c.yawOff) - dx / r.width * 210; c.elOff = clamp((c.elOff == null ? 8 : c.elOff) + dy / r.height * 100, -26, 48); }
-        else { c.yawTo -= dx / r.width * 220; c.elTo = clamp(c.elTo + dy / r.height * 110, -4, 75); }
+        else { const rk = (c.zoomK && c.zoomK < 1) ? (0.2 + 0.8 * c.zoomK) : 1; c.yawTo -= dx / r.width * 220 * rk; c.elTo = clamp(c.elTo + dy / r.height * 110 * rk, -4, 75); }
       }
       else if (P.size === 2 && c.pov !== 1) { const [a, b] = [...P.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch > 0 && d > 0) c.distTo *= pinch / d; pinch = d; }
     });
@@ -17814,7 +17827,7 @@ function v360ui() {
       }
     };
     el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
-    el.addEventListener('wheel', e => { if (V360.cam.pov === 1) return; e.preventDefault(); V360.cam.distTo *= Math.exp(e.deltaY * 0.0012); V360.cam.idle = performance.now(); }, { passive: false });
+    el.addEventListener('wheel', e => { if (V360.cam.pov === 1) return; e.preventDefault(); V360.cam.distTo *= Math.exp(e.deltaY * 0.0015); V360.cam.idle = performance.now(); }, { passive: false });
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', setup); else setup();
 })();
@@ -17826,7 +17839,7 @@ window.v360auto = function () { V360.cam.auto = !V360.cam.auto; V360.cam.idle = 
 // ============================================================================
 // game.html：セーブ・時計・天気・画面・手入れ・お店・魚の一覧・図鑑・設定・コイン連携・起動
 // ============================================================================
-const GAME_VERSION = 'v0.25.1';
+const GAME_VERSION = 'v0.25.2';
 const GAME_TITLE = 'おてんきアクアリウム';
 const SAVE_KEY = 'aqua_save';
 const ID_KEY = 'aqua_id';
@@ -18277,7 +18290,7 @@ function showWelcome() {
 // ---------------------------------------------------------------------------
 let cv, cg, LW = 400, LH = 560;
 const VIEW = { zoom: 1, zoomTo: 1, cx: 200, cy: 280 };
-const ZOOM_MAX = 4.5;
+const ZOOM_MAX = 12;
 let CANVAS_MAXW = 0, REFIT = null;   // 画面の横の画素の上限（0：画面どおり。配信は live.html が画質に合わせて決める）・測り直し
 function setupCanvas() {
   MODAL_EL = document.getElementById('modal');
@@ -18405,7 +18418,7 @@ function setupInput() {
       GESTURE = false;
       if (!moved && start && performance.now() - start.t < 400) {
         const now = performance.now();
-        if (MODE === 'view' && now - lastTap < 300) { const p = toLogical(e.clientX, e.clientY); VIEW.zoomTo = VIEW.zoom > 1.2 ? 1 : 2.4; VIEW.tapX = p.x; VIEW.tapY = p.y; lastTap = 0; }
+        if (MODE === 'view' && now - lastTap < 300) { const p = toLogical(e.clientX, e.clientY); VIEW.zoomTo = VIEW.zoom > 1.2 ? 1 : 3.0; VIEW.tapX = p.x; VIEW.tapY = p.y; lastTap = 0; }
         else { lastTap = now; tapScene(e); }
       }
       if (MODE === 'scrape') scrapeEnd();
