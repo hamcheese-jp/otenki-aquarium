@@ -9506,7 +9506,9 @@ function drawCoral2D(g, o, t, now) {
   const corIm = TANKTEX.get('corals'), rect = TANKTEX.corals && TANKTEX.corals.r && TANKTEX.corals.r[o.k];
   if (corIm && rect) {
     const [sx, sy, sw, sh] = rect;
-    const dw = W * 1.12, dh = dw * (sh / sw), flip = (o.seed & 1) ? -1 : 1;
+    const rnC = k => { const x = Math.sin((o.seed || 1) * (12.9898 + k * 7.13)) * 43758.5453; return x - Math.floor(x); };
+    const dw = W * 1.12 * (0.94 + rnC(1) * 0.12), dh = dw * (sh / sw) * (0.94 + rnC(2) * 0.12), flip = (o.seed & 1) ? -1 : 1;
+    const hueD = Math.round((rnC(3) - 0.5) * 32), satK = (0.90 + rnC(4) * 0.24).toFixed(2), briK = (0.90 + rnC(5) * 0.20).toFixed(2);
     const swayCfg = o.k === 'anemone' ? [0.068, 1.25] : o.k === 'starpoly' ? [0.044, 1.55] : o.k === 'leather' ? [0.028, 0.85] : [0, 0];
     const ph = (o.seed % 17) * 0.73;
     const drawPhoto = () => {
@@ -9524,11 +9526,13 @@ function drawCoral2D(g, o, t, now) {
     g.save();
     g.translate(X, Y + U * 0.16);
     g.scale(flip, 1);
+    g.filter = `hue-rotate(${hueD}deg) saturate(${satK}) brightness(${briK})`;
     drawPhoto();
+    g.filter = 'none';
     // UV ブラックライト時の自然な輪郭蛍光（白飛びせず、質感と発色を両立）
     if (uv) {
       g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.22;
-      g.filter = 'saturate(1.7) brightness(0.95)';
+      g.filter = `hue-rotate(${hueD}deg) saturate(1.7) brightness(0.95)`;
       drawPhoto();
       g.filter = 'none';
     }
@@ -10576,23 +10580,38 @@ void main() {
     float e = 0.003; vec2 qb = q * 48.0; float b0 = vn(qb), bx = vn(qb + vec2(0.35, 0.0)) - b0, by = vn(qb + vec2(0.0, 0.35)) - b0;
     vec3 tx = normalize(cross(N, vec3(0.31, 0.2, 0.93))), ty = cross(N, tx); vec3 nb = normalize(N + (tx * bx + ty * by) * 0.16);
     vec3 base = mix(clr, pig, p);
-    // 生成AI実写エビ殻テクスチャ（web/tank/shrimp.webp 19KB：ヤマト上段・チェリー下段）
+    // 生成AI実写エビ殻テクスチャ（web/tank/shrimp.webp 19KB：ヤマト上段・チェリー下段）＋個体ごとのランダム模様変化（uSeed）
     if (uHasTex > 0.5 && molt < 0.5 && dead < 0.5) {
-      vec2 stUv = vec2(clamp((u - 0.145) / (0.91 - 0.145), 0.008, 0.992), (yam > 0.5 ? 0.015 : 0.515) + clamp(ap, 0.01, 0.98) * 0.47);
+      float rx1 = fract(uSeed * 17.31), rx2 = fract(uSeed * 43.17), rx3 = fract(uSeed * 91.73), rx4 = fract(uSeed * 29.53);
+      vec2 wq = vec2(u * 4.2 + rx1 * 9.0, ap * 3.1 + rx2 * 7.0);
+      vec2 warp = vec2((vn(wq) - 0.5) * 0.048 + (rx1 - 0.5) * 0.045, (vn(wq + 5.7) - 0.5) * 0.085 + (rx2 - 0.5) * 0.055);
+      float su = clamp((u - 0.145) / (0.91 - 0.145) + warp.x, 0.008, 0.992);
+      float sa = clamp(ap + warp.y, 0.01, 0.98);
+      vec2 stUv = vec2(su, (yam > 0.5 ? 0.015 : 0.515) + sa * 0.47);
       vec3 texC = lin(texture(uShrTex, stUv).rgb);
+      // 個体ごとのコントラスト・濃淡・ほのかな色あい差
+      float gPow = mix(0.84, 1.20, rx3);
+      texC = pow(max(texC, vec3(0.001)), vec3(gPow));
+      float extraD = dots(q + vec2(rx1 * 13.0, rx2 * 9.0), yam > 0.5 ? 115.0 : 92.0, 0.24, yam > 0.5 ? 0.38 : 0.28, id3);
       if (yam > 0.5) {
+        vec3 yTint = mix(vec3(0.92, 1.04, 0.96), vec3(1.10, 1.00, 0.84), rx4);
+        texC *= yTint;
         float lumT = dot(texC, vec3(0.30, 0.55, 0.15));
-        float darkP = clamp((0.40 - lumT) * 2.8, 0.0, 1.0);
-        base = mix(base, texC * 1.08, 0.90);
-        p = max(p * 0.30, darkP * 0.94);
-        ca = mix(ca, 0.36, 0.72);
+        float thr = mix(0.34, 0.46, rx2);
+        float darkP = clamp((thr - lumT) * mix(2.4, 3.6, rx3), 0.0, 1.0);
+        base = mix(base, texC * mix(0.96, 1.18, rx1), 0.90);
+        base = mix(base, uDot * 0.9, extraD * 0.32 * ss(0.25, 0.85, ap));
+        p = max(max(p * 0.28, darkP * 0.94), extraD * 0.42 * ss(0.25, 0.85, ap));
+        ca = mix(ca, mix(0.28, 0.44, rx4), 0.72);
       } else {
+        vec3 cTint = mix(vec3(0.92, 0.88, 1.08), vec3(1.12, 1.04, 0.88), rx4);
         float lumT = dot(texC, vec3(0.299, 0.587, 0.114));
         bool isRed = uCol.r > uCol.b + 0.12 && uCol.r > uCol.g * 1.65;
-        vec3 chCol = isRed ? mix(texC, uCol * (0.48 + lumT * 2.3), 0.20) : uCol * clamp(0.40 + lumT * 3.2, 0.32, 1.62);
+        vec3 chCol = (isRed ? mix(texC, uCol * (0.46 + lumT * 2.35), mix(0.14, 0.34, rx1)) : uCol * clamp(0.40 + lumT * 3.2, 0.32, 1.62)) * cTint;
+        chCol = mix(chCol, chCol * mix(0.68, 1.24, extraD), 0.24);
         base = mix(base, chCol, 0.86);
-        p = max(p, 0.62 * clamp(cov + 0.30, 0.0, 1.0));
-        ca = mix(ca, 0.42, 0.45);
+        p = max(p, mix(0.48, 0.82, rx3) * clamp(cov + 0.30, 0.0, 1.0));
+        ca = mix(ca, mix(0.32, 0.54, rx2), 0.45);
       }
     }
     float al = mix(ca, 0.955, p); al = 1.0 - pow(1.0 - al, min(1.0 / ndv, 4.5) * 0.62 + 0.38); al = mix(al, min(1.0, al + 0.16), fr);
@@ -11350,9 +11369,12 @@ void main() {
     float th = vU.x, ph = vU.y;
     float gz = th * 70.0 + sin(ph * 2.0) * 0.6, gw = fwidth(gz), gr = sin(gz) * (1.0 - smoothstep(0.5, 1.6, gw));
     if (uShHas > 0.5) {
-      vec3 sp = texture(uShTx, vec2(th / 6.28318 * 2.0 + uQ.x * 1.7, ph / 6.28318 + uQ.x * 0.43)).rgb;
-      vec3 tint = clamp(uSh / vec3(0.28, 0.25, 0.16), vec3(0.62), vec3(1.42));
-      float contrast = mix(0.72, 1.24, clamp(uQ.y * 2.4, 0.0, 1.0));
+      float rep = mix(1.65, 2.38, fract(uQ.x * 13.7));
+      float sw = sin(ph * 3.0 + uQ.x * 17.0) * 0.055 + (vn(vec2(th * 2.6, ph * 2.1) + uQ.x * 11.0) - 0.5) * 0.075;
+      float pv = cos(th * 2.0 + uQ.x * 19.0) * 0.045;
+      vec3 sp = texture(uShTx, vec2(th / 6.28318 * rep + uQ.x * 1.7 + sw, ph / 6.28318 + uQ.x * 0.43 + pv)).rgb;
+      vec3 tint = clamp(uSh / vec3(0.28, 0.25, 0.16), vec3(0.58), vec3(1.48));
+      float contrast = mix(0.68, 1.32, clamp(uQ.y * 2.4, 0.0, 1.0));
       c = clamp(mix(uSh * 0.72, sp * tint, contrast) * (1.0 + 0.04 * gr), 0.0, 1.0);
     } else {
       float zz = th * 10.0 + 0.6 * abs(fract(ph * 2.2 + uQ.x * 7.0) * 2.0 - 1.0) + 0.35 * vn(vec2(th * 3.0, ph * 2.0) + uQ.x * 9.0);
@@ -15651,15 +15673,16 @@ void main() {
     o = vec4(clamp(q, 0.0, 1.0), 1.0); return;
   }
   if (uK == 16) {
-    // 3D 実写サンゴ（corals.webp）＆淡水の羽状モス（MOSS_SPR）の Y軸ビルボード（アルファ抜き奥行き書き込み）
+    // 3D 実写サンゴ（corals.webp）＆淡水の羽状モス（MOSS_SPR）の Y軸ビルボード（個体ごとの色味差uCol＋アルファ抜き奥行き書き込み）
     vec4 tx = texture(uCoral, uRect.xy + clamp(vU.xy, 0.004, 0.996) * uRect.zw);
     if (tx.a < 0.30) discard;
     float wrap = max(0.0, dot(N, L) * 0.55 + 0.45);
     float topGrad = mix(0.76, 1.08, vU.z);
-    vec3 q = tx.rgb * (0.46 + 0.62 * wrap) * topGrad;
+    vec3 tc = tx.rgb * (uA > 0.95 ? uCol : vec3(1.0));
+    vec3 q = tc * (0.46 + 0.62 * wrap) * topGrad;
     if (uUv > 0.5 && uA > 0.95) {
-      float fluor = clamp(max(tx.g - tx.r * 0.30, max(tx.r - tx.g * 0.42, tx.b - tx.r * 0.35)) * 1.45, 0.0, 1.0);
-      vec3 glowC = tx.rgb * vec3(1.12, 1.24, 1.18) * (0.52 + 0.65 * fluor);
+      float fluor = clamp(max(tc.g - tc.r * 0.30, max(tc.r - tc.g * 0.42, tc.b - tc.r * 0.35)) * 1.45, 0.0, 1.0);
+      vec3 glowC = tc * vec3(1.12, 1.24, 1.18) * (0.52 + 0.65 * fluor);
       q = max(q * 0.56, glowC);
     }
     q = mix(q, uFog.rgb, uFog.a * (1.0 - exp(-length(uCam - vP) / 360.0)));
@@ -16253,7 +16276,10 @@ function build(t) {
         const [sx, sy, sw, sh] = cMeta, dw = W * 1.12, dh = dw * (sh / sw);
         const sway = co.k === 'anemone' ? 0.068 : co.k === 'starpoly' ? 0.044 : co.k === 'leather' ? 0.028 : 0;
         const ph = (co.k === 'leather' ? 120 : 0) + (co.seed % 17) * 0.73;
-        st.coralCards.push({ pos: [bx, by - 0.12, bz], sz: [dw, dh, sway, ph], flip: (co.seed & 1) ? 1 : 0, rect: [sx / TANKTEX.corals.w, sy / TANKTEX.corals.h, sw / TANKTEX.corals.w, sh / TANKTEX.corals.h] });
+        const rnC = k => { const x = Math.sin((co.seed || 1) * (12.9898 + k * 7.13)) * 43758.5453; return x - Math.floor(x); };
+        const dwS = dw * (0.94 + rnC(1) * 0.12), dhS = dh * (0.94 + rnC(2) * 0.12);
+        const tint = [0.88 + rnC(3) * 0.24, 0.88 + rnC(4) * 0.24, 0.88 + rnC(5) * 0.24];
+        st.coralCards.push({ pos: [bx, by - 0.12, bz], sz: [dwS, dhS, sway, ph], flip: (co.seed & 1) ? 1 : 0, tint, rect: [sx / TANKTEX.corals.w, sy / TANKTEX.corals.h, sw / TANKTEX.corals.w, sh / TANKTEX.corals.h] });
         continue;
       }
       const m = Mesh();
@@ -17001,6 +17027,7 @@ function frame(ts, dt) {
     if (st.coralTx && st.coralCards && st.coralCards.length) {
       gl.activeTexture(gl.TEXTURE12); gl.bindTexture(gl.TEXTURE_2D, st.coralTx); gl.uniform1f(U.uA, 1);
       for (const cc of st.coralCards) {
+        gl.uniform3fv(U.uCol, cc.tint || [1, 1, 1]);
         gl.uniform4f(U.uCard, cc.pos[0], cc.pos[1], cc.pos[2], cc.flip);
         gl.uniform4f(U.uCardSz, cc.sz[0], cc.sz[1], cc.sz[2], cc.sz[3]);
         gl.uniform4fv(U.uRect, cc.rect);
@@ -17364,7 +17391,7 @@ window.v360auto = function () { V360.cam.auto = !V360.cam.auto; V360.cam.idle = 
 // ============================================================================
 // game.html：セーブ・時計・天気・画面・手入れ・お店・魚の一覧・図鑑・設定・コイン連携・起動
 // ============================================================================
-const GAME_VERSION = 'v0.21.0';
+const GAME_VERSION = 'v0.21.1';
 const GAME_TITLE = 'おてんきアクアリウム';
 const SAVE_KEY = 'aqua_save';
 const ID_KEY = 'aqua_id';
