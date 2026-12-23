@@ -17315,7 +17315,7 @@ window.v360auto = function () { V360.cam.auto = !V360.cam.auto; V360.cam.idle = 
 // ============================================================================
 // game.html：セーブ・時計・天気・画面・手入れ・お店・魚の一覧・図鑑・設定・コイン連携・起動
 // ============================================================================
-const GAME_VERSION = 'v0.20.1';
+const GAME_VERSION = 'v0.20.2';
 const GAME_TITLE = 'おてんきアクアリウム';
 const SAVE_KEY = 'aqua_save';
 const ID_KEY = 'aqua_id';
@@ -19678,7 +19678,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal()
 //     X・Threads はボタンで移って10秒以上たってもどったとき。TikTok・Instagram・YouTube（と共有の一覧から出した X・Threads）は、
 //     共有・保存・SNS の画面からもどってきたあとに「投稿した SNS」を押してもらう（本当に投稿したかは確かめられない）。
 // ============================================================================
-const MOVIE = { W: 720, H: 1280, FPS: 30, SEC: 15, madeSec: 15, POV: 3, madePov: 3, busy: false, cancel: false, blob: null, url: '', file: null, ext: 'mp4', madeDay: -1, sharedDay: -1, text: '', prog: 0 };
+const MOVIE = { W: 720, H: 1280, FPS: 30, SEC: 15, madeSec: 15, POV: 3, madePov: 3, fishId: null, madeFishKey: 'auto', busy: false, cancel: false, blob: null, url: '', file: null, ext: 'mp4', madeDay: -1, sharedDay: -1, text: '', prog: 0 };
 const MOVIE_SECS = [[10, '10秒', 'ショート'], [15, '15秒', '標準'], [30, '30秒', 'ゆったり'], [60, '60秒', 'ロング']];
 function mvTimings(sec) {
   if (sec <= 10) return { a: 2.2, b: 5.2, c: 7.4, d: 7.8, end: 7.8, sec };
@@ -19799,12 +19799,22 @@ function movieInfo() {
   const days = Math.max(1, Math.floor((H - t.startH) / 24) + 1);
   const w = wxAt(H), wi = weatherInfo(w.code);
   const born = live.filter(f => f.from === 'born' && f.homeH >= H - 24).length;
-  // 今日の主役：名前をつけた魚がいればその中から、いなければ見た目のいい6匹の中から。日ごとに交代
+  // 選べる魚の一覧（名前あり → 泳ぐ魚 → 大人 → 見た目スコア順）
+  const cands = live.slice().sort((a, b) =>
+    (b.name ? 1 : 0) - (a.name ? 1 : 0)
+    || (SPECIES[a.sp].crit ? 1 : 0) - (SPECIES[b.sp].crit ? 1 : 0)
+    || (isFry(a) ? 1 : 0) - (isFry(b) ? 1 : 0)
+    || (b.beauty || 0) - (a.beauty || 0)
+    || a.id - b.id);
+  // 今日の主役（おまかせ）：名前をつけた魚がいればその中から、いなければ見た目のいい6匹の中から。日ごとに交代
   const cand = live.filter(f => !isFry(f)).sort((a, b) => (b.beauty || 0) - (a.beauty || 0));
   const named = cand.filter(f => f.name);
   const pool = named.length ? named : cand.slice(0, 6);
-  const star = pool.length ? pool[shareDay() % pool.length] : null;
-  const hero = star || live.find(f => !SPECIES[f.sp].crit) || live[0] || null;
+  const autoStar = pool.length ? pool[shareDay() % pool.length] : null;
+  let picked = MOVIE.fishId != null ? live.find(f => f.id === MOVIE.fishId) || null : null;
+  if (MOVIE.fishId != null && !picked) MOVIE.fishId = null;
+  const star = picked || autoStar;
+  const hero = picked || autoStar || live.find(f => !SPECIES[f.sp].crit) || live[0] || null;
   const star2Pool = cand.filter(f => f !== star && (!star || f.sp !== star.sp));
   const star2 = star2Pool.length ? star2Pool[(shareDay() + 1) % star2Pool.length] : (cand.filter(f => f !== star)[0] || null);
   const star3Pool = cand.filter(f => f !== star && f !== star2 && (!star || f.sp !== star.sp) && (!star2 || f.sp !== star2.sp));
@@ -19820,10 +19830,23 @@ function movieInfo() {
     else if (f.preg > 0.6) out.push('もうすぐ赤ちゃんが生まれそう');
     return out;
   };
-  if (star) starLines = fmtStar(star, '今日の主役');
+  if (star) starLines = fmtStar(star, picked ? '主役' : '今日の主役');
   if (star2) star2Lines = fmtStar(star2, 'なかま紹介');
   if (star3) star3Lines = fmtStar(star3, 'もうひとりの主役');
-  return { t, live, date, days, w, wi, born, star, hero, star2, star3, starLines, star2Lines, star3Lines, region: regionName(S.region), T: t.T, light: lightLevel(t, ms) };
+  return { t, live, cands, autoStar, fishPick: picked ? picked.id : null, date, days, w, wi, born, star, hero, star2, star3, starLines, star2Lines, star3Lines, region: regionName(S.region), T: t.T, light: lightLevel(t, ms) };
+}
+function movieFishLabel(f) {
+  const sp = SPECIES[f.sp], spName = sp.name.replace('（オス）', '');
+  const vv = (sp.varieties || []).find(v => v[0] === f.v);
+  const kind = vv && vv[1] !== spName ? `${spName}・${vv[1]}` : spName;
+  const icon = sp.crit === 'shrimp' ? '🦐 ' : sp.crit === 'snail' ? '🐌 ' : f.name ? '⭐ ' : isFry(f) ? '🐣 ' : '🐟 ';
+  const sex = f.sex === 'f' && sp.sexed ? '・メス' : f.sex === 'm' && sp.sexed ? '・オス' : '';
+  return f.name ? `${icon}${f.name}（${kind}${sex}・${f.L.toFixed(1)}cm）` : `${icon}${kind}${sex}（${f.L.toFixed(1)}cm）`;
+}
+function movieSetFish(val) {
+  if (MOVIE.busy) return;
+  MOVIE.fishId = (val === '' || val == null) ? null : Number(val);
+  openMovie();
 }
 function movieSetSec(sec) {
   if (MOVIE.busy) return;
@@ -20262,6 +20285,7 @@ async function makeMovie(onProg) {
     MOVIE.madeDay = shareDay();
     MOVIE.madePov = pov;
     MOVIE.madeSec = sec;
+    MOVIE.madeFishKey = info.fishPick == null ? 'auto' : info.fishPick;
     return blob;
   } finally {
     if (use3d && keepV) {
@@ -20290,10 +20314,12 @@ function openMovie() {
   const info = movieInfo();
   if (MOVIE.POV < 3 && !info.hero) MOVIE.POV = 3;
   const sec = [10, 15, 30, 60].includes(MOVIE.SEC) ? MOVIE.SEC : 15;
-  const made = MOVIE.url && MOVIE.madeDay === shareDay() && MOVIE.madePov === MOVIE.POV && MOVIE.madeSec === sec;
+  const curFishKey = info.fishPick == null ? 'auto' : info.fishPick;
+  const made = MOVIE.url && MOVIE.madeDay === shareDay() && MOVIE.madePov === MOVIE.POV && MOVIE.madeSec === sec && MOVIE.madeFishKey === curFishKey;
   const enc = encodeURIComponent;
   const povBtn = (k, ttl, sub, dis) => `<button style="height:50px; padding:2px 4px; font-size:13px; background:${MOVIE.POV === k ? 'var(--accent)' : 'var(--card2)'}; border:1px solid ${MOVIE.POV === k ? '#7fe3f2' : 'var(--line)'}; opacity:${dis ? 0.45 : 1}; line-height:1.25;" ${dis ? 'disabled' : ''} onclick="movieSetPov(${k})"><b>${ttl}</b><br><small style="font-size:10.5px; color:${MOVIE.POV === k ? '#e9fdff' : 'var(--sub)'};">${sub}</small></button>`;
   const secBtn = ([v, ttl, sub]) => `<button style="height:44px; padding:2px 2px; font-size:12.5px; background:${sec === v ? 'var(--accent)' : 'var(--card2)'}; border:1px solid ${sec === v ? '#7fe3f2' : 'var(--line)'}; line-height:1.2;" onclick="movieSetSec(${v})"><b>${ttl}</b><br><small style="font-size:10px; color:${sec === v ? '#e9fdff' : 'var(--sub)'};">${sub}</small></button>`;
+  const fishOpt = info.cands.map(f => `<option value="${f.id}" ${info.fishPick === f.id ? 'selected' : ''}>${esc(movieFishLabel(f))}</option>`).join('');
   let body = `<h2>🎬 今日の水槽を投稿</h2>
     <div class="note">今日の水槽を縦長の動画にします（音なし）。日付・水温・外の気温・選んだライトの色が入ります。</div>
     <div id="share-bonus" style="margin:6px 0; padding:8px 10px; border-radius:10px; background:#163a2a; border:1px solid #2f7a52; font-size:13px; text-align:center; color:#cfeedd;">${shareBonusLine()}</div>
@@ -20302,12 +20328,17 @@ function openMovie() {
       ${MOVIE_SECS.map(secBtn).join('')}
     </div>
     <div style="margin:6px 0 4px; font-size:12.5px; font-weight:800;">🎥 カメラ視点を選ぶ</div>
-    <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:5px; margin-bottom:4px;">
+    <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:5px; margin-bottom:6px;">
       ${povBtn(3, '3人称', '水槽の全体', false)}
       ${povBtn(2, '2人称', '魚のそばで', !info.hero)}
       ${povBtn(1, '1人称', '魚の目線', !info.hero)}
     </div>
-    ${MOVIE.POV < 3 && info.hero ? `<div class="note" style="color:#ffd76a; font-weight:700;">⭐ ${MOVIE.POV === 1 ? '「' + movieFishName(info.hero) + '」の目線' : '「' + movieFishName(info.hero) + '」のそば'}から、立体（3D）で${sec}秒撮影します。</div>` : ''}
+    ${info.cands.length ? `<div style="margin:6px 0 4px; font-size:12.5px; font-weight:800;">🐟 主役の魚を選ぶ</div>
+    <select id="mv-fish" onchange="movieSetFish(this.value)" style="height:40px; font-size:13px; padding:4px 8px; margin-bottom:4px;">
+      <option value="" ${info.fishPick == null ? 'selected' : ''}>🎲 おまかせ（今日の主役：${esc(movieFishName(info.autoStar || info.hero))}）</option>
+      ${fishOpt}
+    </select>` : ''}
+    ${info.hero && (MOVIE.POV < 3 || info.fishPick != null) ? `<div class="note" style="color:#ffd76a; font-weight:700;">⭐ ${MOVIE.POV === 1 ? '「' + esc(movieFishName(info.hero)) + '」の目線（3D）' : MOVIE.POV === 2 ? '「' + esc(movieFishName(info.hero)) + '」のそば（3D）' : '「' + esc(movieFishName(info.hero)) + '」を主役'}にして、${sec}秒撮影します。</div>` : ''}
     ${sec >= 60 ? `<div class="note" style="color:#9fe0c0;">🌿 60秒ロング版は、おだやかな水槽をゆっくり眺められる長尺バージョンです（保存サイズ目安：約18〜20MB）。</div>` : ''}`;
   if (MOVIE.busy) {
     body += movieProgHtml();
