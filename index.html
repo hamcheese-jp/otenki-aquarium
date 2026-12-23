@@ -17519,7 +17519,7 @@ window.v360auto = function () { V360.cam.auto = !V360.cam.auto; V360.cam.idle = 
 // ============================================================================
 // game.html：セーブ・時計・天気・画面・手入れ・お店・魚の一覧・図鑑・設定・コイン連携・起動
 // ============================================================================
-const GAME_VERSION = 'v0.22.0';
+const GAME_VERSION = 'v0.23.0';
 const GAME_TITLE = 'おてんきアクアリウム';
 const SAVE_KEY = 'aqua_save';
 const ID_KEY = 'aqua_id';
@@ -18517,7 +18517,7 @@ function renderModeBar() {
     } else if (DECO_SEL.m) sel = `<div class="mb-row mb-sel"><span>⛰️ <b>砂の山</b></span><button onclick="moundEdit('up')">▲高く</button><button onclick="moundEdit('down')">▼低く</button><button onclick="moundEdit('more')">＋砂</button><button onclick="moundEdit('less')">−砂</button><button class="gray" onclick="moundEdit('flat')">ならす</button></div>`;
     else if (DECO_SEL.p) sel = `<div class="mb-row mb-sel"><span>🌿 <b>${PLANTS[DECO_SEL.p.k].name}</b>：指で動かせます</span><button class="gray" onclick="plantPutAway()">📦 しまう</button></div>`;
   }
-  el.innerHTML = sel + `<div class="mb-row"><span>${m.icon} <b>${m.name}</b>：${m.how}</span>${MODE === 'deco' ? '<button onclick="openDecoBox()">＋ 置く</button>' : ''}<button onclick="setMode('${MODE}')">おわる</button></div>`;
+  el.innerHTML = sel + `<div class="mb-row"><span>${m.icon} <b>${m.name}</b>：${m.how}</span>${MODE === 'deco' ? `<button onclick="openAutoLayout()">✨ おまかせ</button>${AUTO_LAST ? '<button onclick="autoReroll()">🎲 別案</button>' : ''}${AUTO_UNDO && AUTO_UNDO.tankId === S.cur ? '<button class="gray" onclick="undoAutoLayout()">↩ 戻す</button>' : ''}<button onclick="openDecoBox()">＋ 置く</button>` : ''}<button onclick="setMode('${MODE}')">おわる</button></div>`;
   el.style.display = 'flex';
 }
 // 画面の下の一言（いちばん大事なこと）
@@ -19059,6 +19059,7 @@ function openDecoBox() {
     ${plantHtml}
     ${keys.length ? keys.map(k => { const d = DECOS[k], ok = !d.minW || TANKS[t.size].w >= d.minW, np = groups[k].reduce((n, i) => n + ((S.decoBox[i].pl || []).length ? 1 : 0), 0); return `<div class="item"><div class="ic">${d.icon}</div><div class="tx"><b>${d.name}（${groups[k].length}）</b>${ok ? '水槽のまん中に置きます。そのあと指で動かせます。' + (np ? `🌿 ついていた水草（${(S.decoBox[groups[k].find(i => (S.decoBox[i].pl || []).length)].pl || []).length}株）もいっしょにもどります。` : '') : `${d.minW}cm以上の水槽に置けます`}</div><button ${ok ? '' : 'disabled'} onclick="placeDeco(${(groups[k].find(i => (S.decoBox[i].pl || []).length) ?? groups[k][0])})">置く</button></div>`; }).join('')
       : pks.length ? '' : '<div class="note" style="font-size:14px;">箱はからっぽです。お店の「🪵 飾り」で流木や石を買えます。水槽の飾りや水草を「📦 しまう」と、ここに入ります。</div>'}
+    <button class="big" onclick="openAutoLayout()">✨ 今ある素材でおまかせ配置</button>
     <button class="big sub" onclick="openShop('deco')">🛒 お店で飾りを見る</button>
     <button class="close" onclick="closeModal()">閉じる</button>`);
 }
@@ -19150,6 +19151,318 @@ function decoFlip() {
   clampDeco(it, G);
   S.tank.decoV = (S.tank.decoV || 0) + 1;
   save();
+}
+// ---------------------------------------------------------------------------
+// ✨ おまかせ配置（今持っている素材で、本物の水槽構図に自動レイアウト）
+// ---------------------------------------------------------------------------
+let AUTO_UNDO = null, AUTO_LAST = null, AUTO_SEED = 1, AUTO_USE_BOX = false;
+const AUTO_STYLES = {
+  fresh: [
+    { id: 'triangle', icon: '📐', name: '三角構図', desc: '王道！片側に流木・背の高い水草を集め、反対側を広く開けて奥行きを出します。' },
+    { id: 'concave', icon: '⛰️', name: '凹型・谷構図', desc: '両側に高い素材を寄せて、中央に明るい砂の道が抜ける立体レイアウト。' },
+    { id: 'island', icon: '🏝️', name: '凸型・島構図', desc: '中央に流木・石・水草の島をつくり、周囲を魚がぐるっと泳げます。' },
+    { id: 'iwagumi', icon: '🪨', name: '岩組レイアウト', desc: '一番大きな石を主役に、ほかの石を黄金比で寄せたすっきり開放的な構図。' }
+  ],
+  sea: [
+    { id: 'reef_island', icon: '🪸', name: '中央リーフ島', desc: 'ライブロックを中央にまとめ、サンゴ・イソギンチャクを立体的に配置。' },
+    { id: 'twin_bommies', icon: '🏝️', name: '2つのサンゴ礁', desc: '左右に2つの岩山とサンゴを分け、中央に白いサンゴ砂の水路をつくります。' },
+    { id: 'lagoon', icon: '🌊', name: 'ラグーン扇型', desc: '片側から奥へ弧を描くように岩とサンゴを流し、手前を広く見せます。' }
+  ]
+};
+function openAutoLayout() {
+  const t = S.tank, styles = t.salt ? AUTO_STYLES.sea : AUTO_STYLES.fresh;
+  const nDeco = (t.deco || []).length, nPl = t.salt ? 0 : (t.plants || []).length;
+  const boxDeco = (S.decoBox || []).filter(it => { const d = DECOS[it.k]; return d && (d.kind !== 'coral' || t.salt) && (!d.minW || TANKS[t.size].w >= d.minW) && (!t.salt || d.sea || d.kind === 'rock'); }).length;
+  const boxPl = t.salt ? 0 : (S.plantBox || []).length;
+  const hasBox = boxDeco + boxPl > 0;
+  openModal(`<h2>✨ おまかせ配置</h2>
+    <div class="note" style="margin-bottom:10px;">今の水槽にある素材（飾り${nDeco}個${t.salt ? '' : `・水草${nPl}株`}${(t.mounds || []).length ? `・砂の山${t.mounds.length}つ` : ''}）だけで、かっこよく自動で並べかえます。いつでも「↩ 戻す」で元に戻せます。</div>
+    ${hasBox ? `<label style="display:flex;align-items:center;gap:8px;margin-bottom:12px;font-size:13.5px;background:rgba(255,255,255,.06);padding:9px 12px;border-radius:10px;cursor:pointer;"><input type="checkbox" ${AUTO_USE_BOX ? 'checked' : ''} onchange="AUTO_USE_BOX=this.checked"><span>📦 飾りの箱の素材も一緒に使う（飾り${boxDeco}個${t.salt ? '' : `・水草${boxPl}株`}）</span></label>` : ''}
+    ${styles.map(st => `<div class="item"><div class="ic">${st.icon}</div><div class="tx"><b>${st.name}</b>${st.desc}</div><button onclick="applyAutoLayout('${st.id}', false)">配置する</button></div>`).join('')}
+    ${AUTO_UNDO && AUTO_UNDO.tankId === S.cur ? `<button class="big sub" onclick="undoAutoLayout(); closeModal()">↩ 前の配置に戻す</button>` : ''}
+    <button class="close" onclick="closeModal()">閉じる</button>`);
+}
+function autoReroll() {
+  if (!AUTO_LAST || AUTO_LAST.tankId !== S.cur) { openAutoLayout(); return; }
+  applyAutoLayout(AUTO_LAST.style, true);
+}
+function undoAutoLayout() {
+  const t = S.tank;
+  if (!AUTO_UNDO || AUTO_UNDO.tankId !== S.cur) { toast('戻せる配置がありません'); return; }
+  const u = AUTO_UNDO;
+  t.deco = JSON.parse(u.deco);
+  t.plants = JSON.parse(u.plants);
+  t.mounds = JSON.parse(u.mounds);
+  t.tannin = u.tannin;
+  S.decoBox = JSON.parse(u.decoBox);
+  S.plantBox = JSON.parse(u.plantBox);
+  AUTO_UNDO = null; AUTO_LAST = null; DECO_SEL = null;
+  t.decoV = (t.decoV || 0) + 1; t.subV = (t.subV || 0) + 1;
+  save(); renderModeBar();
+  toast('↩ 前の配置に戻しました', 2400);
+}
+function applyAutoLayout(style, reroll) {
+  const t = S.tank;
+  if (!t) return;
+  if (!AUTO_UNDO || AUTO_UNDO.tankId !== S.cur) {
+    AUTO_UNDO = {
+      tankId: S.cur,
+      deco: JSON.stringify(t.deco || []),
+      plants: JSON.stringify(t.plants || []),
+      mounds: JSON.stringify(t.mounds || []),
+      tannin: t.tannin || 0,
+      decoBox: JSON.stringify(S.decoBox || []),
+      plantBox: JSON.stringify(S.plantBox || [])
+    };
+  }
+  const seed = reroll ? (AUTO_SEED = (AUTO_SEED + 1) | 0) : AUTO_SEED;
+  const r = rng32(((t.seed || 7) ^ 0xA070 ^ (seed * 7919) ^ style.split('').reduce((a, c) => a * 31 + c.charCodeAt(0), 0)) >>> 0);
+  const jr = (a) => (r() - 0.5) * 2 * a;
+  // 箱の素材も使うとき：この水槽に合う素材だけ取り出す
+  if (AUTO_USE_BOX && !reroll) {
+    const keepD = [], takeD = [];
+    for (const it of (S.decoBox || [])) {
+      const d = DECOS[it.k];
+      const ok = d && (d.kind !== 'coral' || t.salt) && (!d.minW || TANKS[t.size].w >= d.minW) && (!t.salt || d.sea || d.kind === 'rock');
+      if (ok) takeD.push(it); else keepD.push(it);
+    }
+    S.decoBox = keepD;
+    let nextId = Math.max(0, ...(t.deco || []).map(x => x.id || 0));
+    for (const it of takeD) {
+      it.id = ++nextId; fitDeco(it, t.size);
+      if (DECOS[it.k].kind === 'wood' && it.fresh) t.tannin = Math.min(1.2, (t.tannin || 0) + DECOS[it.k].tannin);
+      delete it.fresh;
+      const pl = it.pl || []; delete it.pl;
+      for (const q of pl) { delete q.dx; if (t.salt) (S.plantBox = S.plantBox || []).push(q); else { delete q.wid; (t.plants = t.plants || []).push(q); } }
+      (t.deco = t.deco || []).push(it);
+    }
+    if (!t.salt && (S.plantBox || []).length) {
+      for (const p of S.plantBox) { delete p.wid; (t.plants = t.plants || []).push(p); }
+      S.plantBox = [];
+    }
+  }
+  const deco = t.deco || (t.deco = []);
+  const plants = t.plants || (t.plants = []);
+  const mounds = t.mounds || [];
+  const woods = deco.filter(it => DECOS[it.k] && DECOS[it.k].kind === 'wood').sort((a, b) => (b.len || 0) * (b.rad || 1) - (a.len || 0) * (a.rad || 1));
+  const rocks = deco.filter(it => DECOS[it.k] && DECOS[it.k].kind === 'rock').sort((a, b) => (b.w || 0) * (b.h || 0) - (a.w || 0) * (a.h || 0));
+  const corals = deco.filter(it => DECOS[it.k] && DECOS[it.k].kind === 'coral');
+  const boxKeep = typeof boxOn === 'function' && boxOn(t);
+  const side = (seed & 1) ? 1 : -1;   // -1: 左が主役 / +1: 右が主役（別案ごとに左右や揺らぎが変化）
+  const safeX = (x, z) => {
+    let xx = clamp(x, 0.10, 0.90);
+    if (boxKeep && z < 0.34 && xx > 0.68) xx = 0.66 - r() * 0.08;
+    return xx;
+  };
+  const orientWood = (it, wantRight) => {
+    if (!G || DECOS[it.k].kind !== 'wood') return;
+    const e0 = decoExtent(it, G);
+    const leansRight = e0.r >= e0.l;
+    if (leansRight !== wantRight) it.flip = !it.flip;
+  };
+  // 既に置いた石/サンゴとの重なりを軽く避ける
+  const placed = [];
+  const pushFree = (x, z, rad01) => {
+    let bx = safeX(x, z), bz = clamp(z, 0.18, 0.86);
+    for (let k = 0; k < 10; k++) {
+      let ok = true;
+      for (const q of placed) {
+        if (Math.hypot((bx - q[0]) * 1.4, bz - q[1]) < (rad01 + q[2]) * 0.85) { ok = false; break; }
+      }
+      if (ok) break;
+      bx = safeX(x + jr(0.11 + k * 0.015), bz);
+      bz = clamp(z + jr(0.08 + k * 0.01), 0.18, 0.86);
+    }
+    placed.push([bx, bz, rad01]);
+    return [bx, bz];
+  };
+  const tkW = TANKS[t.size].w;
+
+  if (t.salt) {
+    // ---- 海水レイアウト（ライブロック・サンゴ・イソギンチャク）----
+    const anems = corals.filter(c => c.k === 'anemone');
+    const acros = corals.filter(c => c.k === 'acropora');
+    const leaths = corals.filter(c => c.k === 'leather');
+    const lows = corals.filter(c => c.k === 'starpoly' || c.k === 'lps');
+    const placeMounds = (spots) => mounds.forEach((m, i) => { const s = spots[i % spots.length]; m.x = s[0]; m.z = s[1]; moundClamp(m, t); });
+
+    if (style === 'twin_bommies') {
+      placeMounds([[0.27, 0.58], [0.73, 0.60]]);
+      rocks.forEach((rk, i) => {
+        const s = i % 2 === 0 ? -1 : 1, tier = Math.floor(i / 2);
+        const tx = 0.5 + s * (0.24 + (tier === 0 ? jr(0.03) : jr(0.08)));
+        const tz = tier === 0 ? 0.58 + jr(0.06) : 0.44 + r() * 0.24;
+        const [x, z] = pushFree(tx, tz, (rk.w || 8) / tkW * 0.5);
+        rk.x = x; rk.z = z;
+      });
+      acros.forEach((c, i) => { const s = i % 2 === 0 ? -1 : 1; [c.x, c.z] = pushFree(0.5 + s * (0.24 + jr(0.04)), 0.70 + jr(0.05), 0.08); });
+      leaths.forEach((c, i) => { const s = i % 2 === 0 ? 1 : -1; [c.x, c.z] = pushFree(0.5 + s * (0.26 + jr(0.05)), 0.56 + jr(0.06), 0.08); });
+      anems.forEach((c, i) => { const s = i === 0 ? side : -side; [c.x, c.z] = pushFree(0.5 + s * (0.20 + jr(0.04)), 0.36 + jr(0.06), 0.08); });
+      lows.forEach((c, i) => { const s = i % 2 === 0 ? -1 : 1; [c.x, c.z] = pushFree(0.5 + s * (0.14 + jr(0.08)), 0.28 + r() * 0.14, 0.07); });
+    } else if (style === 'lagoon') {
+      placeMounds([[side < 0 ? 0.28 : 0.72, 0.64], [0.50, 0.72]]);
+      rocks.forEach((rk, i) => {
+        const k = rocks.length > 1 ? i / (rocks.length - 1) : 0;
+        const ax = side < 0 ? lerp(0.22, 0.66, k) : lerp(0.78, 0.34, k);
+        const az = lerp(0.68, 0.52, Math.abs(k - 0.5) * 1.4) + jr(0.06);
+        const [x, z] = pushFree(ax + jr(0.04), az, (rk.w || 8) / tkW * 0.5);
+        rk.x = x; rk.z = z;
+      });
+      acros.forEach((c, i) => { const cx = (side < 0 ? 0.36 : 0.64) + jr(0.06) - side * i * 0.10; [c.x, c.z] = pushFree(cx, 0.72 + jr(0.04), 0.08); });
+      leaths.forEach((c, i) => { const cx = lerp(side < 0 ? 0.32 : 0.68, 0.56, i / Math.max(1, leaths.length)); [c.x, c.z] = pushFree(cx + jr(0.06), 0.60 + jr(0.06), 0.08); });
+      anems.forEach((c, i) => { [c.x, c.z] = pushFree((side < 0 ? 0.30 : 0.70) + jr(0.07), 0.38 + jr(0.06), 0.08); });
+      lows.forEach((c, i) => { const cx = (side < 0 ? 0.44 : 0.56) + (i - (lows.length - 1) / 2) * 0.14 + jr(0.04); [c.x, c.z] = pushFree(cx, 0.34 + r() * 0.14, 0.07); });
+    } else {
+      // reef_island（中央リーフ島）
+      placeMounds([[0.50, 0.58]]);
+      rocks.forEach((rk, i) => {
+        const ang = i * 2.2 + r() * 0.6, rad = i === 0 ? 0.04 : 0.10 + Math.min(0.18, i * 0.055);
+        const [x, z] = pushFree(0.50 + Math.cos(ang) * rad * 1.2, 0.58 + Math.sin(ang) * rad * 0.7, (rk.w || 8) / tkW * 0.5);
+        rk.x = x; rk.z = z;
+      });
+      acros.forEach((c, i) => { [c.x, c.z] = pushFree(0.50 + (i - (acros.length - 1) / 2) * 0.16 + jr(0.04), 0.68 + jr(0.05), 0.08); });
+      leaths.forEach((c, i) => { const s = i % 2 === 0 ? side : -side; [c.x, c.z] = pushFree(0.50 + s * (0.19 + jr(0.05)), 0.52 + jr(0.06), 0.08); });
+      anems.forEach((c, i) => { const s = i === 0 ? -side : side; [c.x, c.z] = pushFree(0.50 + s * (0.20 + jr(0.05)), 0.34 + jr(0.05), 0.08); });
+      lows.forEach((c, i) => { const cx = 0.34 + (lows.length > 1 ? i / (lows.length - 1) : 0.5) * 0.32 + jr(0.04); [c.x, c.z] = pushFree(cx, 0.28 + r() * 0.10, 0.07); });
+    }
+    deco.forEach(it => { if (G) clampDeco(it, G); });
+  } else {
+    // ---- 淡水レイアウト（流木・石・水草・砂の山）----
+    const woodPl = plants.filter(p => PLANTS[p.k] && PLANTS[p.k].where === 'wood');
+    const backPl = plants.filter(p => PLANTS[p.k] && PLANTS[p.k].where === 'back');
+    const midPl = plants.filter(p => PLANTS[p.k] && PLANTS[p.k].where === 'mid');
+    const frontPl = plants.filter(p => PLANTS[p.k] && PLANTS[p.k].where === 'front');
+
+    const woodSpots = style === 'concave'
+      ? [[0.18, 0.62, true], [0.82, 0.62, false]]
+      : style === 'island'
+        ? [[0.44, 0.58, true], [0.56, 0.60, false]]
+        : style === 'iwagumi'
+          ? [[side < 0 ? 0.20 : 0.80, 0.72, side < 0], [side < 0 ? 0.32 : 0.68, 0.74, side > 0]]
+          : [[side < 0 ? 0.21 : 0.79, 0.62, side < 0], [side < 0 ? 0.36 : 0.64, 0.68, side < 0]];
+
+    woods.forEach((w, i) => {
+      const sp = woodSpots[i % woodSpots.length];
+      w.x = safeX(sp[0] + jr(0.04), sp[1]);
+      w.z = clamp(sp[1] + jr(0.05), 0.44, 0.76);
+      orientWood(w, sp[2]);
+      placed.push([w.x, w.z, 0.09]);
+      if (G) clampDeco(w, G);
+    });
+
+    if (style === 'triangle') {
+      mounds.forEach((m, i) => { m.x = side < 0 ? 0.24 + i * 0.14 : 0.76 - i * 0.14; m.z = 0.62 + (i % 2) * 0.10; moundClamp(m, t); });
+      const focalX = side < 0 ? 0.25 : 0.75;
+      rocks.forEach((rk, i) => {
+        if (i === 0 && woods.length) {
+          const w0 = woods[0];
+          [rk.x, rk.z] = pushFree(w0.x - side * 0.055, w0.z - 0.10, (rk.w || 7) / tkW * 0.45);
+        } else if (i === 1 && woods.length) {
+          const w0 = woods[0];
+          [rk.x, rk.z] = pushFree(w0.x + side * 0.095, w0.z - 0.08, (rk.w || 6) / tkW * 0.45);
+        } else if (i === 2) {
+          [rk.x, rk.z] = pushFree(0.50 - side * 0.14 + jr(0.06), 0.44 + jr(0.08), (rk.w || 6) / tkW * 0.45);
+        } else {
+          const t0 = Math.min(1, i / Math.max(1, rocks.length));
+          [rk.x, rk.z] = pushFree(lerp(focalX, 0.52, t0 * 0.7) + jr(0.10), lerp(0.56, 0.34, t0) + jr(0.08), (rk.w || 5) / tkW * 0.42);
+        }
+      });
+      backPl.forEach((p, i) => {
+        const k = backPl.length > 1 ? i / (backPl.length - 1) : 0.2;
+        p.x = safeX(side < 0 ? lerp(0.12, 0.56, k) : lerp(0.88, 0.44, k) + jr(0.04), 0.80);
+        p.z = clamp(0.76 + (i % 2) * 0.07 + jr(0.03), 0.68, 0.88);
+      });
+      midPl.forEach((p, i) => {
+        const k = midPl.length > 1 ? i / (midPl.length - 1) : 0.3;
+        p.x = safeX(side < 0 ? lerp(0.24, 0.60, k) : lerp(0.76, 0.40, k) + jr(0.04), 0.56);
+        p.z = clamp(0.52 + jr(0.08), 0.40, 0.68);
+      });
+    } else if (style === 'concave') {
+      mounds.forEach((m, i) => { m.x = i % 2 === 0 ? 0.18 + jr(0.05) : 0.82 + jr(0.05); m.z = 0.60 + jr(0.08); moundClamp(m, t); });
+      rocks.forEach((rk, i) => {
+        const s = i % 2 === 0 ? -1 : 1, tier = Math.floor(i / 2);
+        const tx = 0.5 + s * (tier === 0 ? 0.26 + jr(0.04) : 0.16 + r() * 0.18);
+        const tz = tier === 0 ? 0.50 + jr(0.06) : 0.36 + r() * 0.26;
+        [rk.x, rk.z] = pushFree(tx, tz, (rk.w || 6) / tkW * 0.45);
+      });
+      backPl.forEach((p, i) => {
+        const s = i % 2 === 0 ? -1 : 1, off = Math.floor(i / 2) * 0.09;
+        p.x = safeX(s < 0 ? 0.12 + off + jr(0.03) : 0.88 - off + jr(0.03), 0.82);
+        p.z = clamp(0.78 + (i % 2) * 0.05 + jr(0.03), 0.68, 0.88);
+      });
+      midPl.forEach((p, i) => {
+        const s = i % 2 === 0 ? -1 : 1;
+        p.x = safeX(s < 0 ? 0.24 + jr(0.06) : 0.76 + jr(0.06), 0.54);
+        p.z = clamp(0.50 + jr(0.08), 0.38, 0.64);
+      });
+    } else if (style === 'island') {
+      mounds.forEach((m, i) => { m.x = 0.50 + jr(0.08); m.z = 0.56 + jr(0.06); moundClamp(m, t); });
+      rocks.forEach((rk, i) => {
+        const ang = i * 2.15 + r() * 0.5, rad = i === 0 ? 0.06 : 0.11 + Math.min(0.16, i * 0.045);
+        [rk.x, rk.z] = pushFree(0.50 + Math.cos(ang) * rad * 1.15, 0.52 + Math.sin(ang) * rad * 0.65, (rk.w || 6) / tkW * 0.45);
+      });
+      backPl.forEach((p, i) => {
+        const k = backPl.length > 1 ? i / (backPl.length - 1) : 0.5;
+        p.x = safeX(lerp(0.32, 0.68, k) + jr(0.04), 0.78);
+        p.z = clamp(0.73 + (i % 2) * 0.05 + jr(0.03), 0.66, 0.84);
+      });
+      midPl.forEach((p, i) => {
+        const s = i % 2 === 0 ? -1 : 1;
+        p.x = safeX(0.50 + s * (0.14 + r() * 0.08), 0.52);
+        p.z = clamp(0.48 + jr(0.07), 0.38, 0.62);
+      });
+    } else {
+      // iwagumi（三尊石・黄金比の石組み）
+      mounds.forEach((m, i) => { m.x = side < 0 ? 0.34 + i * 0.12 : 0.66 - i * 0.12; m.z = 0.58 + jr(0.05); moundClamp(m, t); });
+      const oyaX = side < 0 ? 0.37 : 0.63;   // 三分割の黄金点に親石
+      rocks.forEach((rk, i) => {
+        if (i === 0) [rk.x, rk.z] = pushFree(oyaX, 0.58 + jr(0.04), (rk.w || 8) / tkW * 0.5);
+        else if (i === 1) [rk.x, rk.z] = pushFree(oyaX - side * 0.17, 0.52 + jr(0.05), (rk.w || 6) / tkW * 0.45);
+        else if (i === 2) [rk.x, rk.z] = pushFree(oyaX + side * 0.18, 0.46 + jr(0.05), (rk.w || 5) / tkW * 0.45);
+        else [rk.x, rk.z] = pushFree(0.50 + jr(0.32), 0.34 + r() * 0.30, (rk.w || 5) / tkW * 0.40);
+      });
+      backPl.forEach((p, i) => {
+        const k = backPl.length > 1 ? i / (backPl.length - 1) : 0.3;
+        p.x = safeX(side < 0 ? lerp(0.14, 0.50, k) : lerp(0.86, 0.50, k) + jr(0.04), 0.84);
+        p.z = clamp(0.80 + jr(0.04), 0.72, 0.88);
+      });
+      midPl.forEach((p, i) => { p.x = safeX(oyaX + (i % 2 === 0 ? -0.14 : 0.14) + jr(0.04), 0.62); p.z = clamp(0.60 + jr(0.06), 0.48, 0.70); });
+    }
+    // 活着水草（アヌビアス・ミクロソリウム・ウィローモス）：流木があれば流木上にバランスよく活着
+    woodPl.forEach((p, i) => {
+      if (woods.length) {
+        const w = woods[i % woods.length];
+        const slot = Math.floor(i / woods.length);
+        const span = [0.06, -0.05, 0.13, -0.09, 0.02][slot % 5] * (w.flip ? -1 : 1);
+        p.wid = w.id;
+        p.x = clamp(w.x + span + jr(0.025), 0.08, 0.92);
+        p.z = clamp(w.z + jr(0.03), 0.25, 0.84);
+      } else {
+        delete p.wid;
+        p.x = safeX(0.28 + (woodPl.length > 1 ? i / (woodPl.length - 1) : 0.5) * 0.44 + jr(0.04), 0.54);
+        p.z = clamp(0.50 + jr(0.08), 0.38, 0.68);
+      }
+    });
+    // 前景草（ニューラージパールグラス）：手前の明るい開けた場所
+    frontPl.forEach((p, i) => {
+      const k = frontPl.length > 1 ? i / (frontPl.length - 1) : 0.5;
+      let fx = style === 'triangle' ? (side < 0 ? lerp(0.18, 0.62, k) : lerp(0.38, 0.82, k)) : lerp(0.20, 0.78, k);
+      p.x = safeX(fx + jr(0.04), 0.22);
+      p.z = clamp(0.18 + (i % 2) * 0.06 + jr(0.02), 0.13, 0.30);
+    });
+    deco.forEach(it => { if (G) clampDeco(it, G); });
+  }
+
+  moundFix(t, true);
+  t.decoV = (t.decoV || 0) + 1;
+  if (typeof LAYERS !== 'undefined') for (const n of [...LAYERS.keys()]) if (String(n).startsWith('deco')) LAYERS.delete(n);
+  AUTO_LAST = { tankId: S.cur, style };
+  DECO_SEL = null;
+  save(); closeModal();
+  if (MODE !== 'deco') setMode('deco');
+  renderModeBar();
+  const stInfo = (t.salt ? AUTO_STYLES.sea : AUTO_STYLES.fresh).find(x => x.id === style);
+  toast(`✨「${stInfo ? stInfo.name : style}」に配置しました（🎲別案／↩戻す もできます）`, 3500);
 }
 // 指の下にある飾り・水草（いちばん手前のもの）
 function alphaNear(c, x, y, r, ox, oy) {
