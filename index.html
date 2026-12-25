@@ -13176,7 +13176,7 @@ function mi3ai(t, f, A, G, L, dt, T, live, light) {
     const s = v * pace * clamp(l / (stop || 2.2), 0.12, 1); B.stk = l > 1.5 && Math.hypot(...(A.V || [0, 0, 0])) < 0.5 ? (B.stk || 0) + dt : 0; if (B.stk > 2) B.T = 0; return { v: k.map(q => q * s), mode: 'swim', lamp };
   };
   const at = m => { const Q = m && ANIM.get(m.id); return Q && Number.isFinite(Q.x + Q.y + Q.z) ? Q : null; };
-  if (B.k === 'goto') { const I = go(B.p, B.v || 4.4, B.stop || 0.8); if (B.stk > 1.2) B.p = [B.p[0], Math.min(G.yW - 1, B.p[1] + 0.6), B.p[2]]; return I; }   // 冒険モードの BOT（adventure.html）：宝物・ゴミ・コケのところへ
+  if (B.k === 'goto') { const I = go(B.p, B.v || 4.4, B.stop || 0.8); if (B.stk > 1.2) B.p = [B.p[0], Math.min(G.yW - 1, B.p[1] + 0.6), B.p[2]]; return I; }   // 冒険モードの自動（配信だけ。live.html）：宝物・ゴミ・コケのところへ
   if (B.k === 'explore') { const I = go(B.p, 3.6); if (B.d < 1.6) B.T = Math.min(B.T, Math.random() < 0.4 ? 0 : 2.2); A.armS = (Math.floor(f.seed / 7) + Math.floor(T / 40)) % 3; return I; }
   if (B.k === 'walk') {
     if (B.st === 0) { const I = go([B.p[0], G.subAt(B.p[0], B.p[2]) + 0.56 * f.L, B.p[2]], 3.2); if (B.d < 0.9 || A.y - G.subAt(A.x, A.z) < f.L * 0.75) { B.st = 1; B.q = mi3spot(t, f, A, G, L, 0, 0); B.T = mi3rnd(9, 18); } return I; }
@@ -20286,7 +20286,7 @@ function applyAutoLayout(style, reroll) {
 // ============================================================================
 // game.html：セーブ・時計・天気・画面・手入れ・お店・魚の一覧・図鑑・設定・コイン連携・起動
 // ============================================================================
-const GAME_VERSION = 'v0.29.1';
+const GAME_VERSION = 'v0.29.2';
 const GAME_TITLE = 'おてんきアクアリウム';
 const SAVE_KEY = 'aqua_save';
 const ID_KEY = 'aqua_id';
@@ -23446,7 +23446,7 @@ function movieShare() {
   #adv-clean { right: calc(108px + env(safe-area-inset-right)); bottom: calc(118px + env(safe-area-inset-bottom)); width: 62px; height: 62px; font-size: 21px; }
   #adv-ride { right: calc(24px + env(safe-area-inset-right)); bottom: calc(178px + env(safe-area-inset-bottom)); width: 62px; height: 62px; font-size: 21px; }
   #adv-ov .tl { width: 42px; height: 42px; font-size: 18px; top: calc(10px + env(safe-area-inset-top)); }
-  #adv-x { left: calc(10px + env(safe-area-inset-left)); } #adv-pov { right: calc(10px + env(safe-area-inset-right)); } #adv-lamp { right: calc(58px + env(safe-area-inset-right)); } #adv-pose { right: calc(106px + env(safe-area-inset-right)); } #adv-rec { right: calc(154px + env(safe-area-inset-right)); } #adv-cam { right: calc(202px + env(safe-area-inset-right)); } #adv-bot { right: calc(250px + env(safe-area-inset-right)); }
+  #adv-x { left: calc(10px + env(safe-area-inset-left)); } #adv-pov { right: calc(10px + env(safe-area-inset-right)); } #adv-lamp { right: calc(58px + env(safe-area-inset-right)); } #adv-pose { right: calc(106px + env(safe-area-inset-right)); } #adv-rec { right: calc(154px + env(safe-area-inset-right)); } #adv-cam { right: calc(202px + env(safe-area-inset-right)); }
   .adv-coin { position: absolute; left: 50%; top: 46%; transform: translate(-50%, 0); font-size: 24px; font-weight: 900; color: #ffe27a; text-shadow: 0 0 4px #3a2400, 0 2px 4px #3a2400; pointer-events: none; animation: advCoin 1.25s ease-out forwards; }
   @keyframes advCoin { from { opacity: 0; margin-top: 12px; } 18% { opacity: 1; } to { opacity: 0; margin-top: -70px; } }
   #adv-who { display: none; position: absolute; left: 8.5%; top: 13%; padding: 0.35em 0.9em; border-radius: 14px; max-width: 50%; box-sizing: border-box; background: rgba(8,26,34,0.55); color: #eafcff; font-weight: 900; font-size: max(12px, 2.4vmin); line-height: 1.5; pointer-events: none; }
@@ -23474,7 +23474,7 @@ function movieShare() {
   <div id="adv-stick"><em>ここを おして うごかす</em><b></b></div>
   <div id="adv-chips"></div>
   <button id="adv-x" class="tl" data-a="x">✕</button>
-  <button id="adv-bot" class="tl" data-a="bot">🤖</button><button id="adv-cam" class="tl" data-a="cam">📷</button><button id="adv-rec" class="tl" data-a="rec">🎬</button><button id="adv-pose" class="tl" data-a="pose">👋</button><button id="adv-lamp" class="tl" data-a="lamp">🔦</button><button id="adv-pov" class="tl" data-a="pov">👁</button>
+  <button id="adv-cam" class="tl" data-a="cam">📷</button><button id="adv-rec" class="tl" data-a="rec">🎬</button><button id="adv-pose" class="tl" data-a="pose">👋</button><button id="adv-lamp" class="tl" data-a="lamp">🔦</button><button id="adv-pov" class="tl" data-a="pov">👁</button>
   <button id="adv-ride" data-a="ride">🐟<small>のる</small></button><button id="adv-clean" data-a="clean">🧽<small>そうじ</small></button><button id="adv-swim" data-a="swim">🏊<small>およぐ</small></button><button id="adv-jump" data-a="jump">⤴<small>ジャンプ</small></button><button id="adv-down" data-a="down">⬇<small>したへ</small></button>
   <div id="adv-bar"><i></i></div>
   <div id="adv-who"></div>
@@ -23489,6 +23489,7 @@ function movieShare() {
 //   ・宝さがし（1日5つ）・ゴミとコケのそうじ（本当に水槽のよごれ・コケがへる）は S.adv に残す
 // ============================================================================
 const ADV = { on: false, f: null, t: null, yaw: 1.57, pit: -0.18, dist: 0, mode: 'walk', fp: false, lamp: null, keys: {}, st: null, look: null, btn: {}, items: null, capt: null, rec: null, shot: false, emo: null, hud: 0 };
+let ADV_AI = null;   // 自動で動かす部品（配信だけ。live.html が入れる）。ふつうのゲームは いつも null＝自分で動かすだけ（2026-12-25、「通常のゲームには BOT モード入れないで」と言われて）
 const ADVT = [['coin', '古い金貨', 1.05], ['pearl', 'しんじゅ貝', 1.35], ['gem', 'あおい宝石', 0.95], ['star', 'ヒトデのお守り', 1.5], ['coin', '海ぞくの金貨', 1.15]];
 const ADV_COIN = 10, ADV_ALL = 50, ADV_CLEAN = 30, ADV_DIRT = 3, ADV_MOSS = 4, ADV_FIRST = 20;   // 宝1つ・5つぜんぶ・そうじぜんぶ・ゴミ1つ・コケ1つ（どれも、その日に置いてあるぶんだけ）・はじめてのった魚の種類（1回だけ）
 const ADV_OF = [[0, 0], [0, -0.3], [0, -0.6], [0, -0.95], [0.55, -0.2], [-0.55, -0.2], [0.95, -0.35], [-0.95, -0.35]];   // カメラの逃げ道 [横, 上から]
@@ -23496,7 +23497,7 @@ const advEl = k => document.getElementById('adv-' + k);
 const advDir = (y, p) => [Math.cos(y) * Math.cos(p), Math.sin(p), Math.sin(y) * Math.cos(p)];
 function advSave() { const d = shareDay(); if (!S.adv || S.adv.day !== d) S.adv = { day: d, tr: [], dn: [], mn: [], rode: (S.adv && S.adv.rode) || {}, met: (S.adv && S.adv.met) || {}, n: (S.adv && S.adv.n) || 0, cl: false }; return S.adv; }
 // ---- はじめる・おわる ----
-function advStart(id, bot) {
+function advStart(id) {
   if (!S || ADV.on || (typeof MOVIE !== 'undefined' && MOVIE.busy)) return;
   const t = S.tank, f = (t.micro || []).find(m => m.id === id) || (t.micro || [])[0]; if (!f) return;
   closeModal(); if (MODE !== 'view') setMode(MODE); if (V360.on) v360set(false); document.body.classList.remove('watch');
@@ -23506,7 +23507,7 @@ function advStart(id, bot) {
   MI3.me = { id: f.id, I: { v: [0, 0, 0], mode: ADV.mode } }; MI3.steer = null; MI3.hide = null; MI3.things = advThings;
   document.body.classList.add('adv'); advEl('cur').classList.remove('off'); advEl('cur-t').innerHTML = `🤿 ${esc(f.name || 'ちびダイバー')} が もぐっています…<br><small>左を おして スライド：うごく<br>右の ボタン：ジャンプ・およぐ・のる・そうじ<br>右がわを なぞる：みまわす</small>`;
   try { const el = document.documentElement, fn = el.requestFullscreen || el.webkitRequestFullscreen; if (fn && !document.fullscreenElement && !(typeof LIVE !== 'undefined' && LIVE.on)) { const p = fn.call(el); ADV.fs = true; if (p && p.catch) p.catch(() => { ADV.fs = false; }); } } catch (e) { ADV.fs = false; }
-  ADV.bot = !!bot; ADV.manT = null; ADV.bt = null; ADV.round = 0; ADV.bh = []; ADV.pay = 0; ADV.rideId = null; advSetup(); advBtns(); { const a = advSave(); a.n++; } if (typeof soundTick === 'function') soundTick();
+  ADV.round = 0; ADV.pay = 0; if (ADV_AI) ADV_AI.reset(); advSetup(); advBtns(); { const a = advSave(); a.n++; } if (typeof soundTick === 'function') soundTick();
 }
 function advStop(msg) {
   if (!ADV.on) return; if (ADV.rec) advRecStop(true);
@@ -23531,7 +23532,7 @@ function advSetup() {
     if (!ADV.on) return; const s = ADV.st;
     if (s && s.id === e.pointerId) { let x = e.clientX - s.x0, y = e.clientY - s.y0; const l = Math.hypot(x, y), R = 52; if (l > R) { x *= R / l; y *= R / l; } s.x = x / R; s.y = y / R; advEl('stick').querySelector('b').style.transform = `translate(${x}px, ${y}px)`; return; }
     const p = L.get(e.pointerId); if (!p) return; const dx = e.clientX - p[0], dy = e.clientY - p[1]; L.set(e.pointerId, [e.clientX, e.clientY]);
-    if (ADV.bot && Math.abs(dx) + Math.abs(dy) > 1) advMan();
+    if (ADV_AI && Math.abs(dx) + Math.abs(dy) > 1) ADV_AI.man();
     if (L.size === 1) { ADV.yaw -= dx * 0.0062; ADV.pit = clamp(ADV.pit - dy * 0.0052, -1.15, 1.0); ADV.lkT = performance.now(); }
     else if (L.size === 2) { const [a, b] = [...L.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch > 0 && d > 0) ADV.z = clamp(ADV.z * pinch / d, 0.55, 2.4); pinch = d; }
   });
@@ -23545,7 +23546,7 @@ function advSetup() {
     b.addEventListener('pointerup', u); b.addEventListener('pointercancel', u);
     if (tl) b.addEventListener('click', () => advAct(a, true));
   }
-  const KEY = { ' ': 'jump', f: 'swim', e: 'ride', q: 'clean', shift: 'down', c: 'down', l: 'lamp', v: 'pov', p: 'cam', r: 'rec', g: 'pose', b: 'bot' };
+  const KEY = { ' ': 'jump', f: 'swim', e: 'ride', q: 'clean', shift: 'down', c: 'down', l: 'lamp', v: 'pov', p: 'cam', r: 'rec', g: 'pose' };
   const typing = e => /^(INPUT|TEXTAREA|SELECT)$/.test((e.target && e.target.tagName) || '') || document.getElementById('modal').classList.contains('open');
   document.addEventListener('keydown', e => { if (!ADV.on || typing(e)) return; const k = e.key.toLowerCase(); if (k === 'escape') { advStop(); return; } if (/^(arrow|[wasd]$)/.test(k)) { ADV.keys[k] = true; e.preventDefault(); return; } if (KEY[k]) { e.preventDefault(); if (!e.repeat) advAct(KEY[k], true); } });
   document.addEventListener('keyup', e => { if (!ADV.on) return; const k = e.key.toLowerCase(); delete ADV.keys[k]; if (KEY[k] && /^(jump|clean|down)$/.test(KEY[k])) advAct(KEY[k], false); });
@@ -23553,8 +23554,7 @@ function advSetup() {
 }
 function advAct(a, dn) {
   const A = ANIM.get(ADV.f.id), now = performance.now(); if (!A) return;
-  if (a === 'bot') { advBotSet(!ADV.bot); if (!(typeof LIVE !== 'undefined' && LIVE.on)) advMsg(ADV.bot ? '🤖 BOTモード<br><small>さわると 自分で動かせます</small>' : '🎮 自分で動かす', 2200); return; }
-  if (dn && /^(jump|down|swim|clean|ride|pose)$/.test(a)) advMan();
+  if (ADV_AI && dn && /^(jump|down|swim|clean|ride|pose)$/.test(a)) ADV_AI.man();
   if (a === 'x') return advStop('🤿 おつかれさま！ また いつでも もぐれます');
   if (typeof LIVE !== 'undefined' && LIVE.on && (a === 'cam' || a === 'rec')) return;   // 配信中は、投稿の画面を出さない
   if (a === 'cam') { ADV.shot = true; return; }
@@ -23575,12 +23575,11 @@ function advAct(a, dn) {
     A.ride = m.id; A.rk = 0; ADV.mode = 'swim'; ADV.emo = null; advRode(m); advBtns(); return;
   }
 }
-function advMan() { if (!ADV.bot) return; if (advAuto()) { ADV.btn = {}; ADV.bt = null; } ADV.manT = performance.now(); }   // さわった：手動に（7秒さわらないと自動にもどる）
 function advOff(A, vy) { A.ride = null; MI3.steer = null; if (A.V) A.V[1] = vy; ADV.mode = 'swim'; advBtns(); }
 function advBtns() {
   const sw = ADV.mode === 'swim', A = ANIM.get(ADV.f && ADV.f.id), rd = A && A.ride != null, set = (k, h) => { const b = advEl(k); if (b.innerHTML !== h) b.innerHTML = h; };
   set('jump', rd ? '⤴<small>とびおりる</small>' : sw ? '⬆<small>うえへ</small>' : '⤴<small>ジャンプ</small>'); set('swim', sw ? '🚶<small>あるく</small>' : '🏊<small>およぐ</small>'); advEl('down').style.display = sw && !rd ? '' : 'none';
-  set('ride', rd ? '🐟<small>おりる</small>' : '🐟<small>のる</small>'); advEl('ride').classList.toggle('hot', !rd && !!ADV.rideN); advEl('ride').classList.toggle('on', !!rd); advEl('clean').classList.toggle('hot', !!ADV.near && !ADV.btn.clean); advEl('pov').classList.toggle('on', ADV.fp); advEl('bot').classList.toggle('on', !!ADV.bot); advEl('lamp').classList.toggle('on', !!(A && A.lamp > 0.5));
+  set('ride', rd ? '🐟<small>おりる</small>' : '🐟<small>のる</small>'); advEl('ride').classList.toggle('hot', !rd && !!ADV.rideN); advEl('ride').classList.toggle('on', !!rd); advEl('clean').classList.toggle('hot', !!ADV.near && !ADV.btn.clean); advEl('pov').classList.toggle('on', ADV.fp); advEl('lamp').classList.toggle('on', !!(A && A.lamp > 0.5));
 }
 // ---- 宝物・ゴミ・コケを置く ----
 function advTop(L, x, z) {   // その場所の、いちばん上の面（岩・流木・砂）{ y, n, k }
@@ -23588,7 +23587,7 @@ function advTop(L, x, z) {   // その場所の、いちばん上の面（岩・
   for (let i = 0; i < 60 && y > h; i++) { const q = mi3near(L, x, y, z, 2.5); if (q && q.d < 0.06) return q.n[1] > 0.25 ? { y, n: q.n, k: q.k } : null; y -= q ? Math.max(0.05, q.d * 0.8) : 2.2; }
   const e = 0.5, n = [G.subAt(clamp(x - e, 0, G.w), z) - G.subAt(clamp(x + e, 0, G.w), z), 2 * e, G.subAt(x, clamp(z - e, 0, G.d)) - G.subAt(x, clamp(z + e, 0, G.d))], l = Math.hypot(...n); return { y: h, n: n.map(q => q / l), k: 'sand' };
 }
-function advItems(t, L, round) {   // round：BOT モードの2回目から（コインなし・記録しない）
+function advItems(t, L, round) {   // round：その日の2回目からの置き直し（コインなし・記録しない。配信だけ）
   const a = advSave(), r = rng32(((a.day * 7919) ^ t.seed ^ (round || 0) * 104729) >>> 0), it = [], free = (x, y, z) => { const q = mi3near(L, x, y + 0.8, z, 0.7); return !q; };
   const sand = f => { let p = null; for (let i = 0; i < 40; i++) { const [x, z] = f(i); if (x < 1.4 || x > G.w - 1.4 || z < 1.3 || z > G.d - 1.3) continue; const q = advTop(L, x, z); if (!q || q.k !== 'sand') continue; p = [x, q.y, z]; if (free(x, q.y, z) && !it.some(o => Math.hypot(o.p[0] - x, o.p[2] - z) < 4)) return { p, n: q.n }; } return p ? { p, n: [0, 1, 0] } : { p: [G.w * 0.5, G.subAt(G.w * 0.5, G.d * 0.5), G.d * 0.5], n: [0, 1, 0] }; };
   const near = () => { const R = L.rocks.length ? L.rocks[Math.floor(r() * L.rocks.length)] : null; return i => { const an = 0.4 + r() * 2.4 + (i > 20 ? r() * 3 : 0), d = (R ? R.w * 0.45 : 4) + 1 + r() * 3; return R ? [R.x + Math.cos(an) * d, R.z + Math.sin(an) * d] : [r() * G.w, r() * G.d]; }; };
@@ -23664,11 +23663,11 @@ function advFrame(dt, ts) {
   if (!ADV.ready) { const r = v360prep(); if (r === true && mi3ready(9) && (mi3gl() || MI3.bad3) && now - ADV.t0 > 900) { ADV.ready = now; advEl('cur').classList.add('off'); advMsg(`🤿 ${esc(f.name || 'ちびダイバー')}の ぼうけん<br><small>💎 宝 ${advLeft('tr')}こ・🧹 ゴミ ${advLeft('dirt')}こ・🧽 コケ ${advLeft('moss')}こ</small>`, 4200); } }
   else if (now > (ADV.pT || 0)) { ADV.pT = now + 3000; const r = v360prep(true); if (r === 'ready') v360prep(); }
   const md = MODAL_EL && MODAL_EL.classList.contains('open'), [sx, sy] = md || !ADV.ready ? [0, 0] : advIn(), mag = Math.hypot(sx, sy), I = MI3.me.I, B = ADV.btn, sw = ADV.mode === 'swim';
-  if (mag > 0 || B.up || B.down || B.clean && !ADV.bt) advMan(); const auto = !md && ADV.ready && advAuto();
+  if (ADV_AI && (mag > 0 || B.up || B.down || B.clean && !ADV.bt)) ADV_AI.man(); const auto = !!ADV_AI && !md && !!ADV.ready && ADV_AI.auto();
   if (sx && now - (ADV.lkT || 0) > 350) ADV.yaw -= sx * dt * (A.ride != null ? 1.5 : 1.15) * (sy < -0.4 ? 0.3 : 1);   // 横へたおすと、カメラも少しずつ回る
   const sp = ADV.pit + 0.18, vp = Math.abs(sp) < 0.10 ? 0 : sp - Math.sign(sp) * 0.10, F = advDir(ADV.yaw, sw || A.ride != null ? vp * 1.1 : 0), R = [Math.sin(ADV.yaw), 0, -Math.cos(ADV.yaw)], d = [0, 1, 2].map(i => F[i] * sy + R[i] * sx);
   const v = sw ? 5.4 : 3.1; I.mode = ADV.mode; I.v = d.map(q => q * v); if (sw) I.v[1] += (B.up ? 4 : 0) - (B.down ? 4 : 0); I.jump = !!ADV.jump; ADV.jump = false; I.hold = !!B.up; I.face = null; I.an = null; I.tool = null; const night = lightLevel(t, gameNow()) < 0.15; I.lamp = ADV.lamp == null ? (night ? 1 : 0) : ADV.lamp ? 1 : 0;
-  if (auto) { const q = advBot(t, f, A, L, dt); I.v = q.v || [0, 0, 0]; I.mode = q.mode || 'swim'; I.an = q.an || null; I.face = q.face == null ? null : q.face; I.jump = I.hold = false; } else if (A.br) A.br = null;
+  if (auto) { const q = ADV_AI.step(t, f, A, L, dt); I.v = q.v || [0, 0, 0]; I.mode = q.mode || 'swim'; I.an = q.an || null; I.face = q.face == null ? null : q.face; I.jump = I.hold = false; } else if (A.br) A.br = null;
   if (!auto && sw && B.down && A.y - G.subAt(clamp(A.x, 0, G.w), clamp(A.z, 0, G.d)) < f.L * 0.62) { ADV.mode = 'walk'; advBtns(); }   // 底についたら歩く
   // 魚を動かす
   const rd = A.ride != null ? t.fish.find(m => m.id === A.ride) : null; if (rd) { const q = d.slice(); if (B.down) q[1] -= 0.8; const l = Math.hypot(...q); MI3.steer = l > 0.15 ? { id: rd.id, d: q.map(w => w / l), k: Math.min(1, l) } : null; } else MI3.steer = null;
@@ -23714,7 +23713,7 @@ function advCam(t, f, A, L, dt, rd) {
   CAM_OBS = { x: eye[0], y: eye[1], z: eye[2], r: ADV.fp ? 1.2 : 1.7, fx: dir[0], fy: dir[1], fz: dir[2], far: D * 1.5, c2: 0.3 }; P3.eye = { x: eye[0], y: eye[1], z: eye[2], r: D * 1.15 };
 }
 function advHud(A) {
-  if (typeof LIVE !== 'undefined' && LIVE.on) { const nm = esc(ADV.f.name || 'ちびダイバー'), q = `🤿 ${nm}${advAuto() && !LIVE.yt ? '<small>💬「ジャンプ」「のって」「そうじ」「たから」で うごくよ</small>' : ''}`; if (ADV.whoH !== q) { ADV.whoH = q; advEl('who').innerHTML = q; } return; }   // 配信：名前と、コメントでの動かし方だけ（自動・手動の表示は、いらないと言われた）
+  if (typeof LIVE !== 'undefined' && LIVE.on) { const nm = esc(ADV.f.name || 'ちびダイバー'), q = `🤿 ${nm}${ADV_AI && ADV_AI.auto() && !LIVE.yt ? '<small>💬「ジャンプ」「のって」「そうじ」「たから」で うごくよ</small>' : ''}`; if (ADV.whoH !== q) { ADV.whoH = q; advEl('who').innerHTML = q; } return; }   // 配信：名前と、コメントでの動かし方だけ（自動・手動の表示は、いらないと言われた）
   let h = ''; if (ADV.items) {
     const tr = advAllN('tr'), a = advSave(); h += `<span>🪙 ${S.coins.toLocaleString()}</span><span>💎 ${tr - advLeft('tr')}/${tr}　🧹 ${advAllN('dirt') - advLeft('dirt')}/${advAllN('dirt')}　🧽 ${advAllN('moss') - advLeft('moss')}/${advAllN('moss')}</span>`;
     let b = null, bd = 1e9; for (const o of ADV.items) if (!o.got && (o.kind === 'tr' || !advLeft('tr'))) { const d = Math.hypot(o.p[0] - A.x, o.p[1] - A.y, o.p[2] - A.z); if (d < bd) { bd = d; b = o; } }
@@ -23769,48 +23768,6 @@ async function advRecStop(drop) {
   } catch (e) { console.error('冒険の録画', e); if (!drop) toast('🎬 動画を作れませんでした'); }
 }
 // ============================================================================
-// 🤖 BOT モード：自動で冒険する（2026-12-25、「配信は自分でも操作するけど BOT モードも」と言われて）
-//   宝さがし・そうじ・魚に乗る・歩く・観察・手をふる、を自分でえらぶ。キー・画面をさわると すぐ手動、7秒さわらないと 自動にもどる。
-//   ぜんぶ終わったら、新しい宝物とゴミを置いてつづける（2回目からはコインなし）。自動のしるしは 🤖 のボタンが光るだけ
-// ============================================================================
-const advAuto = () => ADV.bot && performance.now() - (ADV.manT || -1e9) > 7000;
-function advBotSet(on) { ADV.bot = on; ADV.manT = null; ADV.bt = null; ADV.keys = {}; ADV.btn = {}; const A = ANIM.get(ADV.f.id); if (A && on) { A.br = null; ADV.fp = false; } advBtns(); }
-function advBotNext(t, f, A, L, want) {
-  const now = performance.now(), H = ADV.bh || (ADV.bh = []), D = o => Math.hypot(o.p[0] - A.x, o.p[1] - A.y, o.p[2] - A.z), pick = k => ADV.items.filter(o => !o.got && (k === 'tr' ? o.kind === 'tr' : o.kind !== 'tr') && !(o.skip > now)).map(o => [o, D(o) + Math.random() * 6]).sort((a, b) => a[1] - b[1]).map(q => q[0])[0];
-  if (A.ride != null && want !== 'ride') { A.ride = null; MI3.steer = null; }
-  if (!ADV.items.some(o => !o.got)) { ADV.round = (ADV.round || 0) + 1; ADV.items = advItems(t, L, ADV.round); if (typeof LIVE !== 'undefined' && LIVE.on) advMsg('🗺️ つぎの ぼうけんへ しゅっぱつ！', 2400); }
-  const W = [['tr', pick('tr') ? 3 : 0], ['job', pick('job') ? 2.8 : 0], ['ride', t.fish.some(m => mi3canRide(f, m)) ? 2.8 : 0], ['walk', 1.4], ['watch', 1.2], ['sit', 0.7], ['explore', 0.9], ['wave', 0.8]].filter(q => q[1] > 0 && q[0] !== H[H.length - 1] && !(q[0] === H[H.length - 2] && q[0] !== 'tr' && q[0] !== 'job'));
-  let k = want && (want !== 'tr' && want !== 'job' || pick(want)) ? want : null; if (!k) { let r = Math.random() * W.reduce((a, q) => a + q[1], 0); for (const q of W) { r -= q[1]; if (r <= 0) { k = q[0]; break; } } k = k || 'explore'; } H.push(k); if (H.length > 6) H.shift();
-  const B = ADV.bt = { k, t0: now, T: 26, sd: Math.random() < 0.5 ? 1 : -1 }; ADV.btn.clean = false;
-  if (k === 'tr' || k === 'job') { const o = B.o = pick(k); A.br = { k: 'goto', p: [0, 1, 2].map(i => o.p[i] + o.n[i] * (k === 'tr' ? 0.5 : o.kind === 'moss' ? 1.1 : 0.9)), T: 60, v: 4.6, stop: k === 'tr' ? 0.5 : 1.2 }; return; }
-  if (k === 'wave') { B.T = 4.5; A.br = { k: 'explore', p: [A.x, A.y, A.z], T: 60 }; ADV.emo = { k: Math.random() < 0.7 ? 'wave' : 'cheer', t: now + 4200 }; return; }
-  for (let i = 0; i < 40; i++) { A.br = { k: '', T: 0 }; mi3next(t, f, A, G, L, t.fish.filter(m => !m.dead && !m.boxed), false); if (A.br.k === k) break; }   // 自分で動くときと同じ行動（micro3d.html の mi3ai）
-  B.br = A.br; B.T = k === 'ride' ? 40 : 24;
-}
-function advBot(t, f, A, L, dt) {   // → 体の動き（カメラの向きも、ここで動かす）
-  const now = performance.now(); let B = ADV.bt; if (!B) { advBotNext(t, f, A, L); B = ADV.bt; }
-  B.T -= dt; if (B.o && B.o.got && !B.done) B.done = now;
-  if (B.T <= 0 || B.done && now - B.done > 900 || B.br && (A.br !== B.br || !(A.br.T > dt))) { if (B.o && !B.o.got) B.o.skip = now + 45000; advBotNext(t, f, A, L); B = ADV.bt; }
-  const I = mi3ai(t, f, A, G, L, dt, now / 1000, t.fish.filter(m => !m.dead && !m.boxed), 1) || { v: [0, 0, 0], mode: 'swim' }; ADV.mode = I.mode === 'walk' ? 'walk' : 'swim';
-  const o = B.o; if (o && !o.got) { const e = Math.hypot(o.p[0] - A.x, o.p[1] - A.y, o.p[2] - A.z); ADV.btn.clean = o.kind !== 'tr' && ADV.near === o && e < 2.9; if (ADV.btn.clean) I.v = I.v.map(v => v * 0.3); } else ADV.btn.clean = false;
-  if (B.k === 'wave') I.v = [0, 0, 0];
-  if (A.ride != null) { const a = advSave(), m = t.fish.find(q => q.id === A.ride); if (m && ADV.rideId !== m.id) { ADV.rideId = m.id; advRode(m); }
-    if (m) { const Q = ANIM.get(m.id); if (!B.rp || now > B.rpT || Q && Math.hypot(B.rp[0] - Q.x, B.rp[1] - Q.y, B.rp[2] - Q.z) < m.L * 0.5 + 3) { B.rp = mi3spot(t, f, A, G, L, 0.35, 0.8); B.rpT = now + 9000; } if (Q) { const d = [B.rp[0] - Q.x, (B.rp[1] - Q.y) * 0.6, B.rp[2] - Q.z], l = Math.hypot(...d) || 1; MI3.steer = { id: m.id, d: d.map(v => v / l), k: 0.8 }; } }   // 乗ったら、魚といっしょに水槽をめぐる
-  } else { ADV.rideId = null; if (MI3.steer) MI3.steer = null; }
-  // カメラ：進むときは うしろ・ななめ、止まっているときは 横・前から、魚に乗っているときは 横から
-  const T = now / 1000, sl = (A.v || 0) < 0.6, th = B.k === 'wave' ? 2.75 * B.sd : A.ride != null ? (1.15 + 0.5 * Math.sin(T * 0.21)) * B.sd : ADV.btn.clean ? 0.95 * B.sd : I.mode === 'sit' ? 2.2 * B.sd : sl ? 1.5 * B.sd : (0.35 + 0.35 * Math.sin(T * 0.17)) * B.sd;
-  const wy = A.yaw + th, wp = A.ride != null ? -0.16 : ADV.btn.clean ? -0.34 : I.mode === 'walk' ? -0.20 : -0.24 + 0.10 * Math.sin(T * 0.13), V = ADV.cv || (ADV.cv = [0, 0]), om = 1.15, st = (e, v, m) => clamp(v + (om * om * e - 2 * om * v) * dt, -m, m);
-  let e = angDiff(wy, ADV.yaw); e = Math.sign(e) * Math.max(0, Math.abs(e) - 0.12); V[0] = st(e, V[0], 0.75); V[1] = st(wp - ADV.pit, V[1], 0.3); ADV.yaw += V[0] * dt; ADV.pit = clamp(ADV.pit + V[1] * dt, -1, 0.6);
-  return I;
-}
-// 配信のコメント（live.html の liveComment から）：BOT のあいだ、「ジャンプ」「のって」「そうじ」「たから」「およいで」「あるいて」「手をふって」で動く
-function advAsk(user, text) {
-  if (!ADV.on || !ADV.ready || !advAuto()) return false; const now = performance.now(), k = /ジャンプ|じゃんぷ|とんで|跳/.test(text) ? 'jump' : /のって|乗って|のれ|乗れ/.test(text) ? 'ride' : /そうじ|掃除|きれいにして/.test(text) ? 'job' : /たから|宝/.test(text) ? 'tr' : /手.{0,2}ふ|てをふ|バイバイ|ばいばい/.test(text) ? 'wave' : /あるい|歩/.test(text) ? 'walk' : /およい|泳/.test(text) ? 'explore' : null;
-  if (!k || now < (ADV.askT || 0)) return !!k; ADV.askT = now + 2500; const A = ANIM.get(ADV.f.id), L = SCENE_LAYOUT; if (!A || !L || !ADV.items) return true;
-  if (k === 'jump') { if (A.ride != null) A.ride = null; if (A.V) A.V[1] = 8; } else advBotNext(ADV.t, ADV.f, A, L, k);
-  advMsg(`💬 ${esc(user)}さん「${{ jump: 'ジャンプ', ride: 'のって', job: 'そうじ', tr: 'たから', wave: '手をふって', walk: 'あるいて', explore: 'およいで' }[k]}」`, 2400); return true;
-}
-// ============================================================================
 // 画面：🤿 ミクロ人間（水槽に入れる・着がえ・名前・冒険する）。右の列の 🤿・お店・魚の一覧・水槽の中の人をタップ、から開く
 // ============================================================================
 function openMicro(id) {
@@ -23827,7 +23784,6 @@ function openMicro(id) {
         <button style="width:100%; height:34px; margin-bottom:6px; font-size:13px;" onclick="openAvatar(${f.id})">👕 着がえ（${avOf(f).i} ${avOf(f).n}）</button>
         <div style="display:${avOf(f).id ? 'none' : 'flex'}; gap:4px; flex-wrap:wrap;">${MI3SUIT.map((s, i) => `<button title="${s[0]}" aria-label="${s[0]}" onclick="microSuit(${f.id}, ${i})" style="width:26px; height:26px; padding:0; border-radius:50%; background:rgb(${s[1].map(v => Math.round(Math.pow(v, 0.7) * 255)).join(',')}); border:${mi3suit(f) === i ? '3px solid #fff' : '1px solid rgba(255,255,255,0.35)'};"></button>`).join('')}</div></div>
       <button class="big" style="width:100%; height:48px; margin:6px 0 0; font-size:15.5px;" ${ok3 ? '' : 'disabled'} onclick="advStart(${f.id})">🎮 冒険する（自分で動かす）</button>
-      <button class="big sub" style="width:100%; height:38px; margin:0; font-size:13px;" ${ok3 ? '' : 'disabled'} onclick="advStart(${f.id}, true)">🤖 BOTモード（冒険を ながめる）</button>
       <button class="gray" style="width:100%; height:32px; font-size:12px; background:#34474d;" onclick="microOut(${f.id})">水槽から 出す</button></div>`; }).join('')}
     ${L.length ? '' : `<button class="big" onclick="microAdd()">🤿 ${aw ? `${esc(aw.name || 'ちびダイバー')} を この水槽に ${at ? 'つれてくる' : '入れる'}` : 'ちびダイバーを 水槽に 入れる'}${at ? `<br><span style="font-size:11px; font-weight:700;">いまは ${at}番の水槽にいます</span>` : ''}</button>`}
     ${ok3 ? '' : '<div class="note" style="color:#ffb4a0">この端末では立体の絵が使えないので、ちびダイバーは見えません。</div>'}
