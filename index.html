@@ -13191,12 +13191,12 @@ function mi3ai(t, f, A, G, L, dt, T, live, light) {
   }
   if (B.k === 'ride' || B.k === 'watch') {
     const m = live.find(q => q.id === B.id), Q = at(m); if (!Q || m.dead) { B.T = 0; return still; }
-    if (B.k === 'ride') { if (A.ride != null) return still; if (B.st === 1) { B.T = 0; return still; } const bk = mi3back(m), I = go([Q.x + Math.cos(Q.yaw) * bk.f, Math.min(G.yW - 1, Q.y + bk.h + 0.8), Q.z + Math.sin(Q.yaw) * bk.f], 8, 1); if (B.d < 1.5 + m.L * 0.08) { if (t.micro.some(o => o !== f && (ANIM.get(o.id) || {}).ride === m.id)) { B.T = 0; return still; } A.ride = m.id; A.rk = 0; B.st = 1; B.T = mi3rnd(10, 22); } return I; }
+    if (B.k === 'ride') { if (A.ride != null) return still; if (B.st === 1) { B.T = 0; return still; } const bk = mi3back(m), I = go([Q.x + Math.cos(Q.yaw) * bk.f, Math.min(G.yW - 1, Q.y + bk.h + 0.8), Q.z + Math.sin(Q.yaw) * bk.f], B.v || 8, 1); if (B.d < 1.5 + m.L * 0.08) { if (t.micro.some(o => o !== f && (ANIM.get(o.id) || {}).ride === m.id)) { B.T = 0; return still; } A.ride = m.id; A.rk = 0; B.st = 1; B.T = mi3rnd(10, 22); } return I; }
     const fy = Math.atan2(Q.z - A.z, Q.x - A.x), D = m.L * 0.5 + 3.2, d = Math.hypot(Q.x - A.x, Q.y - A.y, Q.z - A.z), I = d > D + 1 ? go([Q.x - Math.cos(fy) * D, Q.y, Q.z - Math.sin(fy) * D], 4) : { v: [0, clamp(Q.y - A.y, -0.6, 0.6), 0], mode: 'swim', lamp }; if (d < D + 2.5) { I.face = fy; if (!B.st) { B.st = 1; B.T = mi3rnd(5, 9); } I.an = (T * 0.23 + f.seed) % 1 < 0.4 ? 'point' : 'hover'; } return I;
   }
   if (B.k === 'wave' || B.k === 'clean') {
     if (!B.st) { const I = go(B.p, 3.4, 1.4); if (B.d < 0.6) { B.st = 1; B.T = B.k === 'wave' ? mi3rnd(3.5, 6) : mi3rnd(7, 12); } return I; }
-    if (B.k === 'wave') return { v: [0, 0, 0], mode: 'swim', an: 'wave', face: -Math.PI / 2, lamp };
+    if (B.k === 'wave') return { v: [0, 0, 0], mode: 'swim', an: 'wave', face: B.face == null ? -Math.PI / 2 : B.face, lamp };
     if (B.T - dt <= 0) mi3good(t, f, A, 2);   // ガラスそうじが おわった
     const w = T * 0.5 + f.seed; if ((B.sc = (B.sc || 0) - dt) <= 0) { B.sc = 0.5; if (S && S.tank === t && !LIVE_ON() && t.alg.glass > 2) scrapeAt(t, A.x, A.y + 0.2 * f.L, 0.7); }   // 前のガラスのコケを本当に落とす
     return { v: [Math.sin(w) * 0.9, Math.cos(w * 0.7) * 0.5, clamp(B.p[2] - A.z, -1, 1)], mode: 'swim', an: 'scrub', tool: 'sponge', face: -Math.PI / 2, lamp };
@@ -19883,7 +19883,7 @@ window.v360frame = function (ts, dt) {
   }
 };
 window.v360reset = function () { V360.st = null; GRT.clear(); GRJ = null; };
-V360.gravelTile = gravelTile;   // 確かめ用   // GPU が落ちたとき（dropPictures）。GL ごとなくなるので、消さずに作り直すだけ
+V360.ui = v360ui; V360.gravelTile = gravelTile;   // 確かめ用   // GPU が落ちたとき（dropPictures）。GL ごとなくなるので、消さずに作り直すだけ
 window.v360set = function (on) {
   if (on) {
     if (typeof LIVE !== 'undefined' && LIVE.ready) return;
@@ -20286,7 +20286,7 @@ function applyAutoLayout(style, reroll) {
 // ============================================================================
 // game.html：セーブ・時計・天気・画面・手入れ・お店・魚の一覧・図鑑・設定・コイン連携・起動
 // ============================================================================
-const GAME_VERSION = 'v0.29.2';
+const GAME_VERSION = 'v0.29.3';
 const GAME_TITLE = 'おてんきアクアリウム';
 const SAVE_KEY = 'aqua_save';
 const ID_KEY = 'aqua_id';
@@ -22800,6 +22800,9 @@ function refreshShare() {
 // ---------------------------------------------------------------------------
 // 動画の中身（今日の水槽のようす）
 // ---------------------------------------------------------------------------
+// 🤿 水槽にいる ちびダイバー（主役に選べる。立体の絵が使えない端末では見えないので、いないことにする）
+const movieDivers = t => MI3.on && !MI3.bad && t.micro ? t.micro : [];
+const mvDiver = f => !!f && f.sp === 'micro';
 function movieInfo() {
   const t = S.tank, H = nowH(), ms = gameNow();
   const live = aliveFish(t);
@@ -22819,17 +22822,20 @@ function movieInfo() {
   const cand = live.filter(f => !isFry(f)).sort((a, b) => (b.beauty || 0) - (a.beauty || 0));
   const named = cand.filter(f => f.name);
   const pool = named.length ? named : cand.slice(0, 6);
-  const autoStar = pool.length ? pool[shareDay() % pool.length] : null;
-  let picked = MOVIE.fishId != null ? live.find(f => f.id === MOVIE.fishId) || null : null;
+  const divers = movieDivers(t), autoStar = pool.length ? pool[shareDay() % pool.length] : live.length ? null : divers[0] || null;   // 魚がいない水槽では、ちびダイバーが主役
+  let picked = MOVIE.fishId != null ? live.concat(divers).find(f => f.id === MOVIE.fishId) || null : null;
   if (MOVIE.fishId != null && !picked) MOVIE.fishId = null;
   const star = picked || autoStar;
   const hero = picked || autoStar || live.find(f => !SPECIES[f.sp].crit) || live[0] || null;
   const star2Pool = cand.filter(f => f !== star && (!star || f.sp !== star.sp));
-  const star2 = star2Pool.length ? star2Pool[(shareDay() + 1) % star2Pool.length] : (cand.filter(f => f !== star)[0] || null);
+  // ちびダイバーが主役のとき：2番目は、乗りに行く魚（大きい順に4匹から、日ごとに交代）
+  const rideL = mvDiver(star) ? cand.filter(m => mi3canRide(star, m) && !SPECIES[m.sp].bottom).sort((a, b) => b.L - a.L).slice(0, 4) : [], ride = rideL.length ? rideL[shareDay() % rideL.length] : null;
+  const star2 = ride || (star2Pool.length ? star2Pool[(shareDay() + 1) % star2Pool.length] : (cand.filter(f => f !== star)[0] || null));
   const star3Pool = cand.filter(f => f !== star && f !== star2 && (!star || f.sp !== star.sp) && (!star2 || f.sp !== star2.sp));
   const star3 = star3Pool.length ? star3Pool[(shareDay() + 2) % star3Pool.length] : (cand.filter(f => f !== star && f !== star2)[0] || null);
   let starLines = null, star2Lines = null, star3Lines = null;
   const fmtStar = (f, title) => {
+    if (mvDiver(f)) return [`${title}：${movieFishName(f)}`, `${f.name ? 'ちびダイバー' : '身長3cmの 小さなダイバー'}${f.av && avOf(f).id ? `（${avOf(f).n}）` : ''}${f.name ? `・身長${f.L.toFixed(1)}cm` : ''}`];
     const sp = SPECIES[f.sp], spName = sp.name.replace('（オス）', '');
     const vv = (sp.varieties || []).find(v => v[0] === f.v);
     const kind = vv && vv[1] !== spName ? `${spName}（${vv[1]}）` : spName;
@@ -22842,9 +22848,10 @@ function movieInfo() {
   if (star) starLines = fmtStar(star, picked ? '主役' : '今日の主役');
   if (star2) star2Lines = fmtStar(star2, 'なかま紹介');
   if (star3) star3Lines = fmtStar(star3, 'もうひとりの主役');
-  return { t, live, cands, autoStar, fishPick: picked ? picked.id : null, date, days, w, wi, born, star, hero, star2, star3, starLines, star2Lines, star3Lines, region: regionName(S.region), T: t.T, light: lightLevel(t, ms) };
+  return { t, live, cands, divers, ride, autoStar, fishPick: picked ? picked.id : null, date, days, w, wi, born, star, hero, star2, star3, starLines, star2Lines, star3Lines, region: regionName(S.region), T: t.T, light: lightLevel(t, ms) };
 }
 function movieFishLabel(f) {
+  if (mvDiver(f)) return `🤿 ${f.name ? f.name + '（ちびダイバー' : 'ちびダイバー（'}${f.name ? '・' : ''}${avOf(f).i} ${avOf(f).n}）`;
   const sp = SPECIES[f.sp], spName = sp.name.replace('（オス）', '');
   const vv = (sp.varieties || []).find(v => v[0] === f.v);
   const kind = vv && vv[1] !== spName ? `${spName}・${vv[1]}` : spName;
@@ -22863,7 +22870,7 @@ function movieSetSec(sec) {
   MOVIE.SEC = sec;
   openMovie();
 }
-function moviePovName(p) { return p === 1 ? '1人称（魚の目線）' : p === 2 ? '2人称（魚のそば）' : '3人称（全体）'; }
+function moviePovName(p, f) { const w = mvDiver(f) ? 'ちびダイバー' : '魚'; return p === 1 ? `1人称（${w}の目線）` : p === 2 ? `2人称（${w}のそば）` : '3人称（全体）'; }
 function movieFishName(f) { return f ? (f.name || SPECIES[f.sp].name.replace('（オス）', '')) : ''; }
 function movieSetPov(p) {
   if (MOVIE.busy) return;
@@ -22880,7 +22887,7 @@ function shareText(info) {
   if (info.starLines) lines.push(`⭐${info.starLines[0]}・${info.starLines[1]}`);
   lines.push(`📍${info.region}は今 ${info.wi.icon}${Math.round(info.w.t)}℃・水温${info.T.toFixed(1)}℃`);
   lines.push('本物の気温と時間で熱帯魚を育てるゲーム');
-  lines.push(`${SHARE_TAG} #熱帯魚 #アクアリウム`);
+  lines.push(`${SHARE_TAG} ${mvDiver(info.star) ? '#ちびダイバー' : '#熱帯魚'} #アクアリウム`);
   lines.push(SERVER_BOOT.web || SERVER_BOOT.url || '');
   return lines.join('\n');
 }
@@ -22999,13 +23006,62 @@ function movieOverlay(g, info, s, pov, hero, tm) {
   // はじめは黒からふわっと
   if (s < 0.45) { g.fillStyle = `rgba(0,0,0,${1 - mvEase(s / 0.45)})`; g.fillRect(0, 0, W, H); }
 }
+// ---------------------------------------------------------------------------
+// 🤿 ちびダイバーが主役の動画（2026-12-25、「ちびダイバーが水槽に入っているなら、SNS の投稿で今日の主役に選べるように」と言われて）
+//   全体（泳いでいる）→ 寄る（手をふる）→ 魚に乗りに行く。3人称はふつうの絵、1・2人称は水槽の中のカメラ（冒険モードの advCam・V360.cam.ext）
+// ---------------------------------------------------------------------------
+const MVD = { at: 0, sd: 1, V: [0, 0], s: 0, wp: 0, lk: 0 };
+// 撮りはじめの場所：手前の、前に物がない所。乗りに行く魚の近く
+function mvDvPlace(info, pov) {
+  const f = info.star, t = info.t, L = SCENE_LAYOUT; if (!G || !L || L.t !== t) return false; const A = animFor(f, G), Q = info.ride && ANIM.get(info.ride.id), zz = pov < 3 ? [0.30, 0.5] : [0.12, 0.3];
+  let b = null, bs = -1e9; for (let i = 0; i < 60; i++) {
+    const x = mi3rnd(G.w * 0.2, G.w * 0.8), z = clamp(G.d * mi3rnd(...zz), 2.2, G.d - 2), y = lerp(G.subAt(x, z), G.yW, mi3rnd(0.42, 0.72)), q = mi3near(L, x, y, z, 3); let s = -Math.abs(x - G.w / 2) / G.w * 4 - (q ? 6 : 0);
+    if (Q) s -= Math.abs(Math.hypot(Q.x - x, Q.y - y, Q.z - z) - info.ride.L * 0.5 - 8) * 0.5;
+    for (let k = 1; k < 5; k++) if (mi3near(L, x, y, z * k / 5, 1.6)) s -= 3; if (s > bs) { bs = s; b = [x, y, z]; }
+  }
+  if (A.ride != null) A.ride = null; [A.x, A.y, A.z] = b; A.V = [0, 0, 0]; A.q = null; MVD.at = 0; MVD.sd = A.x < G.w / 2 ? 1 : -1; MVD.V = [0, 0]; MVD.wp = 0; MVD.lk = 0; MI3.steer = null; A.yaw = MVD.sd > 0 ? 0 : Math.PI; A.an = 'hover'; A.br = { k: 'explore', T: 1e9, st: 0, stk: 0, p: b }; return true;
+}
+// 場面ごとの動き（時間がきたら1回だけ）。そのあいだの動きは、いつもの mi3ai（micro3d.html）
+function mvDvPlay(info, s, tm, pov) {
+  const f = info.star, t = info.t, A = ANIM.get(f.id), L = SCENE_LAYOUT; if (!A || !G || !L) return; const go = (k, o) => { A.ride = null; A.br = Object.assign({ k, T: 1e9, st: 0, stk: 0, id: null, face: null }, o); }, tr = pov === 1 ? tm.a + 0.2 : Math.max(tm.a + 1.6, tm.b - 2.2);
+  if (MVD.at === 0) { MVD.at = 1; if (pov === 1 && info.ride) go('watch', { id: info.ride.id }); else { const x = clamp(A.x + MVD.sd * 7, 3, G.w - 3); go('explore', { p: [x, clamp(A.y + 1, G.subAt(x, A.z) + 2.5, G.yW - 2.5), A.z] }); } }
+  if (MVD.at === 1 && s >= tm.a - 0.7) { MVD.at = 2; if (pov === 3) go('wave', { T: 12, p: [A.x + MVD.sd * 1.5, A.y, Math.max(2.2, A.z - 3)] }); else if (pov === 2) go('wave', { st: 1, T: Math.min(6, tr - s + 1), p: [A.x, A.y, A.z], face: A.yaw }); }
+  if (MVD.at === 2 && s >= tr) { MVD.at = 3; if (info.ride) go('ride', { T: 14, v: 14, id: info.ride.id }); else go('explore', { T: 9, p: mi3spot(t, f, A, G, L, 0.3, 0.8) }); }
+  if (MVD.at === 3 && info.ride && A.ride === info.ride.id) { MVD.at = 4; if (A.br) A.br.T = Math.max(A.br.T, 16); if (pov === 3 && s < tm.b + 0.7) info.star2Lines = [`${SPECIES[info.ride.sp].name.replace('（オス）', '')}に ライドオン！`].concat(info.star2Lines ? info.ride.name ? [info.star2Lines[0].replace('なかま紹介：', '')] : info.star2Lines.slice(1, 2) : []); }
+  // 乗っているあいだ：魚といっしょに、水槽の右と左を行き来する（前から見ると横向き・目線では水槽の中が見える）
+  const m = A.ride != null ? t.fish.find(q => q.id === A.ride) : null, Q = m && ANIM.get(m.id);
+  if (Q) { const ed = Math.min(G.w * 0.3, m.L * 0.9 + 4); if (!MVD.wp) MVD.wp = Q.x < G.w / 2 ? 1 : -1; if (MVD.wp > 0 ? Q.x > G.w - ed : Q.x < ed) MVD.wp *= -1; const d = [(MVD.wp > 0 ? G.w : 0) - Q.x, (lerp(G.subAt(Q.x, Q.z), G.yW, 0.52) - Q.y) * 0.8, (G.d * 0.45 - Q.z) * 0.9], l = Math.hypot(...d) || 1; MI3.steer = { id: m.id, d: d.map(v => v / l), k: 0.7 }; } else MI3.steer = null;
+}
+// 目線のとき：前のほうにいる いちばん近い魚・石のほうを見る（向きからのずれ。±40°まで）
+function mvDvSee(t, A, L, rd) {
+  let b = 0, bs = 0; const see = (x, z, r, w) => { const dx = x - A.x, dz = z - A.z, d = Math.hypot(dx, dz), a = angDiff(Math.atan2(dz, dx), A.yaw); if (d < 5 + r || Math.abs(a) > 1.25) return; const s = w * r / (d + 8) * (1.4 - Math.abs(a)); if (s > bs) { bs = s; b = a; } };
+  for (const m of t.fish) { const Q = m !== rd && !m.dead && !SPECIES[m.sp].crit && ANIM.get(m.id); if (Q) see(Q.x, Q.z, m.L * 0.5, 1); } for (const R of L.rocks) see(R.x, R.z, R.w * 0.5, 0.6); return clamp(b, -0.7, 0.7);
+}
+// 1・2人称のカメラ：向きを決めて、冒険モードのカメラ（ガラス・飾りをよける）で写す
+function mvDvCam(info, pov, s, dt, first) {
+  const f = info.star, t = info.t, A = ANIM.get(f.id), L = SCENE_LAYOUT; if (!A || !G || !L || L.t !== t) return false; const rd = A.ride != null ? t.fish.find(m => m.id === A.ride) || null : null;
+  if (first) Object.assign(ADV, { fp: pov === 1, z: pov === 1 ? 1 : 0.8, dist: 0, of: null, ofT: 0, tg: null, yaw: A.yaw + (pov === 1 ? 0 : 1.6 * MVD.sd), pit: -0.14 });
+  if (pov === 1) MVD.lk += (mvDvSee(t, A, L, rd) - MVD.lk) * (1 - Math.exp(-dt * 1.1));
+  const th = pov === 1 ? MVD.lk : (rd ? 1.35 + 0.5 * Math.sin(s * 0.35) : A.an === 'wave' ? 2.75 : 1.6 + 0.35 * Math.sin(s * 0.5)) * MVD.sd, wp = pov === 1 ? (rd ? -0.24 : clamp(Math.atan2(A.V ? A.V[1] : 0, 3) * 0.6 - 0.05, -0.5, 0.4)) : rd ? -0.13 : -0.10, V = MVD.V, om = pov === 1 ? 2.4 : 1.7, st = (e, v, m) => clamp(v + (om * om * e - 2 * om * v) * dt, -m, m);
+  V[0] = st(angDiff(A.yaw + th, ADV.yaw), V[0], 1.3); V[1] = st(wp - ADV.pit, V[1], 0.5); ADV.yaw += V[0] * dt; ADV.pit = clamp(ADV.pit + V[1] * dt, -1, 0.6);
+  advCam(t, f, A, L, dt, rd); if (pov === 2) V360.cam.ext.tgt[1] -= 1.1;   // 下の字幕にかくれないように、少し上に写す
+  if (pov === 1 && !rd) CAM_OBS = null; return true;   // 乗りに行く魚が、目線のカメラをよけて にげないように
+}
+function mvDvEnd() { MI3.steer = null; MI3.hide = null; MI3.fade = null; CAM_OBS = null; P3.eye = null; Object.assign(ADV, { fp: false, z: 1, dist: 0, of: null, tg: null }); }
+// ちびダイバーの体の網・シェーダーができるまで待つ（ふつうは もうできている）
+async function mvDvReady() {
+  const t0 = performance.now(); while (performance.now() - t0 < 20000) {
+    if (MOVIE.cancel) throw new Error('cancel'); const a = mi3ready(40), b = a && (MI3.bad || mi3init()), c = a && (typeof F3 === 'undefined' || !F3.gl || F3.bad || (mi3gl() || MI3.bad3) && (mi3gl(true) || MI3.badF)); if (a && b && c) return true; await new Promise(r => setTimeout(r, 16)); }
+  return false;
+}
 function movieFrame3d(i, info, pov, hero, now, tm) {
   tm = tm || mvTimings(MOVIE.SEC);
   const W = MOVIE.W, H = MOVIE.H, s = i / MOVIE.FPS, t = info.t;
-  const c = V360.cam;
-  c.pov = pov; c.fol = hero.id; c.auto = false;
+  const c = V360.cam, dv = mvDiver(hero);
+  c.pov = dv ? 4 : pov; c.fol = dv ? null : hero.id; c.auto = false;
   const spd = tm.sec >= 60 ? 0.20 : tm.sec >= 30 ? 0.28 : 0.42;
-  if (pov === 2) {
+  if (dv) mvDvCam(info, pov, s, i ? 1 / MOVIE.FPS : 0, !i);
+  else if (pov === 2) {
     c.yawOff = Math.sin(s * spd) * (tm.sec >= 30 ? 36 : 26);
     c.elOff = 5 + Math.sin(s * spd * 0.72) * 6;
     c.distTo = clamp(hero.L * lerp(4.2, 3.3, mvEase(Math.min(1, s / Math.max(4.8, tm.a * 1.4)))), 14, 29);
@@ -23041,12 +23097,13 @@ function movieFrame(i, info, cam, now, tm) {
   let zoom = 1.04 + 0.14 * mvEase(s / MV_A);
   let tx = LW / 2 + lerp(-24, 18, mvEase(s / MV_A)) + driftX * 0.6;
   let ty = (G ? G.TY0 + G.TH * 0.50 : LH / 2) + driftY * 0.6;
+  const zMax = info.ride ? 4.2 : 2.75;   // ちびダイバーが乗った魚は、人も見えるように大きく
   const focusFish = (f, k) => {
     const A = f ? ANIM.get(f.id) : null;
     if (!f || !A || f.dead || !G) return null;
     const leadX = Math.cos(A.yaw || 0) * Math.min(4.2, f.L * 0.9);
     const p = G.proj(clamp(A.x + leadX, 1.5, G.w - 1.5), clamp(A.y, 1.5, G.yW - 1.2), A.z);
-    const zs = clamp(0.42 * LW / Math.max(1, f.L * G.ppc * p.s), 1.9, 3.1);
+    const zs = clamp((mvDiver(f) ? 0.36 : 0.42) * LW / Math.max(1, f.L * G.ppc * p.s), 1.9, mvDiver(f) ? 9 : f === info.ride ? 4.6 : 3.1);   // ちびダイバーは小さいので、もっと寄る
     return { x: p.X + driftX * 0.35, y: p.Y + driftY * 0.35, z: zs, k };
   };
   if (s >= MV_A - 0.35 && s < MV_B + 0.4) {
@@ -23058,7 +23115,7 @@ function movieFrame(i, info, cam, now, tm) {
     const f1 = focusFish(info.star, 1);
     const f2 = focusFish(info.star2, 1);
     if (f1 && f2) {
-      zoom = lerp(f1.z, clamp(f2.z * 0.92, 1.75, 2.75), k);
+      zoom = lerp(f1.z, clamp(f2.z * 0.92, 1.75, zMax), k);
       tx = lerp(f1.x, f2.x, k); ty = lerp(f1.y, f2.y, k);
     } else if (f1) {
       zoom = lerp(f1.z, 1.32, k);
@@ -23073,7 +23130,7 @@ function movieFrame(i, info, cam, now, tm) {
     const fPrev = focusFish(info.star2 || info.star, 1);
     const f3 = focusFish(info.star3, 1);
     if (f3) {
-      zoom = lerp(fPrev ? clamp(fPrev.z * 0.92, 1.75, 2.75) : 1.15, clamp(f3.z * 0.95, 1.75, 2.65), k);
+      zoom = lerp(fPrev ? clamp(fPrev.z * 0.92, 1.75, zMax) : 1.15, clamp(f3.z * 0.95, 1.75, 2.65), k);
       tx = lerp(fPrev ? fPrev.x : LW / 2, f3.x, k);
       ty = lerp(fPrev ? fPrev.y : ty, f3.y, k);
     } else {
@@ -23086,7 +23143,7 @@ function movieFrame(i, info, cam, now, tm) {
     const startT = (longV ? MV_D : MV_C) + 0.35;
     const k = mvEase((s - startT) / (tm.sec >= 60 ? 2.6 : 1.35));
     const fBase = focusFish((longV && info.star3) || info.star2 || info.star, 1);
-    const sx0 = fBase ? fBase.x : LW / 2 - 20, sy0 = fBase ? fBase.y : ty, sz0 = fBase ? (info.star2 ? clamp(fBase.z * 0.92, 1.75, 2.75) : 1.32) : 1.08;
+    const sx0 = fBase ? fBase.x : LW / 2 - 20, sy0 = fBase ? fBase.y : ty, sz0 = fBase ? (info.star2 ? clamp(fBase.z * 0.92, 1.75, zMax) : 1.32) : 1.08;
     zoom = lerp(sz0, 1.03, k);
     tx = lerp(sx0, LW / 2 + (tm.sec >= 60 ? Math.sin((s - startT) * 0.25) * 18 : 0), k);
     ty = lerp(sy0, G ? G.TY0 + G.TH * 0.50 : LH / 2, k);
@@ -23101,7 +23158,7 @@ function movieFrame(i, info, cam, now, tm) {
   cg.setTransform(k, 0, 0, k, ex, ey);
   const uv = uvOn(t), back0 = t.back, lCol = typeof lightColOf === 'function' ? lightColOf(t) : 'white';
   if (uv) t.back = 'black';
-  try { drawScene(cg, t, { now, ms: gameNow(), res: 2, W: LW, H: LH }); } finally { t.back = back0; }
+  try { drawScene(cg, t, { now, ms: gameNow(), res: mvDiver(info.star) ? 3 : 2, W: LW, H: LH }); } finally { t.back = back0; }
   if (uv && typeof uvDraw === 'function') uvDraw(cg, t, false);
   else if (lCol !== 'white' && typeof colorLightDraw === 'function') colorLightDraw(cg, t, info.light, false);
   cg.setTransform(1, 0, 0, 1, 0, 0);
@@ -23190,7 +23247,7 @@ async function makeMovie(onProg) {
   VIEW.zoom = VIEW.zoomTo = 1; VIEW.cx = LW / 2; VIEW.cy = LH / 2; G = null;
   const t = S.tank;
   let now = performance.now();
-  const step = (budget) => {
+  let step = (budget) => {
     const dt = 1 / FPS; now += 1000 / FPS;
     const light = lightLevel(t, gameNow());
     updateSwim(t, G, dt, now, light);
@@ -23199,27 +23256,36 @@ async function makeMovie(onProg) {
     updateMotes(t, G, dt, now);
     causticsStep(1e9); texWork(budget);
   };
-  let keepV = null, keepF3 = null, use3d = false, pov = (MOVIE.POV === 1 || MOVIE.POV === 2) ? MOVIE.POV : 3, hero = null;
+  let keepV = null, keepF3 = null, use3d = false, dv = false, pov = (MOVIE.POV === 1 || MOVIE.POV === 2) ? MOVIE.POV : 3, hero = null;
   try {
     const info = movieInfo();
-    hero = info.hero;
+    hero = info.hero; dv = mvDiver(hero);
+    if (info.divers.length) await mvDvReady();
     if (pov < 3) {
       if (hero && typeof V360 !== 'undefined' && typeof v360frame === 'function' && typeof f3init === 'function' && f3init()) {
         use3d = true;
         keepV = { on: V360.on, st: V360.st, scale: V360.scale, fail: V360.fail, last: V360.last, cam: { ...V360.cam, tgt: V360.cam.tgt ? V360.cam.tgt.slice() : null, povEye: V360.cam.povEye ? V360.cam.povEye.slice() : null, povTgt: V360.cam.povTgt ? V360.cam.povTgt.slice() : null } };
         keepF3 = F3.cv ? { w: F3.cv.width, h: F3.cv.height } : null;
         V360.on = true; V360.fail = 0; V360.scale = 1; V360.last = 0;
-        Object.assign(V360.cam, { pov, fol: hero.id, auto: false, lookYaw: 0, lookEl: 0, yawOff: 0, elOff: 6, povSide: null, distTo: clamp(hero.L * 3.8, 14, 29), povInit: false, povEye: null, povTgt: null, tgt: null });
+        Object.assign(V360.cam, { pov: dv ? 4 : pov, ext: null, fol: dv ? null : hero.id, auto: false, lookYaw: 0, lookEl: 0, yawOff: 0, elOff: 6, povSide: null, distTo: clamp(hero.L * 3.8, 14, 29), povInit: false, povEye: null, povTgt: null, tgt: null });
         if (typeof P3 !== 'undefined') { P3.need('leaf'); P3.need('wood'); P3.need('stone'); }
       } else {
         pov = 3;
       }
     }
     const sec = [10, 15, 30, 60].includes(MOVIE.SEC) ? MOVIE.SEC : 15, tm = mvTimings(sec), br = mvBitrate(sec);
-    const cam = {};
+    const cam = {}, step0 = step;
+    if (dv) step = b => { step0(b); mvDvPlay(info, MVD.s, tm, use3d ? pov : 3); };
     const drawOne = i => use3d ? movieFrame3d(i, info, pov, hero, now, tm) : movieFrame(i, info, cam, now, tm);
     // 下ごしらえ：レイアウト・魚の絵・立体場面の素材を先に読み込む
-    if (use3d) {
+    if (use3d && dv) {   // 水槽の中のカメラ：立体の場面と、魚の絵がぜんぶできてから撮る
+      drawScene(cg, t, { now, ms: gameNow(), res: 1, W: LW, H: LH }); mvDvPlace(info, pov); const t0 = performance.now(); let ok = 0;
+      while (performance.now() - t0 < 25000 && ok < 3) { if (MOVIE.cancel) throw new Error('cancel'); await new Promise(r => setTimeout(r, 12)); step0(60); if (v360prep() === true && movieFrame3d(0, info, pov, hero, now, tm)) { f3texWork(60); if (!F3.queue.length && !F3.job) ok++; } if (MI3.bad3 || F3.bad) break; }
+      if (ok) { mvDvPlace(info, pov); movieFrame3d(0, info, pov, hero, now, tm); }
+      else { v360set(false); mvDvEnd(); use3d = false; keepV.gone = true; pov = 3; G = null; }   // 使えない端末：ふつうの絵で
+    }
+    if (use3d && dv) {
+    } else if (use3d) {
       drawScene(cg, t, { now, ms: gameNow(), res: 1, W: LW, H: LH });
       for (let i = 0; i < 60; i++) {
         if (MOVIE.cancel) throw new Error('cancel');
@@ -23229,9 +23295,10 @@ async function makeMovie(onProg) {
         await new Promise(r => setTimeout(r, 40));
       }
     } else {
-      movieFrame(0, info, cam, now, tm);
-      for (let i = 0; i < 10; i++) { await mvBreathe(); step(60); movieFrame(0, info, cam, now, tm); }
-      if (info.star) for (let i = 0; i < 10; i++) { await mvBreathe(); step(60); movieFrame(Math.round((tm.a + 1.4) * FPS), info, {}, now, tm); }
+      movieFrame(0, info, cam, now, tm); if (dv) mvDvPlace(info, 3);
+      for (let i = 0; i < 10; i++) { await mvBreathe(); step0(60); movieFrame(0, info, cam, now, tm); }
+      if (info.star) for (let i = 0; i < 10; i++) { await mvBreathe(); step0(60); movieFrame(Math.round((tm.a + 1.4) * FPS), info, {}, now, tm); }
+      if (dv) mvDvPlace(info, 3);
     }
     let blob;
     if (codec) {
@@ -23250,7 +23317,7 @@ async function makeMovie(onProg) {
         await mvBreathe();
         if (MOVIE.cancel) throw new Error('cancel');
         if (err) throw err;
-        if (i) step(12);
+        MVD.s = i / FPS; if (i) step(12);
         drawOne(i);
         const key = i % (FPS * 2) === 0;
         if (key && i > 0) await enc.flush();   // 2秒ごとにたまった分を出しきる（ためすぎない）
@@ -23278,7 +23345,7 @@ async function makeMovie(onProg) {
         if (MOVIE.cancel) { rec.stop(); await stopped; throw new Error('cancel'); }
         const i = Math.floor((performance.now() - t0) / 1000 * FPS);
         if (i >= N) break;
-        if (i !== last) { for (let j = last + 1; j <= i; j++) if (j) step(4); drawOne(i); last = i; MOVIE.prog = i / N; if (onProg) onProg(MOVIE.prog); }
+        if (i !== last) { for (let j = last + 1; j <= i; j++) { MVD.s = j / FPS; if (j) step(4); } drawOne(i); last = i; MOVIE.prog = i / N; if (onProg) onProg(MOVIE.prog); }
         await new Promise(r => requestAnimationFrame(() => r()));
       }
       rec.stop(); await stopped;
@@ -23293,12 +23360,15 @@ async function makeMovie(onProg) {
     MOVIE.file = new File([blob], MOVIE.name, { type: blob.type });
     MOVIE.text = shareText(info);
     MOVIE.madeDay = shareDay();
-    MOVIE.madePov = pov;
+    MOVIE.madePov = [1, 2].includes(MOVIE.POV) ? MOVIE.POV : 3;   // えらんだ視点（使えない端末で3人称になったときも、できた動画を出す）
     MOVIE.madeSec = sec;
     MOVIE.madeFishKey = info.fishPick == null ? 'auto' : info.fishPick;
     return blob;
   } finally {
-    if (use3d && keepV) {
+    if (dv) { mvDvEnd(); const A = ANIM.get(hero.id); if (A && A.br && A.br.T > 30) A.br.T = 3; }
+    if (keepV && dv) {   // 水の中のカメラの場面はすてる（360度で見ていたときは、もどってから作り直す）
+      if (!keepV.gone) v360set(false); V360.on = keepV.on; V360.scale = keepV.scale; V360.fail = 0; V360.last = 0; Object.assign(V360.cam, keepV.cam); document.body.classList.toggle('v360', V360.on); if (V360.ui) V360.ui();
+    } else if (use3d && keepV) {
       if (V360.st && V360.st !== keepV.st && typeof v360set === 'function' && !keepV.on) {
         v360set(false);
       } else {
@@ -23352,7 +23422,7 @@ function openMovie() {
   const made = MOVIE.url && MOVIE.madeDay === shareDay() && MOVIE.madePov === MOVIE.POV && MOVIE.madeSec === sec && MOVIE.madeFishKey === curFishKey;
   const povBtn = (k, ttl, sub, dis) => `<button style="height:50px; padding:2px 4px; font-size:13px; background:${MOVIE.POV === k ? 'var(--accent)' : 'var(--card2)'}; border:1px solid ${MOVIE.POV === k ? '#7fe3f2' : 'var(--line)'}; opacity:${dis ? 0.45 : 1}; line-height:1.25;" ${dis ? 'disabled' : ''} onclick="movieSetPov(${k})"><b>${ttl}</b><br><small style="font-size:10.5px; color:${MOVIE.POV === k ? '#e9fdff' : 'var(--sub)'};">${sub}</small></button>`;
   const secBtn = ([v, ttl, sub]) => `<button style="height:44px; padding:2px 2px; font-size:12.5px; background:${sec === v ? 'var(--accent)' : 'var(--card2)'}; border:1px solid ${sec === v ? '#7fe3f2' : 'var(--line)'}; line-height:1.2;" onclick="movieSetSec(${v})"><b>${ttl}</b><br><small style="font-size:10px; color:${sec === v ? '#e9fdff' : 'var(--sub)'};">${sub}</small></button>`;
-  const fishOpt = info.cands.map(f => `<option value="${f.id}" ${info.fishPick === f.id ? 'selected' : ''}>${esc(movieFishLabel(f))}</option>`).join('');
+  const fishOpt = info.divers.concat(info.cands).map(f => `<option value="${f.id}" ${info.fishPick === f.id ? 'selected' : ''}>${esc(movieFishLabel(f))}</option>`).join('');
   let body = `<h2>🎬 今日の水槽を投稿</h2>
     <div class="note">今日の水槽を縦長の動画にします（音なし）。日付・水温・外の気温・選んだライトの色が入ります。</div>
     <div id="share-bonus" style="margin:6px 0; padding:8px 10px; border-radius:10px; background:#163a2a; border:1px solid #2f7a52; font-size:13px; text-align:center; color:#cfeedd;">${shareBonusLine()}</div>
@@ -23363,10 +23433,10 @@ function openMovie() {
     <div style="margin:6px 0 4px; font-size:12.5px; font-weight:800;">🎥 カメラ視点を選ぶ</div>
     <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:5px; margin-bottom:6px;">
       ${povBtn(3, '3人称', '水槽の全体', false)}
-      ${povBtn(2, '2人称', '魚のそばで', !info.hero)}
-      ${povBtn(1, '1人称', '魚の目線', !info.hero)}
+      ${povBtn(2, '2人称', mvDiver(info.hero) ? 'ダイバーのそば' : '魚のそばで', !info.hero)}
+      ${povBtn(1, '1人称', mvDiver(info.hero) ? 'ダイバーの目線' : '魚の目線', !info.hero)}
     </div>
-    ${info.cands.length ? `<div style="margin:6px 0 4px; font-size:12.5px; font-weight:800;">🐟 主役の魚を選ぶ</div>
+    ${fishOpt ? `<div style="margin:6px 0 4px; font-size:12.5px; font-weight:800;">${info.divers.length ? '⭐ 今日の主役を選ぶ（🤿 ちびダイバーも選べます）' : '🐟 主役の魚を選ぶ'}</div>
     <select id="mv-fish" onchange="movieSetFish(this.value)" style="height:40px; font-size:13px; padding:4px 8px; margin-bottom:4px;">
       <option value="" ${info.fishPick == null ? 'selected' : ''}>🎲 おまかせ（今日の主役：${esc(movieFishName(info.autoStar || info.hero))}）</option>
       ${fishOpt}
@@ -23376,7 +23446,7 @@ function openMovie() {
   if (MOVIE.busy) {
     body += movieProgHtml();
   } else if (!made) {
-    body += `<button class="big" onclick="movieStart()">🎬 動画を作る（${moviePovName(MOVIE.POV)}・${sec}秒）</button>
+    body += `<button class="big" onclick="movieStart()">🎬 動画を作る（${moviePovName(MOVIE.POV, info.hero)}・${sec}秒）</button>
       <div class="note">作るのに少し時間がかかります（${mvTimeEst(sec, MOVIE.POV < 3)}）。そのあいだ画面はそのままにしてください。</div>
       <div id="movie-msg" class="note" style="color:#ffb4a8; font-weight:800;"></div>`;
   } else {
