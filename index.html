@@ -20286,7 +20286,7 @@ function applyAutoLayout(style, reroll) {
 // ============================================================================
 // game.html：セーブ・時計・天気・画面・手入れ・お店・魚の一覧・図鑑・設定・コイン連携・起動
 // ============================================================================
-const GAME_VERSION = 'v0.29.0';
+const GAME_VERSION = 'v0.29.1';
 const GAME_TITLE = 'おてんきアクアリウム';
 const SAVE_KEY = 'aqua_save';
 const ID_KEY = 'aqua_id';
@@ -23639,10 +23639,17 @@ function advThings(gl, H, o) {
   return n;
 }
 // ---- 毎コマ（game.html の renderLoop から、魚を動かしたあと）----
+// 水の中のかすみ：水槽の本当の水と同じ。きれいな水はすんで遠くまで見え、にごり・青水・しぶがあるほど近くまでかすむ（2026-12-25。前はどの水槽でも同じ濃いかすみだった）
+//   big＝配信の大水槽（はば4m。遠くの魚まで全部くっきり描くと重いので、少しだけすませる）
+function advHaze(t, D, uv, big) {
+  if (uv) return { col: [0.05, 0.05, 0.20], a: 0.965, d: D * (big ? 1 : 1.15), p: big ? 1.75 : 1.55 };
+  const wt = waterTone(t).map(v => v / 255), g = t.alg.green || 0, m = clamp((t.cloud || 0) * 1.1 + g + Math.max(0, (t.tannin || 0) - 0.1) * 0.35, 0, 1), k = (1 - m) * (big ? 0.35 : 1);
+  const c = t.salt ? [0.018, 0.150, 0.300] : [lerp(0.060, wt[0] * 0.26, 0.4), lerp(0.245, wt[1] * 0.38, 0.4), lerp(0.235, wt[2] * 0.38, 0.4)], col = c.map((v, i) => lerp(v * lerp(1, t.salt ? 1.45 : 1.7, k) + (t.salt ? [0.09, 0.19, 0.16] : [0.06, 0.08, 0.12])[i] * k, [0.15, 0.30, 0.09][i], g * 0.7));
+  return { col, a: lerp(0.965, 0.42, k), d: D * lerp(big ? 1 : 0.95, 2.8, k), p: lerp(big ? 1.75 : 1.55, 1.2, k) };
+}
 function advLook(t) {
   if (typeof LIVE !== 'undefined' && LIVE.on) { const q = dvLook(); return { fov: ADV.fp ? q.fov + 8 : q.fov, D: q.D, haze: q.haze }; }
-  const D = clamp(G.w * 0.5, 40, 96), wt = waterTone(t).map(v => v / 255), col = uvOn(t) ? [0.05, 0.05, 0.20] : t.salt ? [0.018, 0.150, 0.300] : [lerp(0.060, wt[0] * 0.26, 0.4), lerp(0.245, wt[1] * 0.38, 0.4), lerp(0.235, wt[2] * 0.38, 0.4)];
-  return { fov: ADV.fp ? (LW > LH ? 56 : 76) : LW > LH ? 48 : 64, D, haze: { col, a: 0.965, d: D * 1.15, p: 1.55 } };
+  const D = clamp(G.w * 0.5, 40, 96); return { fov: ADV.fp ? (LW > LH ? 56 : 76) : LW > LH ? 48 : 64, D, haze: advHaze(t, D, uvOn(t)) };
 }
 function advIn() {   // スティック・キー → [右, 前]
   let x = 0, y = 0; const k = ADV.keys; if (ADV.st) { x = ADV.st.x; y = -ADV.st.y; } if (k.arrowleft || k.a) x -= 1; if (k.arrowright || k.d) x += 1; if (k.arrowup || k.w) y += 1; if (k.arrowdown || k.s) y -= 1;
