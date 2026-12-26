@@ -5683,7 +5683,7 @@ function updatePlantPush(t, G, dt, live) {
     let st = PLANT_PUSH.get(p); if (!st) PLANT_PUSH.set(p, st = { x: 0, v: 0, cx: 0, w: 0 });
     let F = 0, cw = 0, cs = 0;
     for (const f of live.near ? live.near(hb.b[0]) : live) {
-      if (SPECIES[f.sp].crit) continue;
+      if (SPECIES[f.sp].crit && f.sp !== 'micro') continue;
       const A = ANIM.get(f.id); if (!A || !(A.v > 0.3)) continue;
       const fr = f.L * 0.25, dx = A.x - hb.b[0], dz = A.z - hb.b[2], h = A.y - hb.b[1];
       if (Math.abs(dx) > hb.hw + fr || Math.abs(dz) > 1.6 + fr || h < 0 || h > hb.H + fr * 0.5) continue;
@@ -6117,6 +6117,7 @@ function boxSwim(t, f, A, G, dt, now, light) {
   return true;
 }
 // 水の中のカメラ（配信の live.html の dive）：魚の体がカメラにぶつからない・目の前をふさがない。ふつうのゲームは null
+//   rd：ちびダイバーが乗っている魚の番号。この魚はよけない（目線のカメラは魚のすぐ上にあるので、下へ押されつづけて底まで沈んだ。2026-12-26）
 let CAM_OBS = null;
 function camKeepOut(A, f) {
   const C = CAM_OBS, yw = Number.isFinite(A.yaw) ? A.yaw : 0, cp = Math.cos(A.pitch || 0), ux = Math.cos(yw) * cp, uy = Math.sin(A.pitch || 0), uz = Math.sin(yw) * cp;
@@ -9309,7 +9310,7 @@ function drawScene(g, t, opt) {
       if (hb) HIT.push({ f, hb, z: A.z });
       it.hb = hb;
     };
-    items.push(it);
+    items.push(it); if (DZM && f.sp === 'micro' && dzFish(f)) items.push({ z: A.z + 0.02, draw: () => mi3shade(g, f, A, V) });   // ちびダイバーのかげは、奥行きの順に
   }
   {
     sideBegin(now); const F = orderFish(items.filter(i => i.fish));
@@ -9601,7 +9602,7 @@ function decoLayer(t, o, res) {
 // ---------------------------------------------------------------------------
 const DZ = { on: true, k: 4, c: null, g: null, W: 0, H: 0, ov: new Map(), pass: false, col: '', ready: false, frame: 0, sil: new WeakMap(), fog: new Map(), n: 0, ms: 0 };
 function dzMode() { return DZ.on && typeof F3 !== 'undefined' && F3.on && !F3.bad && !!F3.dzOk; }   // ブラックライトでも1点ずつの前後（2026-12-15 から。魚の光をやめたので）
-function dzFish(f) { return !SPECIES[f.sp].crit && !(typeof F3P !== 'undefined' && F3P.wait(f)); }
+function dzFish(f) { if (f.sp === 'micro') return typeof mi3dz === 'function' && mi3dz(f); return !SPECIES[f.sp].crit && !(typeof F3P !== 'undefined' && F3P.wait(f)); }
 // 画面の大きさの座標で描く関数を、小さな絵（k 倍・左上 ox, oy）に描かせる「つつみ」。canvas の大きさは画面のまま見せる（画面の外は描かない、の計算が同じになる）
 function dzCtx(g, k, ox, oy, W, H) {
   const cv = { width: W, height: H };
@@ -9676,8 +9677,8 @@ function dzPlace(g0, M, items, DF, sw, zSplit, dof, bands, hazeA, hzc, setLast, 
   const LO = typeof SCENE_LAYOUT !== 'undefined' ? SCENE_LAYOUT : null, CQ = items.filter(it => (it.cid || it.rk) && it.box);
   if (LO && typeof decoTouch === 'function') for (const fi of DF) {
     const f = fi.it.fish, A = ANIM.get(f.id); if (!A) continue;
-    const T = decoTouch(A, f, LO);
-    if (CQ.length) { const zr = f.L * (0.5 * Math.abs(Math.sin(A.yaw || 0)) + 0.09), x0 = fi.x - fi.hx * 1.1, x1 = fi.x + fi.hx * 1.1, y0 = fi.y - fi.hy * 1.2, y1 = fi.y + fi.hy * 1.2, C = [];
+    const hu = f.sp === 'micro', T = hu ? [] : decoTouch(A, f, LO);   // ちびダイバーは中に入らないので、すぐそばの石・サンゴだけ
+    if (CQ.length) { const zr = hu ? f.L * 0.34 : f.L * (0.5 * Math.abs(Math.sin(A.yaw || 0)) + 0.09), x0 = fi.x - fi.hx * 1.1, x1 = fi.x + fi.hx * 1.1, y0 = fi.y - fi.hy * 1.2, y1 = fi.y + fi.hy * 1.2, C = [];
       for (const q of CQ) { const b = q.box, d = Math.abs(A.z - q.dz); if (d < zr + q.cr && b[0] < x1 && b[2] > x0 && b[1] < y1 && b[3] > y0) C.push([q.cid || q.rk, A.z < q.dz ? 1 : -1, d]); }
       if (C.length > 1) C.sort((a, b) => a[2] - b[2]); T.push(...C); }
     const mem = A.dzSide || (A.dzSide = new Map()), now = new Map();
@@ -9762,7 +9763,7 @@ function sideSlot(C, k0, lo2) {
 }
 // 魚を奥から順に並べる。重なって見える2匹の順は、はなれるまで変えない。返す F：[{ it, id, z（描く奥行き）, x, y, hx, hy（画面の絵の単位）, th（体の厚み cm）}]
 function orderFish(fit) {
-  const F = fit.map(it => { const A = ANIM.get(it.fish.id), l = it.fish.L, P = G.proj(A.x, A.y, A.z), k = G.ppc * P.s, c = Math.abs(Math.cos(A.yaw || 0) * Math.cos(A.pitch || 0)), h = FHH[it.fish.sp] || 0.17; return { it, id: it.fish.id, z: it.z, x: P.X, y: P.Y, hx: l * k * (0.5 * c + 0.1), hy: l * k * (h + 0.4 * Math.abs(Math.sin(A.pitch || 0)) + 0.03), th: Math.min(2.2, l * 0.09) }; }).sort((a, b) => b.z - a.z);
+  const F = fit.map(it => { const A = ANIM.get(it.fish.id), l = it.fish.L, P = G.proj(A.x, A.y, A.z), k = G.ppc * P.s, c = Math.abs(Math.cos(A.yaw || 0) * Math.cos(A.pitch || 0)), h = FHH[it.fish.sp] || 0.17; if (it.fish.sp === 'micro') return { it, id: it.fish.id, z: it.z, x: P.X, y: P.Y, hx: l * k * 0.6, hy: l * k * 0.6, th: 0.4 }; return { it, id: it.fish.id, z: it.z, x: P.X, y: P.Y, hx: l * k * (0.5 * c + 0.1), hy: l * k * (h + 0.4 * Math.abs(Math.sin(A.pitch || 0)) + 0.03), th: Math.min(2.2, l * 0.09) }; }).sort((a, b) => b.z - a.z);
   const n = F.length, N = new Map(), back = F.map(() => []);   // back[i]：i より先に描く魚
   for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
     const a = F[i], b = F[j]; if (Math.abs(a.x - b.x) > a.hx + b.hx || Math.abs(a.y - b.y) > a.hy + b.hy) continue;
@@ -12720,6 +12721,8 @@ function* mi3build() {
     const at = (x, z) => { const e = 0.03, n = nm([hy(x - e, z) - hy(x + e, z), 2 * e, hy(x, z - e) - hy(x, z + e)]); return put([x, hy(x, z), z], n, 0.5, 0.20, 20, [0, 0, 0]); }, c0 = at(0, 0); let q = null;
     for (let r = 1; r <= NR; r++) { const w = []; for (let a = 0; a < NA; a++) { const g = a / NA * 6.2832, R = Ra(g) * r / NR; w.push(at(Math.cos(g) * R, Math.sin(g) * R)); } for (let a = 0; a < NA; a++) { const b = (a + 1) % NA; if (r === 1) I.push(c0, w[a], w[b]); else I.push(q[a], w[a], w[b], q[a], w[b], q[b]); } q = w; }
     for (let k = 0; k < 430; k++) { const a = rr() * 6.283, d = Math.sqrt(rr()) * 0.97 * Ra(a), x = Math.cos(a) * d, z = Math.sin(a) * d, l = (0.09 + 0.17 * rr()) * (rr() < 0.08 ? 1.6 : 1), b = rr() * 6.283, w = 0.013 + 0.013 * rr(), lx = Math.cos(b) * l * 0.75, lz = Math.sin(b) * l * 0.75, px = -Math.sin(b) * w, pz = Math.cos(b) * w, n = nm([x * 0.5 - Math.sin(b) * 0.3, 1, z * 0.5 + Math.cos(b) * 0.3]), y0 = hy(x, z) - 0.015; let q = null; for (let i = 0; i <= 2; i++) { const u = i / 2, y = y0 + l * (u * 1.25 - u * u * 0.6), c = [x + lx * u * u, y, z + lz * u * u], ww = 1 - u * 0.88, v0 = put([c[0] - px * ww, c[1], c[2] - pz * ww], n, k / 430, 0.25 + u * 0.75, 20, [0, 0, 0]), v1 = put([c[0] + px * ww, c[1], c[2] + pz * ww], n, k / 430, 0.25 + u * 0.75, 20, [0, 0, 0]); if (q) I.push(q[0], v0, v1, q[0], v1, q[1]); q = [v0, v1]; } } } end('moss');
+  { // ガラスのコケ：ガラスにはりついた、すきとおる緑のくもりと点々（模様はシェーダーの vK 47。前は岩のコケと同じ山の形で、外が見えるようになると、玉が宙に浮いて見えた）
+    const c0 = put([0, 0.004, 0], [0, 1, 0], 0, 0, 47, [0, 0, 0]); let q = null; for (let r = 1; r <= 2; r++) { const w = []; for (let i = 0; i < 24; i++) { const a = i / 24 * 6.2832, x = Math.cos(a) * r * 0.65, z = Math.sin(a) * r * 0.65; w.push(put([x, 0.004, z], [0, 1, 0], x, z, 47, [0, 0, 0])); } for (let i = 0; i < 24; i++) { const j = (i + 1) % 24; if (r === 1) I.push(c0, w[i], w[j]); else I.push(q[i], w[i], w[j], q[i], w[j], q[j]); } q = w; } } end('film');
   return { V: new Float32Array(V), I: new Uint32Array(I), R, n: V.length / 12 };
 }
 function mi3mesh() { return MI3.mesh || (MI3.mesh = runGen(MI3.gen || mi3build())); }
@@ -12841,6 +12844,11 @@ void main0() {
   if (vK == 43) { float n = vn(vR.xy * 70.0 + vR.z * 50.0); c = vec3(0.27, 0.28, 0.30) * (0.65 + 0.6 * n); metal = 0.45; rough = 0.45; spec = 0.5; }
   if (vK == 45) { c = clothC(uPal[2], vR) * (0.82 + 0.3 * furN(vR * 0.5)); float e = min(vU.y, 1.0 - vU.y); c = mix(c, vec3(0.86, 0.60, 0.18), band(e, 0.018, 0.045)); rough = 0.8; spec = 0.10; sheen = 0.65; }
   if (vK == 46) { c = clothC(uPal[0], vR); c = mix(c, vec3(0.86, 0.60, 0.18), max(smoothstep(0.86, 0.88, vU.x), band(vU.x, 0.74, 0.79))); rough = 0.75; spec = 0.12; sheen = 0.40; }
+  if (vK == 47) {   // ガラスについたコケの膜
+    vec2 u = vU + 0.16 * (vec2(vn(vU * 3.1 + 5.0), vn(vU.yx * 3.4 + 9.0)) - 0.5), r1 = mat2(0.80, 0.60, -0.60, 0.80) * u, r2 = mat2(0.39, 0.92, -0.92, 0.39) * u;   // 向きをずらして重ねる（ます目に見えないように）
+    float n1 = vn(u * 2.6 + 7.0), n2 = vn(r1 * 7.0 + 3.0) * 0.6 + vn(r2 * 12.0 + 1.0) * 0.4, n3 = vn(r2 * 27.0 + 11.0) * 0.6 + vn(r1 * 49.0 + 2.0) * 0.4, cv = smoothstep(1.10, 0.20, length(vU) + (n1 - 0.5) * 0.80 + (n2 - 0.5) * 0.35), sp = smoothstep(0.44, 0.72, n2 * 0.5 + n3 * 0.5 + cv * 0.26 - 0.10) * smoothstep(0.0, 0.40, cv);
+    a = clamp(cv * (0.26 + 0.20 * n2) + sp * 0.58, 0.0, 0.90); vec3 q = mix(vec3(0.40, 0.55, 0.19), vec3(0.15, 0.28, 0.06), sp) * (0.74 + 0.52 * n3) * uLt; q = mix(q, uFg.rgb, uFg.a); oC = vec4(min(q * a, vec3(a)), a); return;
+  }
   if (vK == 28) {   // まるいガラス（宇宙・潜水のヘルメット）
     float fr = 0.03 + 0.97 * pow(1.0 - max(dot(N, V), 0.0), 3.5); vec3 e = envc(reflect(-V, N)); float s = pow(max(dot(N, H), 0.0), 420.0) + 0.5 * pow(max(dot(N, H), 0.0), 60.0) * 0.25; a = clamp((uAv == 6 ? 0.20 : 0.07) + fr * 0.62 + s, 0.0, 0.95); vec3 q = (e * (0.35 + fr) + vec3(s) * 1.4 + vec3(0.05, 0.09, 0.10)) * uLt; q = mix(q, uFg.rgb, uFg.a); oC = vec4(min(q * a, vec3(a)), a); return;
   } if (vK == 5) {   // レンズ：まわりの水を映すガラス
@@ -12856,12 +12864,14 @@ void main0() {
   q += em; q *= uLt; q += em * 0.4; q = mix(q, uFg.rgb, uFg.a * (1.0 - 0.6 * clamp(em.r, 0.0, 1.0))); oC = vec4(clamp(q, 0.0, 1.0), 1.0);
 }
 #ifdef DZ
-uniform sampler2D uDz; uniform float uZk; uniform vec4 uDc;
+uniform sampler2D uDz; uniform float uZk; uniform vec4 uDc, uOv, uOw;
 void main() {
   float v = 1.0;
   if (uDc.z > 0.0) {
     v = 0.0; ivec2 sz = textureSize(uDz, 0); vec2 p = vec2((gl_FragCoord.x + uDc.x) * uDc.z, (uDc.y - gl_FragCoord.y) * uDc.w) * vec2(sz) - 0.5, f = fract(p);
-    for (int j = 0; j < 2; j++) for (int i = 0; i < 2; i++) { vec4 d = texelFetch(uDz, clamp(ivec2(floor(p)) + ivec2(i, j), ivec2(0), sz - 1), 0); float w = (i == 0 ? 1.0 - f.x : f.x) * (j == 0 ? 1.0 - f.y : f.y), oz = (d.r * 255.0 + d.g) * uZk; v += w * (d.a > 0.04 ? 1.0 - min(1.0, d.a * 1.25) * smoothstep(oz - 0.15, oz + 0.35, vW.z) : 1.0); }
+    for (int j = 0; j < 2; j++) for (int i = 0; i < 2; i++) { vec4 d = texelFetch(uDz, clamp(ivec2(floor(p)) + ivec2(i, j), ivec2(0), sz - 1), 0); float w = (i == 0 ? 1.0 - f.x : f.x) * (j == 0 ? 1.0 - f.y : f.y), oz = (d.r * 255.0 + d.g) * uZk, hd = smoothstep(oz - 0.15, oz + 0.35, vW.z), id = floor(d.b * 255.0 + 0.5);
+      if (id > 0.5) for (int k = 0; k < 4; k++) { float q = uOv[k]; if (abs(abs(q) - id) < 0.5) hd = q > 0.0 ? 0.0 : 1.0; q = uOw[k]; if (abs(abs(q) - id) < 0.5) hd = q > 0.0 ? 0.0 : 1.0; }   // すぐそばの石・サンゴ：体ぜんぶが手前か奥（魚と同じ）
+      v += w * (d.a > 0.04 ? 1.0 - min(1.0, d.a * 1.25) * hd : 1.0); }
     if (v < 0.004) discard;
   }
   main0(); oC *= v;
@@ -12982,6 +12992,7 @@ function mi3drawOne(gl, H, P, col, VP, eye, lt, fg, px, o) {
   mi3uni(gl, H, P.C, P.F, P.U, P.S, P.L, VP, eye, lt, fg, o.ca); if (P.rd) { rdDraw(gl, H, P, eye); mi3uni(gl, H, P.C, P.F, P.U, P.S, P.L, VP, eye, lt, fg, o.ca); }   // 鞍・取っ手・ひも
   gl.uniform1f(u.uMid, MI3MID); gl.uniform4fv(u.uB, P.B); gl.uniform4fv(u.uSh, col.sh); const V = col.av;
   gl.uniform1i(u.uAv, V ? V.id : 0); gl.uniform2fv(u.uPf, V ? V.pf : [0, 0]); if (V) { gl.uniform3fv(u.uPal, V.pal.flat()); gl.uniform3fv(u.uHd, V.hd || [0, 0, 0]); gl.uniform3fv(u.uGl, V.gl); }
+  if (o.fp) { gl.enable(gl.CULL_FACE); gl.cullFace(gl.FRONT); gl.frontFace(gl.CCW); dr('body'); gl.disable(gl.CULL_FACE); dr(P.hold ? 'grip' : 'hands'); return; }   // 自分の目線で魚に乗っているとき：頭と背中の道具のほか（自分の手・ひざが下に見える）。首の穴から体の内がわが見えないように、裏の面は描かない
   dr(lo ? 'bodyLo' : 'body'); dr(lo ? 'headLo' : 'head'); dr(P.hold ? 'grip' : 'hands'); if (V) { for (const k of V.parts) dr(k); if (P.lamp > 0.05 && V.parts[0] !== 'gear') dr('light'); } else { dr('gear'); dr('fins'); if (col.bare) dr('pony'); } if (P.tool === 'sponge') dr('sponge');
   gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); if (!V || V.parts[0] === 'gear' || V.parts.includes('mask')) dr('lens'); if (V && V.glass) dr(V.glass);
   if (P.lamp > 0.05 && o.beam) { gl.depthMask(false); dr('beam'); gl.depthMask(true); }
@@ -12992,7 +13003,8 @@ function mi3drawThing(gl, H, k, C, L, rot, col, VP, eye, lt, fg, ca, t, N) {
   const c = Math.cos(rot), s = Math.sin(rot), u = H.U, R = H.R[k]; let F = [c, 0, s], U = [0, 1, 0], S = [-s, 0, c];
   if (N) { U = N; const d = F[0] * N[0] + F[1] * N[1] + F[2] * N[2]; F = F.map((q, i) => q - N[i] * d); const l = Math.hypot(...F) || 1; F = l < 0.05 ? [0, 0, 1] : F.map(q => q / l); S = [F[1] * U[2] - F[2] * U[1], F[2] * U[0] - F[0] * U[2], F[0] * U[1] - F[1] * U[0]]; }   // N：上の向き（岩やガラスの面に）
   mi3uni(gl, H, C, F, U, S, L, VP, eye, lt, fg, ca); gl.uniform1f(u.uMid, 0); gl.uniform4f(u.uTm, t % 1000, 0, 0, 0); gl.uniform4f(u.uOp, 0, 0, 1, 0); gl.uniform3fv(u.uA2, col || MI3GEM[0]); gl.uniform3fv(u.uA1, MI3GEM[0]);
-  gl.drawElements(gl.TRIANGLES, R[1], gl.UNSIGNED_INT, R[0] * 4);
+  const al = k === 'film'; if (al) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); }
+  gl.drawElements(gl.TRIANGLES, R[1], gl.UNSIGNED_INT, R[0] * 4); if (al) { gl.disable(gl.BLEND); gl.depthMask(true); }
 }
 
 // ---- ふつうの画面（2Dの絵）に描く：自分の GL に大きな1枚を作って、1人ずつの四角に描く（貝と同じ）----
@@ -13035,18 +13047,48 @@ function mi3scene(V) {
   for (const f of t.micro) { const A = ANIM.get(f.id); if (!A || !Number.isFinite(A.x + A.y + A.z) || rdOn(f, A)) continue; const c = mi3cell(f, A, V, {}); if (c.px < 3 || c.x0 > cw || c.y0 > ch || c.x0 + c.w < 0 || c.y0 + c.h < 0) continue; list.push(c); MI3.cells.set(f.id, c); }
   if (list.length && !mi3render(list)) MI3.cells.clear();
 }
+// ふつうの画面でも、魚と同じ GL で「物の奥行きの絵」と1点ずつくらべて描けるか（2026-12-26。前は、1枚の絵を1つの奥行きでならべたので、
+//   葉や枝のあいだに入ると、体ぜんぶが急に手前や奥になって、すりぬけたように見えた）。1コマの中では答えを変えない
+function mi3dz(f) {
+  if (MI3.dzF !== MI3.frame) { MI3.dzF = MI3.frame; MI3.dzV = MI3.on && !MI3.badF && !!MI3.mesh && typeof F3 !== 'undefined' && F3.on && !F3.bad && !!F3.dzOk && mi3gl(true); }
+  if (!MI3.dzV) return false; if (!f) return true; const A = ANIM.get(f.id); return !!A && !rdOn(f, A);
+}
+function mi3f3cell(f, A, V, cw, ch) {   // 魚の絵の1枚（fish3d.html の f3scene）の中の、この人の四角
+  if (!Number.isFinite(A.x + A.y + A.z)) return null; const c = mi3cell(f, A, V, {}); if (c.px < 3) return null;
+  const x1 = Math.min(c.x0 + c.w, cw + 2), y1 = Math.min(c.y0 + c.h, ch + 2); c.x0 = Math.max(c.x0, -2); c.y0 = Math.max(c.y0, -2); c.w = x1 - c.x0; c.h = y1 - c.y0; c.mi = true; return c.w > 0 && c.h > 0 ? c : null;
+}
+// 魚の GL の四角の中に、人を1人描く。B0：四角のまん中（c.cx・c.cy）に映る点・E：見る向き・kz：奥行きのはば
+function mi3onCell(gl, c, CH, H, P, f, B0, E, kz, dz, fg, ov) {
+  const hw = c.w / 2, hh = c.h / 2, ox = c.x0 + hw - c.cx, oy = c.y0 + hh - c.cy, { Mx, My } = c, M = new Float32Array(16), u = H.U;
+  for (let i = 0; i < 3; i++) { M[i * 4] = Mx[i] / hw; M[i * 4 + 1] = -My[i] / hh; M[i * 4 + 2] = -E[i] * kz; } M[12] = (-mi3dot(Mx, B0) - ox) / hw; M[13] = (mi3dot(My, B0) + oy) / hh; M[14] = mi3dot(E, B0) * kz; M[15] = 1;
+  gl.useProgram(H.pr); gl.bindVertexArray(H.vao); gl.disable(gl.BLEND); gl.depthMask(true); gl.uniform1i(u.uDz, 3); gl.uniform1f(u.uZk, 1 / DZ.k); gl.uniform4f(u.uDc, c.x0 - c.ax, c.y0 + CH - c.ay, dz ? 1 / DZ.W : 0, dz ? 1 / DZ.H : 0);
+  if (u.uOv) { gl.uniform4f(u.uOv, ov ? ov[0] : 0, ov ? ov[1] : 0, ov ? ov[2] : 0, ov ? ov[3] : 0); gl.uniform4f(u.uOw, ov ? ov[4] : 0, ov ? ov[5] : 0, ov ? ov[6] : 0, ov ? ov[7] : 0); }
+  mi3drawOne(gl, H, P, mi3col(f), M, [E[0], E[1], E[2], 0], null, fg ? [fg[0], fg[1], fg[2], fg[3]] : null, P.L * Math.hypot(Mx[0], My[0]), null);
+  gl.useProgram(F3.pr); gl.bindVertexArray(F3.vao); gl.enable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(true);
+}
+function mi3inF3(gl, c, CH, dz) {
+  const H = mi3prog(gl, true); if (!H) return; const { Mx, My } = c, det = Mx[0] * My[1] - Mx[1] * My[0], ex = -(Mx[2] * My[1] - Mx[1] * My[2]) / det, ez = -(Mx[0] * My[2] - Mx[2] * My[0]) / det, l = Math.hypot(ex, ez, 1), E = [-ex / l, -ez / l, -1 / l];
+  mi3onCell(gl, c, CH, H, c.P, c.f, c.P.C, E, 1 / (c.P.L * 4), dz, dz && DZ.fog.get(c.f.id), dz && DZ.ov.get(c.f.id));
+}
+// 底に近いとき、やわらかいかげ（奥行きの順に、砂の上へ。体とは別に描く）
+function mi3shade(g, f, A, V, px) {
+  if (!G || !G.subAt) return; const sy0 = G.subAt(clamp(A.x, 0, G.w), clamp(A.z, 0, G.d)), hh = A.y - sy0, a = 0.42 * clamp(1 - hh / (f.L * 2.4), 0, 1); if (a <= 0.02) return;
+  const o = V.proj(A.x, sy0, A.z), sx = V.ox + o.X * V.sx, sy = V.oy + o.Y * V.sy, rx = (px || f.L * V.ppc * o.s * Math.abs(V.sx)) * (0.30 + hh / f.L * 0.16), ry = rx * 0.36; if (!(rx > 0.4) || !Number.isFinite(sx + sy)) return;
+  g.save(); const sg = g.createRadialGradient(0, 0, 0, 0, 0, rx); sg.addColorStop(0, `rgba(0,0,0,${a})`); sg.addColorStop(0.5, `rgba(0,0,0,${a * 0.45})`); sg.addColorStop(1, 'rgba(0,0,0,0)'); g.setTransform(1, 0, 0, ry / rx, sx, sy); g.fillStyle = sg; g.beginPath(); g.arc(0, 0, rx, 0, 6.283); g.fill(); g.restore();
+}
 function mi3draw(g, f, A, V, opt) {
   let c; const rd = !opt.noShadow && MI3.scene && rdOn(f, A);   // 魚に乗っている人は、魚の絵の中に描く（ride3d.html）
   if (rd) { const q = V.proj(A.x, A.y, A.z), k = f.L * 0.48 * V.ppc * q.s * Math.abs(V.sx), X = V.ox + q.X * V.sx, Y = V.oy + q.Y * V.sy, R = Math.max(k, 9 * (typeof cv !== 'undefined' && LW ? cv.width / LW : 1)); return { x0: X - R, x1: X + R, y0: Y - R, y1: Y + R, cx: X, cy: Y }; }
- 
+  if (!opt.noShadow && MI3.scene && DZ.ready && F3.scene && ANIM.get(f.id) === A && mi3dz(f)) {   // 魚と同じ1枚の中に、1点ずつの前後で
+    if (F3.cellFrame !== F3.frame) f3scene(V, g); c = F3.cells.get(f.id);
+    if (c && c.ok) { g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = A.alpha == null ? 1 : A.alpha; g.drawImage(F3.cv, c.ax, c.ay, c.w, c.h, c.x0, c.y0, c.w, c.h); g.restore(); const R = Math.max(c.px * 0.48, 9 * (typeof cv !== 'undefined' && LW ? cv.width / LW : 1)); return { x0: c.cx - R, x1: c.cx + R, y0: c.cy - R, y1: c.cy + R, cx: c.cx, cy: c.cy }; }
+    return null;
+  }
   if (!opt.noShadow && MI3.scene && ANIM.get(f.id) === A) { if (MI3.cellFrame !== MI3.frame) mi3scene(V); c = MI3.cells.get(f.id); }
   else { c = mi3cell(f, A, V, opt); const keep = MI3.cellFrame === MI3.frame; if (!mi3render([c])) return null; if (keep) MI3.cellFrame = -1; }
   if (!c || !c.ok) return null;
   g.save(); g.setTransform(1, 0, 0, 1, 0, 0);
-  if (!opt.noShadow && G && G.subAt) {   // 底に近いとき、やわらかいかげ
-    const sy0 = G.subAt(clamp(A.x, 0, G.w), clamp(A.z, 0, G.d)), hh = A.y - sy0, a = 0.42 * clamp(1 - hh / (f.L * 2.4), 0, 1);
-    if (a > 0.02) { const o = V.proj(A.x, sy0, A.z), sx = V.ox + o.X * V.sx, sy = V.oy + o.Y * V.sy, rx = c.px * (0.30 + hh / f.L * 0.16), ry = rx * 0.36; if (rx > 0.4 && Number.isFinite(sx + sy)) { const sg = g.createRadialGradient(0, 0, 0, 0, 0, rx); sg.addColorStop(0, `rgba(0,0,0,${a})`); sg.addColorStop(0.5, `rgba(0,0,0,${a * 0.45})`); sg.addColorStop(1, 'rgba(0,0,0,0)'); g.setTransform(1, 0, 0, ry / rx, sx, sy); g.fillStyle = sg; g.beginPath(); g.arc(0, 0, rx, 0, 6.283); g.fill(); g.setTransform(1, 0, 0, 1, 0, 0); } }
-  }
+  if (!opt.noShadow) mi3shade(g, f, A, V, c.px);
   g.globalAlpha = A.alpha == null ? 1 : A.alpha; g.drawImage(MI3.cv, c.ax, c.ay, c.w, c.h, c.x0, c.y0, c.w, c.h); g.restore();
   const R = Math.max(c.px * 0.48, 9 * (typeof cv !== 'undefined' && LW ? cv.width / LW : 1)); return { x0: c.cx - R, x1: c.cx + R, y0: c.cy - R, y1: c.cy + R, cx: c.cx, cy: c.cy };
 }
@@ -13065,8 +13107,42 @@ function mi3draw(g, f, A, V, opt) {
 MI3.me = null;      // { id, I }：いま操作している人（I は mi3step にわたす動き）
 MI3.steer = null;   // { id, d: [x, y, z] か null, k }：乗っている魚を動かしたい向き（fish3d.html の f3fish が見る）
 const mi3rnd = (a, b) => a + Math.random() * (b - a);
-// いちばん近い流木・岩の表面 { d, n, k }。R より遠ければ null（岩は本物の形 v360rock、流木は枝の管）
+// ぶつかる物（流木・岩のほか）：器具・産卵箱・サンゴ・イソギンチャクの体（2026-12-26、「ちびダイバーに魚と同じ当たり判定を」と言われて）
+//   器具の場所は 360度の絵（view360.html）と同じ。c：棒（a → a+d、太さ r）・b：箱・e：だ円の柱（上は丸い）
+const MI3CO = { acropora: [0.86, 0.90], lps: [0.84, 0.88], leather: [0.80, 0.94], starpoly: [0.84, 0.42] };
+function mi3obs(L) {
+  const now = performance.now(), c = L.mio; if (c && now < c.t) return c.a;
+  const t = L.t, G = L.G, air = !!(S && S.gear && S.gear.air && t.airOn), bx = boxOn(t), key = [t.filter, air, bx, t.decoV || 0, t.subV || 0, G.yW.toFixed(1), L.corals ? L.corals.length : 0].join(); if (c && c.key === key) { c.t = now + 400; return c.a; }
+  const a = [], add = (k, o, x0, y0, z0, x1, y1, z1) => a.push(Object.assign(o, { k, x0, y0, z0, x1, y1, z1 })), top = G.h + 2;
+  const cap = (k, x, y, z, X, Y, Z, r) => { const d = [X - x, Y - y, Z - z], l = d[0] * d[0] + d[1] * d[1] + d[2] * d[2]; add(k, { c: [x, y, z], d, r, i: l ? 1 / l : 0 }, Math.min(x, X) - r, Math.min(y, Y) - r, Math.min(z, Z) - r, Math.max(x, X) + r, Math.max(y, Y) + r, Math.max(z, Z) + r); };
+  const box = (k, x0, y0, z0, x1, y1, z1) => add(k, { b: [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, (x1 - x0) / 2, (y1 - y0) / 2, (z1 - z0) / 2] }, x0, y0, z0, x1, y1, z1);   // ガラスにくっついた面は、ずっと外までのばす（そちらへ押し出さない）
+  cap('gear', G.heatX, G.subAt(G.heatX, G.heatZ) + 2.3, G.heatZ, G.heatX, top, G.heatZ, 0.9);
+  { const x = Math.max(1.9, (typeof tankRC === 'function' ? tankRC(G) : 1.3) + 0.6); cap('gear', x, Math.max(G.yW - 11.2, G.subAt(x, 0) + 1.5) + 0.7, 0.78, x, G.yW - 1.4, 0.78, 0.45); }
+  if (t.filter === 'sump') { box('gear', G.w - 11.1, -50, G.d - 8.7, G.w + 50, top + 50, G.d + 50); cap('gear', G.w - 14.2, G.yW - 5, G.d - 2.6, G.w - 14.2, top, G.d - 2.6, 0.72); cap('gear', G.w - 14.2, G.yW - 5, G.d - 4.2, G.w - 14.2, G.yW - 5, G.d - 2.6, 0.9); }
+  else if (t.filter === 'sponge') { const x = Math.abs(G.spongeX - G.heatX) < 5 ? G.heatX - 5.2 : G.spongeX, z = G.d - 3.2, y = G.subAt(x, z), sy = Math.min(G.yW - 0.6, y + 13.5); cap('gear', x, y, z, x, y + 6.3, z, 2.65); cap('gear', x, y + 8.4, z, x, sy, z, 0.6); cap('gear', x, sy + 0.1, z - 1.7, x, sy + 0.1, z, 0.66); }
+  else if (typeof filterLook === 'function' && filterLook(t.filter) === 'canister') { const x = Math.abs(G.w - 5 - G.heatX) < 4.5 ? G.heatX - 4.8 : G.w - 5, z = G.d - 1.6, y = G.subAt(x, z) + 3, ox = x - 6.2; cap('gear', x, y + 0.6, z, x, y + Math.min(G.h - y, 7.6) - 0.6, z, 0.9); cap('gear', x, y, z, x, top, z, 0.5); cap('gear', ox, G.yW - 3.6, z, ox, top, z, 0.5); cap('gear', ox, G.yW - 3.6, z - 1.7, ox, G.yW - 3.6, z, 0.85); }
+  else { const x = G.outX + 5.5, z = G.d - 1.3, y = G.subAt(x, z) + 3; cap('gear', x, y + 0.5, z, x, top, z, 0.72); if (t.filter === 'top') box('gear', x - 1.55, G.h - 3.7, z - 1.35, x + 1.55, top + 50, G.d + 50); }
+  if (air) { const y = G.subAt(G.airX, G.airZ) + 0.72; cap('gear', G.airX - 1.5, y, G.airZ, G.airX + 1, y, G.airZ, 0.75); cap('gear', G.airX + 2.25, y, G.airZ, G.airX + 2.25, top, G.airZ, 0.2); }
+  if (bx) { const b = boxGeom(G); box('gear', b.x0, b.y0, -50, G.w + 50, G.h + 50, b.z1); }
+  for (const o of L.corals || []) {
+    const b = coralBox(t, o.it), e = (rx, rz, h) => add('coral', { e: [b.bx, b.bz, rx, rz, b.by + h] }, b.bx - rx, b.by - 0.6, b.bz - rz, b.bx + rx, b.by + h, b.bz + rz);
+    if (typeof an3kind === 'function' && an3kind(o.it)) { const D = an3dim(o.it); e(D.Rd * 0.95, D.Rd * 0.95, D.hc + 0.10 * D.Rd); } else { const q = MI3CO[o.it.k] || [0.8, 0.85]; e(b.rx * q[0], b.rx * q[0] * 0.8, b.h * q[1]); }
+  }
+  L.mio = { a, key, t: now + 400 }; return a;
+}
+function mi3obsAt(o, x, y, z) {   // 1つの物の表面まで：[きょり（中なら負）, 外への向き]
+  if (o.c) { const c = o.c, d = o.d, u = clamp(((x - c[0]) * d[0] + (y - c[1]) * d[1] + (z - c[2]) * d[2]) * o.i, 0, 1), X = x - c[0] - d[0] * u, Y = y - c[1] - d[1] * u, Z = z - c[2] - d[2] * u, l = Math.sqrt(X * X + Y * Y + Z * Z); return [l - o.r, l > 1e-3 ? [X / l, Y / l, Z / l] : [0, 0, -1]]; }
+  if (o.b) { const b = o.b, q = [x - b[0], y - b[1], z - b[2]], e = q.map((v, i) => Math.abs(v) - b[3 + i]), sg = q.map(v => v < 0 ? -1 : 1), m = e.map(v => Math.max(0, v)), l = Math.hypot(...m); if (l > 1e-6) return [l, m.map((v, i) => v / l * sg[i])]; const i = e[0] > e[1] ? (e[0] > e[2] ? 0 : 2) : e[1] > e[2] ? 1 : 2, n = [0, 0, 0]; n[i] = sg[i]; return [e[i], n]; }
+  const e = o.e, dx = x - e[0], dz = z - e[1], r = Math.sqrt(dx * dx + dz * dz), q = Math.sqrt(dx * dx / e[2] / e[2] + dz * dz / e[3] / e[3]), s = q < 1e-3 ? -e[3] : r * (1 - 1 / q), h = y - e[4]; let nx = dx / e[2] / e[2], nz = dz / e[3] / e[3]; const l = Math.sqrt(nx * nx + nz * nz); if (l > 1e-6) { nx /= l; nz /= l; } else { nx = 0; nz = -1; }
+  if (s > 0 && h > 0) { const d = Math.hypot(s, h); return [d, [nx * s / d, h / d, nz * s / d]]; } return h > s ? [h, [0, 1, 0]] : [s, [nx, 0, nz]];
+}
+// いちばん近い物の表面 { d, n, k }。R より遠ければ null（岩は本物の形 v360rock、流木は枝の管、ほかは mi3obs）
 function mi3near(L, x, y, z, R) {
+  let r = mi3near0(L, x, y, z, R);
+  for (const o of mi3obs(L)) { if (x < o.x0 - R || x > o.x1 + R || y < o.y0 - R || y > o.y1 + R || z < o.z0 - R || z > o.z1 + R) continue; const q = mi3obsAt(o, x, y, z); if (q[0] < R && (!r || q[0] < r.d)) r = { d: q[0], n: q[1], k: o.k }; }
+  return r;
+}
+function mi3near0(L, x, y, z, R) {   // 流木と岩だけ
   let r = null;
   for (const w of decoObs(L).woods) {
     if (x < w.x0 - R || x > w.x1 + R || z < w.z0 - R || z > w.z1 + R || y < w.y0 - R || y > w.y1 + R) continue;
@@ -13097,11 +13173,64 @@ function mi3solid(L, G, f, A, V) {
   }
   return gr;
 }
+// 体の当たりの点：[骨, x, y, z（立っているときの場所）, 太さ, 足か]。手足・ひれ・タンク・頭まで見る（前は体のまん中の線だけで、手足が岩や流木に入っていた）
+const MI3CP = [[4, 0.028, 0.935, 0, 0.076], [2, 0.005, 0.735, 0, 0.088], [2, 0, 0.785, 0.100, 0.050], [2, 0, 0.785, -0.100, 0.050], [2, -0.112, 0.700, 0, 0.056], [0, -0.005, 0.530, 0, 0.082], [6, 0, 0.677, 0.208, 0.030], [9, 0, 0.677, -0.208, 0.030], [7, 0, 0.520, 0.337, 0.036], [10, 0, 0.520, -0.337, 0.036], [12, 0.008, 0.285, 0.057, 0.040, 1], [16, 0.008, 0.285, -0.057, 0.040, 1], [13, 0, 0.040, 0.060, 0.032, 1], [17, 0, 0.040, -0.060, 0.032, 1], [14, 0.215, 0.016, 0.068, 0.022, 1], [18, 0.215, 0.016, -0.068, 0.022, 1]];
+function mi3cpts(P) {   // P：mi3pose・rdPose の形 → 水槽の中での場所
+  const B = P.B, L = P.L; return MI3CP.map(c => { const o = c[0] * 12, x = B[o] * c[1] + B[o + 1] * c[2] + B[o + 2] * c[3] + B[o + 3], y = B[o + 4] * c[1] + B[o + 5] * c[2] + B[o + 6] * c[3] + B[o + 7] - MI3MID, z = B[o + 8] * c[1] + B[o + 9] * c[2] + B[o + 10] * c[3] + B[o + 11]; return [P.C[0] + (P.F[0] * x + P.U[0] * y + P.S[0] * z) * L, P.C[1] + (P.F[1] * x + P.U[1] * y + P.S[1] * z) * L, P.C[2] + (P.F[2] * x + P.U[2] * y + P.S[2] * z) * L, c[4] * L, c[5]]; });
+}
+// 手足・ひれ・タンクを、物・砂・ガラスの外へ（体ごと少しずつずらす）。P：体の点（動かしたぶん、いっしょにずらす）
+function mi3limbs(L, G, A, V, P, dt) {
+  const st = A.gk > 0.4; let lim = Math.max(0.04, dt * 8);
+  const mv = (n, d, k) => { d = Math.min(d, lim); if (d <= 0) return; lim -= d; A.x += n[0] * d; A.y += n[1] * d; A.z += n[2] * d; for (const p of P) for (let i = 0; i < 3; i++) p[i] += n[i] * d; const w = mi3dot(V, n) * k; if (w < 0) for (let i = 0; i < 3; i++) V[i] -= n[i] * w; };
+  for (let it = 0; it < 2; it++) for (const p of P) {
+    const r = p[3], q = L && mi3near(L, p[0], p[1], p[2], r); if (q && q.d < r && !(st && p[4] && q.n[1] > 0.4)) mv(q.n, r - q.d, p[4] ? 0.5 : 1);
+    if (p[0] < r) mv([1, 0, 0], r - p[0], 1); else if (p[0] > G.w - r) mv([-1, 0, 0], p[0] - G.w + r, 1); if (p[2] < r) mv([0, 0, 1], r - p[2], 1); else if (p[2] > G.d - r) mv([0, 0, -1], p[2] - G.d + r, 1);
+    if (!(st && p[4])) { const h = G.subAt(clamp(p[0], 0, G.w), clamp(p[2], 0, G.d)) + r; if (p[1] < h) mv([0, 1, 0], h - p[1], 0.5); }
+  }
+}
+// 点 p（太さ r）が、魚 m の体（左右にうすい だ円の玉）に どれだけ入っているか。[深さ, 外への向き]
+function mi3inFish(m, B, p, r) {
+  const d = SPECIES[m.sp], L = m.L, sn = d.crit === 'snail', cp = Math.cos(B.pitch || 0), a0 = Math.cos(B.yaw) * cp, a1 = Math.sin(B.pitch || 0), a2 = Math.sin(B.yaw) * cp, n0 = -Math.sin(B.yaw), n2 = Math.cos(B.yaw), x = p[0] - B.x, y = p[1] - B.y, z = p[2] - B.z, a = x * a0 + y * a1 + z * a2, s = x * n0 + z * n2, ux = x - a0 * a - n0 * s, uy = y - a1 * a, uz = z - a2 * a - n2 * s, u = Math.sqrt(ux * ux + uy * uy + uz * uz);
+  const ra = L * (sn ? 0.42 : 0.47) + r, rs = L * (sn ? 0.36 : 0.075) + 0.04 + r, ru = L * (sn ? 0.34 : d.crit ? 0.09 : (typeof P3HR !== 'undefined' && P3HR[m.sp] || 0.16) * 0.84) + r, A = a / ra, C = s / rs, U = u / ru, e = Math.sqrt(A * A + C * C + U * U); if (e >= 1) return null;
+  let ga = A / ra, gs = C / rs, gu = U / ru; const l = Math.sqrt(ga * ga + gs * gs + gu * gu); if (l < 1e-4) return [rs, [n0, 0, n2]]; ga /= l; gs /= l; gu /= l; const k = u > 1e-4 ? gu / u : 0;
+  return [Math.min(rs, e * (1 - e) / l), [a0 * ga + n0 * gs + ux * k, a1 * ga + uy * k, a2 * ga + n2 * gs + uz * k]];
+}
+// 魚・エビ・貝とぶつかる：重さで分けて、軽いほうが多くどく（大きな魚なら人が、ネオンなら両方が）
+function mi3bump(t, f, A, V, P, dt, live, walk) {
+  const my = 1.3 * Math.pow(f.L / 3, 3), to = A.br && A.br.k === 'ride' && A.ride == null ? A.br.id : null, tg = !!(A.br && A.br.must && A.br.rt > 4);   // to：乗りに行く魚。体をよけて、横から上へまわる（人だけがどく）。とどかないときは、9秒であきらめる（must：投稿の動画だけは、4秒ですりぬけてでも乗る）。乗っているあいだは人は動かず、ほかの魚のほうがどく
+  for (const m of live) {
+    if (m === f || m.boxed || m.id === to && tg || m.id === A.ride || m.sp === 'micro') continue; const B = ANIM.get(m.id), R = m.L * 0.55 + f.L * 0.75; if (!B || Math.abs(B.x - A.x) > R || Math.abs(B.z - A.z) > R || Math.abs(B.y - A.y) > R) continue;
+    let b = null; for (const p of P) { const q = mi3inFish(m, B, p, p[3] * 0.9); if (q && (!b || q[0] > b[0])) b = q; } if (!b) continue;
+    const c = SPECIES[m.sp].crit, mm = c === 'snail' ? 1e3 : fishMassG(m), s = A.ride != null ? 0 : m.id === to ? 1 : mm / (mm + my), n = b[1].slice(); if (walk) n[1] = Math.max(0, n[1]);
+    const d = Math.min(b[0], Math.max(0.05, dt * 9)); for (let i = 0; i < 3; i++) { const q = n[i] * d * s; if (i === 0) A.x += q; else if (i === 1) A.y += q; else A.z += q; for (const p of P) p[i] += q; }
+    const w = mi3dot(V, n); if (w < 0) for (let i = 0; i < 3; i++) V[i] -= n[i] * w * s;
+    if (c === 'shrimp') { if (B.mode !== 'flick' && B.mode !== 'dead' && Math.hypot(...V) > 1.2) { B.mode = 'flick'; B.tT = 0.3; B.food = null; } }
+    else if (!c && !m.dead) { const e = Math.min(b[0] * (1 - s), dt * 5); B.x = clamp(B.x - n[0] * e, 0.4, G.w - 0.4); B.y -= n[1] * e; B.z = clamp(B.z - n[2] * e, 0.4, G.d - 0.4); }
+  }
+}
+// 水草の葉：葉は人に押されてしなり（plant3d.html の p3dyn）、しなりきれないぶんは人がおし返される。かたい葉ほど強く。やわらかい草むらでは少しおそく
+const MI3LF = { vallis: 0.10, rotala: 0.28, sword: 0.70, javafern: 0.75, anubias: 1 };
+function mi3leaves(t, f, A, V, L, P, dt) {
+  if (!t.plants.length || !L) return; let st = 0, bx = 0, by = 0, bz = 0, bd = 0; const T = [P[0], P[1], P[5], P[10], P[11]];
+  for (const p of t.plants) {
+    const PH = PLANT_PHYS[p.k], K = MI3LF[p.k]; if (!PH || !K) continue; const M = typeof P3 !== 'undefined' && P3.mesh.get(p);
+    if (!M) { const h = PH.solid > 0 && plantHitBox(t, p, L); if (!h) continue; const rx = h.hw * PH.solid + 0.25, dx = A.x - h.b[0], dz = A.z - h.b[2], q = Math.hypot(dx / rx, dz / (rx * 0.75)); if (q >= 1 || A.y < h.b[1] - 1 || A.y > h.b[1] + h.H * 0.75 + 0.5) continue; const l = Math.hypot(dx, dz) || 1, d = (1 - q) * rx; st = Math.max(st, K); if (d * K > bd) { bd = d * K; bx = dx / l; by = 0; bz = dz / l; } continue; }
+    const b = M.bb; if (A.x < b.x0 - 2.5 || A.x > b.x1 + 2.5 || A.z < b.z0 - 2.5 || A.z > b.z1 + 2.5 || A.y < b.y0 - 2.5 || A.y > b.y1 + 2.5) continue; const cv = PH.curve || 1.7;
+    for (const q of M.lf) {
+      let a = null, ka = 0; for (const s of q.S) {
+        const k = Math.pow(Math.max(0, s[3]), cv), c = [s[0] + q.dx * k, s[1], s[2] + q.dz * k]; if (a && Math.abs(c[0] - A.x) < 5 && Math.abs(c[2] - A.z) < 5) { const d = [c[0] - a[0], c[1] - a[1], c[2] - a[2]], l = d[0] * d[0] + d[1] * d[1] + d[2] * d[2] || 1e-6;
+          for (const g of T) { const u = clamp(((g[0] - a[0]) * d[0] + (g[1] - a[1]) * d[1] + (g[2] - a[2]) * d[2]) / l, 0, 1), X = g[0] - a[0] - d[0] * u, Y = g[1] - a[1] - d[1] * u, Z = g[2] - a[2] - d[2] * u, e = Math.sqrt(X * X + Y * Y + Z * Z), w = g[3] + Math.min(0.14, q.hw * 0.22) - e; if (w <= 0) continue; const z = w * K * (1 - 0.45 * lerp(ka, k, u) * (1 - K)); st = Math.max(st, K); if (z > bd) { const i = 1 / Math.max(e, 1e-3); bd = z; bx = X * i; by = Y * i * 0.6; bz = Z * i; } } }
+        a = c; ka = k;
+      }
+    }
+  }
+  if (!st) return; const d = Math.min(bd, dt * (2 + 7 * st)); A.x += bx * d; A.y += by * d; A.z += bz * d; const n = [bx, by, bz], w = mi3dot(V, n), k = Math.exp(-dt * (0.8 + 1.6 * st)); for (let i = 0; i < 3; i++) V[i] = (V[i] - (w < 0 ? n[i] * w * Math.min(1, dt * 12) * st : 0)) * k;
+}
 // 1コマ動かす。I：{ v: めざす速さ（cm/秒）[x, y, z], mode: 'swim' | 'walk', jump, hold, face: 向き, an: しぐさ, lamp }
 function mi3step(t, f, A, G, L, dt, I, T, live) {
   if (!A.V) { A.V = [0, 0, 0]; A.be = 1.2; A.ro = 0; A.ph = Math.random() * 6; A.gk = 0; A.rk = 0; A.lamp = 0; }
   const V = A.V, walk = I.mode === 'walk', x0 = A.x, z0 = A.z;
-  if (A.ride != null) { mi3mount(t, f, A, dt, T, L); mi3breath(f, A, dt); A.lamp += ((I.lamp || 0) - A.lamp) * (1 - Math.exp(-dt * 6)); return; }
+  if (A.ride != null) { mi3mount(t, f, A, dt, T, L); mi3bump(t, f, A, V, mi3cpts(mi3pose(f, A, { t: T })), dt, live, false); mi3breath(f, A, dt); A.lamp += ((I.lamp || 0) - A.lamp) * (1 - Math.exp(-dt * 6)); return; }
   A.rk = 0; A.grT = Math.max(0, (A.grT || 0) - dt); A.jT = Math.max(0, (A.jT || 0) - dt);
   if (walk) {
     const k = 1 - Math.exp(-dt * (A.gr ? 9 : 2.4)); V[0] += (I.v[0] - V[0]) * k; V[2] += (I.v[2] - V[2]) * k;
@@ -13111,9 +13240,7 @@ function mi3step(t, f, A, G, L, dt, I, T, live) {
   const n = clamp(Math.ceil(Math.hypot(...V) * dt / 0.2), 1, 6); let gr = false;
   for (let i = 0; i < n; i++) { A.x += V[0] * dt / n; A.y += V[1] * dt / n; A.z += V[2] * dt / n; if (mi3solid(L, G, f, A, V)) gr = true; }
   mi3solid(L, G, f, A, V);
-  // 魚・ほかの人の体をよける（魚はこちらをよけないので、こちらが押されてずれる）
-  for (const m of live) { if (m === f) continue; const B = ANIM.get(m.id); if (!B || Math.abs(B.x - A.x) > m.L * 0.6 + 2 || Math.abs(B.z - A.z) > m.L * 0.6 + 2) continue; const hu = m.sp === 'micro', c = hu ? { x: A.x - B.x, y: A.y - B.y, z: A.z - B.z } : f3axis(A, B, m.L), d = Math.hypot(c.x, c.y, c.z) || 0.01, r = hu ? 1.5 : m.L * ((typeof F3TOP !== 'undefined' && F3TOP[m.sp] || 0.12) * 0.55) + 0.5; if (d < r) { const q = Math.min((r - d) / d, dt * 7 / d); A.x += c.x * q; A.y += Math.max(c.y, walk ? 0 : -9) * q; A.z += c.z * q; } }
-  if (L && t.salt && typeof coralAvoid === 'function' && !walk) coralAvoid(t, f, A, L);
+  { const P = mi3cpts(mi3pose(f, A, { t: T })); mi3bump(t, f, A, V, P, dt, live, walk); mi3leaves(t, f, A, V, L, P, dt); mi3limbs(L, G, A, V, P, dt); mi3solid(L, G, f, A, V); }   // 魚・葉・手足（2026-12-26）
   A.gr = walk && gr && A.jT <= 0; if (A.gr) A.grT = 0.14; else if (walk && gr && A.jT <= 0) A.grT = 0.14;
   // 向き・体の傾き・動きの場面
   const hs = Math.hypot(V[0], V[2]), s = Math.hypot(hs, V[1]), ws = Math.hypot(I.v[0], I.v[2]), lim = walk ? 9 : 4.6;
@@ -13128,7 +13255,17 @@ function mi3step(t, f, A, G, L, dt, I, T, live) {
   A.ph += dt * (A.an === 'walk' ? Math.max(1.2, mvd) / (0.80 * f.L) * 6.283 : A.an === 'swim' || A.an === 'tow' ? 6.283 * (0.95 + 0.085 * s) : 6.283 * 0.5);
   A.gk += ((A.an === 'walk' || A.an === 'stand' || A.an === 'kneel' || A.an === 'sit' ? 1 : 0) - A.gk) * (1 - Math.exp(-dt * 12));
   A.lamp += ((I.lamp || 0) - A.lamp) * (1 - Math.exp(-dt * 6)); A.tool = I.tool || null; A.hvy = lerp(A.hvy || 0, clamp(-V[1] / 7, -1, 1), 1 - Math.exp(-dt * 3)); A.hvx = lerp(A.hvx || 0, clamp(s / 7, 0, 1), 1 - Math.exp(-dt * 3));
-  mi3blend(f, A, dt, T); mi3breath(f, A, dt);
+  const fb = A.fb || (A.fb = [0, 0]); if (A.q) { A.q[19] -= fb[0]; A.q[24] -= fb[1]; } mi3blend(f, A, dt, T); mi3finBend(f, A, G, L, dt, T, fb); A.q[19] += fb[0]; A.q[24] += fb[1]; mi3breath(f, A, dt);
+}
+// 足のひれは やわらかいゴム：先が砂・岩・ガラスに当たるときは、そこで曲がる（前は、ひれの先が砂や岩にささって見えた）
+const MI3FT = [[14, 0.30, 0.016, 0.066], [18, 0.30, 0.016, -0.066]];
+function mi3finBend(f, A, G, L, dt, T, fb) {
+  const P = mi3pose(f, A, { t: T }), B = P.B, k = 1 - Math.exp(-dt * 22);
+  MI3FT.forEach((c, i) => {
+    const o = c[0] * 12, W = v => [0, 1, 2].map(j => P.F[j] * v[0] + P.U[j] * v[1] + P.S[j] * v[2]), q = [0, 1, 2].map(j => B[o + j * 4] * c[1] + B[o + j * 4 + 1] * c[2] + B[o + j * 4 + 2] * c[3] + B[o + j * 4 + 3]); q[1] -= MI3MID; const p = W(q).map((v, j) => P.C[j] + v * P.L), u = W([B[o + 1], B[o + 5], B[o + 9]]), r = 0.02 * P.L;
+    let d = 0, n = null; const x = clamp(p[0], 0, G.w), z = clamp(p[2], 0, G.d), h = G.subAt(x, z) + r - p[1]; if (h > 0) { d = h; n = [0, 1, 0]; } const e = L && mi3near(L, p[0], p[1], p[2], r); if (e && r - e.d > d) { d = r - e.d; n = e.n; } for (const [v, m] of [[r - p[0], [1, 0, 0]], [p[0] - G.w + r, [-1, 0, 0]], [r - p[2], [0, 0, 1]], [p[2] - G.d + r, [0, 0, -1]]]) if (v > d) { d = v; n = m; }
+    let w = 0; if (n) { const a = mi3dot(n, u); w = Math.abs(a) < 0.12 ? 0 : clamp(d / (0.205 * P.L * a), -1.1, 1.1); } fb[i] += (w - fb[i]) * (Math.abs(w) > Math.abs(fb[i]) ? k : 1 - Math.exp(-dt * 7));
+  });
 }
 function mi3blend(f, A, dt, T) { const w = mi3want(A.an, A.ph, T, A); if (!A.q) { A.q = w; return; } const k = 1 - Math.exp(-dt * 15); for (let i = 0; i < 27; i++) A.q[i] += (w[i] - A.q[i]) * k; }
 // レギュレーターから出る泡：3〜5秒ごとに、1秒ほど続けて
@@ -13146,6 +13283,8 @@ function mi3back(m) {
   let h = 0.12, SL = m.L / 1.3; try { const S0 = T && T.S || fishShape(m, fishState(m)); SL = m.L / (1 + (S0.capL || S0.cap || 0.3) * 0.92); h = -S0.up(0.33); } catch (e) {}
   r = { k, ph: !!T, t: now + 1000, f: SL * 0.09, h: SL * clamp(h, 0.04, 0.45), SL }; if (MI3BK.size > 300) MI3BK.clear(); MI3BK.set(m.id, r); return r;
 }
+// 魚 f が、ちびダイバー m をよけなくてよいか（乗っている・乗りに来た・冒険モードで「のる」が光っている魚）
+const mi3tame = (m, f) => { const A = ANIM.get(m.id); return !A || A.ride === f.id || A.br && (A.br.k === 'ride' || A.br.k === 'watch') && A.br.id === f.id || !!(MI3.me && MI3.me.id === m.id && typeof ADV !== 'undefined' && ADV.rideN === f); };
 const mi3canRide = (f, m) => !m.dead && !m.boxed && !SPECIES[m.sp].crit && m.L >= f.L * 0.95;
 // 魚に乗っているあいだの動きと姿は ride3d.html（mi3mount・rdPose）
 // ---- 自分で冒険する ----
@@ -13158,7 +13297,7 @@ function mi3spot(t, f, A, G, L, lo, hi) { for (let i = 0; i < 16; i++) { const x
 function mi3next(t, f, A, G, L, live, night) {
   const B = A.br, W = [['explore', 3], ['walk', 2.6], ['sit', L && !night ? 1.6 : 2.2], ['ride', night ? 0.6 : 2.2], ['watch', 1.6], ['wave', 1.1], ['clean', 1.3], ['buddy', t.micro.length > 1 ? 1 : 0]].filter(q => q[0] !== B.k); let r = Math.random() * W.reduce((a, q) => a + q[1], 0), k = 'explore';
   for (const q of W) { r -= q[1]; if (r <= 0) { k = q[0]; break; } }
-  Object.assign(B, { k, T: 26, st: 0, stk: 0, id: null, face: null });
+  Object.assign(B, { k, T: 26, st: 0, stk: 0, id: null, face: null, rt: 0 });
   if (k === 'ride' || k === 'watch') { const c = live.filter(m => mi3canRide(f, m) && !SPECIES[m.sp].bottom && (k === 'watch' || !t.micro.some(o => { const Q = ANIM.get(o.id); return Q && Q.ride === m.id; }))).map(m => [m, ANIM.get(m.id)]).filter(q => q[1]).map(q => [q[0], Math.hypot(q[1].x - A.x, q[1].y - A.y, q[1].z - A.z) - q[0].L * (k === 'ride' ? 1.2 : 0.3) + Math.random() * 14]).sort((a, b) => a[1] - b[1])[0]; if (c && c[1] < 60) B.id = c[0].id; else B.k = 'explore'; }
   if (k === 'sit') { const s = L && mi3seat(L, G); if (s) { B.p = s.p; B.face = s.face; } else B.k = 'explore'; }
   if (k === 'wave') B.p = [clamp(A.x + mi3rnd(-10, 10), G.w * 0.15, G.w * 0.85), clamp(A.y, G.yW * 0.45, G.yW * 0.8), 2.2];
@@ -13173,6 +13312,7 @@ function mi3ai(t, f, A, G, L, dt, T, live, light) {
   const go = (p, v, stop) => {
     const d = [p[0] - A.x, p[1] - A.y, p[2] - A.z], l = Math.hypot(...d) || 1e-3, k = [0, 1, 2].map(i => d[i] / l), q = L && mi3near(L, A.x + k[0] * 1.3, A.y + k[1] * 1.3, A.z + k[2] * 1.3, 1.5); B.d = l;
     if (q && q.d < 1.1 && l > 1.8) { const w = mi3dot(k, q.n), a = clamp((1.1 - q.d) * 1.1, 0, 1.3); for (let i = 0; i < 3; i++) k[i] += q.n[i] * a - (w < 0 ? q.n[i] * w * 0.6 : 0); k[1] += 0.25 * a; const m = Math.hypot(...k) || 1; for (let i = 0; i < 3; i++) k[i] /= m; }
+    for (const m of live) { if (m.sp === 'micro' || m.id === B.id || m.boxed || SPECIES[m.sp].crit) continue; const Q = ANIM.get(m.id), R = m.L * 0.5 + 3; if (!Q || Math.abs(Q.x - A.x) > R || Math.abs(Q.z - A.z) > R || Math.abs(Q.y - A.y) > R) continue; const c = f3axis({ x: A.x + k[0] * 0.9, y: A.y + k[1] * 0.9, z: A.z + k[2] * 0.9 }, Q, m.L), rr = m.L * 0.16 + 1.7; if (c.d < rr) { const a = (1 - c.d / rr) * 1.6 / c.d; k[0] += c.x * a; k[1] += c.y * a * 0.7; k[2] += c.z * a; const e = Math.hypot(...k) || 1; for (let i = 0; i < 3; i++) k[i] /= e; } }   // 魚の体もよけて通る
     const s = v * pace * clamp(l / (stop || 2.2), 0.12, 1); B.stk = l > 1.5 && Math.hypot(...(A.V || [0, 0, 0])) < 0.5 ? (B.stk || 0) + dt : 0; if (B.stk > 2) B.T = 0; return { v: k.map(q => q * s), mode: 'swim', lamp };
   };
   const at = m => { const Q = m && ANIM.get(m.id); return Q && Number.isFinite(Q.x + Q.y + Q.z) ? Q : null; };
@@ -13191,8 +13331,9 @@ function mi3ai(t, f, A, G, L, dt, T, live, light) {
   }
   if (B.k === 'ride' || B.k === 'watch') {
     const m = live.find(q => q.id === B.id), Q = at(m); if (!Q || m.dead) { B.T = 0; return still; }
-    if (B.k === 'ride') { if (A.ride != null) return still; if (B.st === 1) { B.T = 0; return still; } const bk = mi3back(m), I = go([Q.x + Math.cos(Q.yaw) * bk.f, Math.min(G.yW - 1, Q.y + bk.h + 0.8), Q.z + Math.sin(Q.yaw) * bk.f], B.v || 8, 1); if (B.d < 1.5 + m.L * 0.08) { if (t.micro.some(o => o !== f && (ANIM.get(o.id) || {}).ride === m.id)) { B.T = 0; return still; } A.ride = m.id; A.rk = 0; B.st = 1; B.T = mi3rnd(10, 22); } return I; }
-    const fy = Math.atan2(Q.z - A.z, Q.x - A.x), D = m.L * 0.5 + 3.2, d = Math.hypot(Q.x - A.x, Q.y - A.y, Q.z - A.z), I = d > D + 1 ? go([Q.x - Math.cos(fy) * D, Q.y, Q.z - Math.sin(fy) * D], 4) : { v: [0, clamp(Q.y - A.y, -0.6, 0.6), 0], mode: 'swim', lamp }; if (d < D + 2.5) { I.face = fy; if (!B.st) { B.st = 1; B.T = mi3rnd(5, 9); } I.an = (T * 0.23 + f.seed) % 1 < 0.4 ? 'point' : 'hover'; } return I;
+    if (B.k === 'ride') { if (A.ride != null) return still; if (B.st === 1) { B.T = 0; return still; } B.rt = (B.rt || 0) + dt; if (!B.must && B.rt > 9) { B.T = 0; return still; } const bk = mi3back(m), I = go([Q.x + Math.cos(Q.yaw) * bk.f, Math.min(G.yW - 1, Q.y + bk.h + 0.8), Q.z + Math.sin(Q.yaw) * bk.f], B.v || 8, 1); if (B.d < 1.5 + m.L * 0.08) { if (t.micro.some(o => o !== f && (ANIM.get(o.id) || {}).ride === m.id)) { B.T = 0; return still; } A.ride = m.id; A.rk = 0; B.st = 1; B.T = mi3rnd(10, 22); } return I; }
+    const fy = Math.atan2(Q.z - A.z, Q.x - A.x), D = B.far || m.L * 0.5 + 3.2, ty = B.far ? Math.min(G.yW - 1.5, Q.y + mi3back(m).h + 1.2) : Q.y, d = Math.hypot(Q.x - A.x, ty - A.y, Q.z - A.z), bw = B.far && d < D * 0.8 ? 2.2 : 0, I = d > D + 1 ? go([Q.x - Math.cos(fy) * D, ty, Q.z - Math.sin(fy) * D], 4) : { v: [-Math.cos(fy) * bw, clamp(ty - A.y, -0.6, 0.6), -Math.sin(fy) * bw], mode: 'swim', lamp };   // far：SNS の動画の目線（はなれて、少し上から。近づいてきたら下がる）
+    if (d < D + 2.5) { I.face = fy; if (!B.st) { B.st = 1; B.T = mi3rnd(5, 9); } I.an = (T * 0.23 + f.seed) % 1 < 0.4 ? 'point' : 'hover'; } return I;
   }
   if (B.k === 'wave' || B.k === 'clean') {
     if (!B.st) { const I = go(B.p, 3.4, 1.4); if (B.d < 0.6) { B.st = 1; B.T = B.k === 'wave' ? mi3rnd(3.5, 6) : mi3rnd(7, 12); } return I; }
@@ -13344,8 +13485,8 @@ function rdPose(f, A, opt) {
     C = rdA(rdA(Bp, U, -0.565 * L), [0, 1, 0], 0.075 * L); arms = [1, -1].map(w => rdA(Bp, S, w * 0.062 * L)); rope = { a: Rp, b: Bp, S };
     q[0] = -0.05; q[3] = 0.62; q[4] = clamp(yr * 0.3, -0.4, 0.4);
   }
-  if (k < 1 && A.rd0) {   // 乗りうつるとき：もとの場所から、上をまわってすわる
-    const o = A.rd0, P0 = W(o.p), F0 = V(...o.F), U0 = V(...o.U); C = rdA(rdL(P0, C, k), Q.Y, Math.sin(k * Math.PI) * 0.30 * L); U = rdN(rdL(U0, U, k)); F = rdL(F0, F, k); F = rdN(rdA(F, U, -rd3(F, U))); S = rdX(F, U);
+  if (k < 1 && A.rd0) {   // 乗りうつるとき：もとの場所から、上をまわってすわる。背中より下にいたら、魚の体をくぐりぬけないように横をまわる
+    const o = A.rd0, P0 = W(o.p), F0 = V(...o.F), U0 = V(...o.U), sn = Math.sin(k * Math.PI), sd = clamp((-o.p[1] - 0.10 * L) / (0.6 * L), 0, 1) * Math.max(0, r.B.w(r.us) * r.SL + 0.42 * L - Math.abs(o.p[2]) * 0.5) * (o.p[2] < 0 ? -1 : 1); C = rdA(rdA(rdL(P0, C, k), Q.Y, sn * 0.30 * L), Q.Z, sn * sd); U = rdN(rdL(U0, U, k)); F = rdL(F0, F, k); F = rdN(rdA(F, U, -rd3(F, U))); S = rdX(F, U);
   }
   const loc = v => [rd3(v, F), rd3(v, U), rd3(v, S)], pt = p => { const v = loc([p[0] - C[0], p[1] - C[1], p[2] - C[2]]); return [v[0] / L, v[1] / L + MI3MID, v[2] / L]; }, q0 = q.slice(), side = rope ? S : Q.Z, dn = rope ? [0, -1, 0] : Q.Y.map(v => -v);
   for (let i = 0; i < 2; i++) { const s = i ? -1 : 1; if (legs) rdLeg(q, i, loc(legs[i][0]), loc(legs[i][1]), (r.foot == null ? -0.62 : r.foot) + 0.05 * Math.sin(t * 2.1 + i), 0.10 * Math.sin(t * 2.6 + i * 1.3) - 0.10 * sp); rdArm(q, i, pt(arms[i]), loc([0, 1, 2].map(j => side[j] * s + dn[j] * 0.42 - Q.X[j] * 0.15)), loc(side.map(v => -v * s))); }
@@ -13405,11 +13546,15 @@ function rdDraw(gl, H, P, eye) {
 function mi3mount(t, f, A, dt, T, L) {
   const m = t.fish.find(q => q.id === A.ride), B = m && ANIM.get(m.id); if (!m || !B || !mi3canRide(f, m) || !Number.isFinite(B.x + B.y + B.z + B.yaw)) { A.ride = null; return; }
   const r = rdFit(m, f), o = [A.x, A.y, A.z], kf = 1 - Math.exp(-dt * 7); if (A.rdM !== m || !(A.rk > 0) || !A.rd0) { const Q = rdFrame(m, B, r), b = mi3basis(A), lo = v => [rd3(v, Q.X), rd3(v, Q.Y), rd3(v, Q.Z)]; A.rdM = m; A.rk = 0; A.rd0 = { p: lo([A.x - Q.O[0], A.y - Q.O[1], A.z - Q.O[2]]), F: lo(b.F), U: lo(b.U) }; A.twY = B.yaw; A.rdYr = 0; }
-  A.rk = Math.min(1, (A.rk || 0) + dt * 1.7); A.twY = angDiff(A.twY + angDiff(B.yaw, A.twY) * (1 - Math.exp(-dt * 4.5)), 0); A.rdYr = lerp(A.rdYr || 0, clamp(angDiff(B.yaw, A.rdY0 == null ? B.yaw : A.rdY0) / Math.max(dt, 1e-3), -3, 3), 1 - Math.exp(-dt * 3.5)); A.rdY0 = B.yaw; B.rdL = r.sit ? L ? f.L : f.L : 0;
+  A.rk = Math.min(1, (A.rk || 0) + dt * Math.min(1.7, 11 / (Math.hypot(...A.rd0.p) + 0.1))); A.twY = angDiff(A.twY + angDiff(B.yaw, A.twY) * (1 - Math.exp(-dt * 4.5)), 0); A.rdYr = lerp(A.rdYr || 0, clamp(angDiff(B.yaw, A.rdY0 == null ? B.yaw : A.rdY0) / Math.max(dt, 1e-3), -3, 3), 1 - Math.exp(-dt * 3.5)); A.rdY0 = B.yaw; B.rdL = r.sit ? L ? f.L : f.L : 0;
   A.an = r.sit ? 'ride' : 'tow'; A.ph += dt * 6.283 * 1.1; A.gk = 0; A.gr = false; A.tool = null; mi3blend(f, A, dt, T);
   const P = rdPose(f, A, { t: T }); if (!P) { A.ride = null; return; }
   A.x = clamp(P.C[0], 0.3, G.w - 0.3); A.y = P.C[1]; A.z = clamp(P.C[2], 0.3, G.d - 0.3); A.yaw = angDiff(A.yaw + angDiff(B.yaw, A.yaw) * kf, 0); A.be = Math.asin(clamp(P.U[1], -1, 1)); A.ro = 0;
   for (let i = 0; i < 3; i++) A.V[i] = lerp(A.V[i], ([A.x, A.y, A.z][i] - o[i]) / Math.max(dt, 1e-3), 0.2); A.v = lerp(A.v || 0, Math.hypot(...A.V), kf); A.hvx = lerp(A.hvx || 0, clamp(A.v / 8, 0, 1), kf); A.hvy = 0;
+  if (L && A.rk > 0.6) {   // 乗っている人の頭・体・足が、枝・岩・器具・ガラスに入りそうなら、魚ごとそっと外へ（魚の体だけで見ると、人が枝をくぐりぬけて見えた）
+    let bd = 0, n = null; for (const p of mi3cpts(P)) { const r = p[3], q = mi3near(L, p[0], p[1], p[2], r); let d = q ? r - q.d : 0, e = q && q.n; for (const [w, v] of [[r - p[0], [1, 0, 0]], [p[0] - G.w + r, [-1, 0, 0]], [r - p[2], [0, 0, 1]], [p[2] - G.d + r, [0, 0, -1]]]) if (w > d) { d = w; e = v; } if (d > bd) { bd = d; n = e; } }
+    if (n) { const d = Math.min(bd, Math.max(0.05, dt * 9)); B.x += n[0] * d; B.y = clamp(B.y + n[1] * d, G.subAt(clamp(B.x, 0, G.w), clamp(B.z, 0, G.d)) + 0.3, G.yW - 0.3); B.z += n[2] * d; A.x += n[0] * d; A.y += n[1] * d; A.z += n[2] * d; }
+  }
   if (L && A.rk >= 1) { const q = mi3near(L, A.x, A.y, A.z, 0.3); A.rdH = q && q.d < 0.05 ? (A.rdH || 0) + dt : 0; if (A.rdH > 0.45) { A.ride = null; A.rdH = 0; A.bump = T; } }   // 枝や岩にぶつかりつづけたら落ちる
 }
 { const p0 = mi3pose; mi3pose = function (f, A, opt) { if (A.ride != null && A.rk > 0 && A.rdM) { const r = rdPose(f, A, opt); if (r) return r; } return p0(f, A, opt); }; }
@@ -13421,11 +13566,7 @@ function rdOf(t, m, B) {   // 魚 m に乗っている人たち
 }
 function rdInCell(gl, c, CH) {
   const [f, A] = c.rd; let H; if (!MI3.mesh) return; try { H = mi3prog(gl, true); } catch (e) { if (gl.isContextLost()) return; if (!MI3.badF) console.error('魚に乗る絵', e); MI3.badF = true; return; } if (!H) return;
-  const P = rdPose(f, A, {}); if (!P) return; const hw = c.w / 2, hh = c.h / 2, ox = c.x0 + hw - c.cx, oy = c.y0 + hh - c.cy, { Mx, My } = c, B = [c.A.x, c.A.y, c.A.z], E = c.E, kz = 1 / (c.P.SL * 4), M = new Float32Array(16);
-  for (let i = 0; i < 3; i++) { M[i * 4] = Mx[i] / hw; M[i * 4 + 1] = -My[i] / hh; M[i * 4 + 2] = -E[i] * kz; } M[12] = (-rd3(Mx, B) - ox) / hw; M[13] = (rd3(My, B) + oy) / hh; M[14] = rd3(E, B) * kz; M[15] = 1;
-  gl.useProgram(H.pr); gl.bindVertexArray(H.vao); gl.disable(gl.BLEND); gl.depthMask(true); const u = H.U, dz = c.dz; gl.uniform1i(u.uDz, 3); gl.uniform1f(u.uZk, 1 / DZ.k); gl.uniform4f(u.uDc, c.x0 - c.ax, c.y0 + CH - c.ay, dz ? 1 / DZ.W : 0, dz ? 1 / DZ.H : 0);
-  mi3drawOne(gl, H, P, mi3col(f), M, [E[0], E[1], E[2], 0], null, c.fg ? [c.fg[0], c.fg[1], c.fg[2], c.fg[3]] : null, P.L * Math.hypot(Mx[0], My[0]), null);
-  gl.useProgram(F3.pr); gl.bindVertexArray(F3.vao); gl.enable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(true);
+  const P = rdPose(f, A, {}); if (P) mi3onCell(gl, c, CH, H, P, f, [c.A.x, c.A.y, c.A.z], c.E, 1 / (c.P.SL * 4), c.dz, c.fg, c.dz && DZ.ov.get(c.f.id));
 }
 </script>
 
@@ -13532,9 +13673,10 @@ function an3dyn(t, dt, live, light) {
     // 近くの魚（体を、頭〜尾の線にそっただ円の断面とみる）
     const fs = [];
     for (const f of live.near ? live.near(D.x) : live) {
-      const A = ANIM.get(f.id); if (!A || !Number.isFinite(A.x + A.y + A.z + A.yaw)) continue; if (SPECIES[f.sp].crit) continue;
+      const A = ANIM.get(f.id); if (!A || !Number.isFinite(A.x + A.y + A.z + A.yaw)) continue; const hu = f.sp === 'micro'; if (SPECIES[f.sp].crit && !hu) continue;
       if (Math.abs(A.x - D.x) > R + f.L || Math.abs(A.z - D.z) > R + f.L || A.y > D.y + D.hc + D.Lt * 1.6 + f.L) continue;
-      const cp = Math.cos(A.pitch || 0), v = A.v || 0, ax = Math.cos(A.yaw) * cp, ay = Math.sin(A.pitch || 0), az = Math.sin(A.yaw) * cp;
+      const pt = hu ? A.be == null ? 1.2 : A.be : A.pitch || 0, cp = Math.cos(pt), v = A.v || 0, ax = Math.cos(A.yaw) * cp, ay = Math.sin(pt), az = Math.sin(A.yaw) * cp;
+      if (hu) { const V = A.V || [0, 0, 0]; fs.push({ x: A.x, y: A.y, z: A.z, ax, ay, az, nx: -Math.sin(A.yaw), nz: Math.cos(A.yaw), vx: V[0], vy: V[1], vz: V[2], L: f.L * 1.08, hh: f.L * 0.125, hw: f.L * 0.125, host: false, r2: Math.pow(f.L * 0.62 + 0.4, 2) }); continue; }   // ちびダイバー：触手が体と足をよける
       fs.push({ x: A.x, y: A.y, z: A.z, ax, ay, az, nx: -Math.sin(A.yaw), nz: Math.cos(A.yaw), vx: ax * v, vy: ay * v + (A.vy || 0), vz: az * v, L: f.L, hh: Math.max(0.12, (typeof P3HR !== 'undefined' && P3HR[f.sp] || 0.16) * f.L * 0.86), hw: f.L * 0.082 + 0.05, host: f.sp === 'clown', r2: Math.pow(f.L * 0.56 + 0.6, 2) });
     }
     const obs = AN3.obs && AN3.obs.t === t && AN3.obs.v === (t.decoV || 0) ? AN3.obs.r : (AN3.obs = { t, v: t.decoV || 0, r: (t.deco || []).filter(q => DECOS[q.k] && DECOS[q.k].kind === 'rock').map(q => ({ x: q.x * G.w, z: q.z * G.d, w: q.w, h: q.h })) }).r;
@@ -14722,7 +14864,7 @@ function f3render(list) {
   for (const c of list) { if (x + c.w > W) { x = 0; y += rh; rh = 0; } c.ok = c.w > 0 && c.h > 0 && c.w <= W && y + c.h <= cap; if (!c.ok) continue; c.ax = x; c.ay = y; x += c.w; rh = Math.max(rh, c.h); H = Math.max(H, y + c.h); }
   if (F3.cv.width < W) F3.cv.width = Math.min(cap, Math.ceil(W / 256) * 256);
   if (F3.cv.height < H) F3.cv.height = Math.min(cap, Math.ceil(H / 256) * 256);
-  const CH = F3.cv.height; gl.viewport(0, 0, F3.cv.width, CH); gl.depthMask(true); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  const CH = F3.cv.height; gl.useProgram(F3.pr); gl.bindVertexArray(F3.vao || null); gl.viewport(0, 0, F3.cv.width, CH); gl.depthMask(true); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
   // 物の奥行きの絵（draw.html の DZ。配信の1点ずつの前後）を、このコマに1回だけ送る
   const dz = F3.dzUse && F3.dzOk && typeof DZ !== 'undefined' && DZ.ready && DZ.c;
   if (dz) {
@@ -14734,6 +14876,7 @@ function f3render(list) {
     if (!c.ok) continue;
     const { f, P } = c;
     gl.viewport(c.ax, CH - c.ay - c.h, c.w, c.h); gl.scissor(c.ax, CH - c.ay - c.h, c.w, c.h); gl.enable(gl.SCISSOR_TEST);
+    if (c.mi) { mi3inF3(gl, c, CH, dz); gl.disable(gl.SCISSOR_TEST); continue; }
     gl.uniform4f(U.uCell, c.x0 + c.w / 2 - c.cx, c.y0 + c.h / 2 - c.cy, c.w / 2, c.h / 2);
     gl.uniform3fv(U.uMx, c.Mx); gl.uniform3fv(U.uMy, c.My);
     const det = c.Mx[0] * c.My[1] - c.Mx[1] * c.My[0], ex = (-(c.Mx[2] * c.My[1] - c.Mx[1] * c.My[2])) / det, ez = (-(c.Mx[0] * c.My[2] - c.Mx[2] * c.My[0])) / det, E = s3nm([-ex, -ez, -1]);
@@ -14818,6 +14961,7 @@ function f3scene(V, g) {
   f3texWork(F3.boost || (F3.queue.some(q => q.first) ? 24 : 4));
   const list = [], cw = g.canvas.width, ch = g.canvas.height, live = new Set();
   for (const f of sceneFish(t)) {
+    if (f.sp === 'micro') { const A = ANIM.get(f.id), c = A && typeof mi3dz === 'function' && typeof DZ !== 'undefined' && DZ.ready && mi3dz(f) ? mi3f3cell(f, A, V, cw, ch) : null; if (c) { list.push(c); F3.cells.set(f.id, c); } continue; }   // ちびダイバーも、魚と同じ1枚の中に（micro3d.html）
     if (SPECIES[f.sp].crit || (f.dead && f.dead.out) || F3P.wait(f)) continue;
     const A = ANIM.get(f.id); if (!A || !Number.isFinite(A.x + A.y + A.z + A.yaw)) continue; live.add(f.id);
     const q = V.proj(A.x, A.y, A.z), X = q.X * V.sx + V.ox, Y = q.Y * V.sy + V.oy, r = f.L * 1.5 * V.ppc * q.s * Math.abs(V.sx) + 12;
@@ -15213,9 +15357,9 @@ function f3fish(C, f, A, dt) {
   let sx = 0, sy = 0, sz = 0, cx0 = 0, cy0 = 0, cz0 = 0;
   if (!fry) { const hx = A.x + Math.cos(A.yaw) * f.L * 0.4, hz0 = A.z + Math.sin(A.yaw) * f.L * 0.4;
     for (const m of live) {
-      if (m === f || SPECIES[m.sp].crit || isFry(m)) continue; const B = ANIM.get(m.id); if (!B) continue; const R0 = (f.L + m.L) * 0.6 + 1;
+      const hu = m.sp === 'micro'; if (m === f || (hu ? mi3tame(m, f) : SPECIES[m.sp].crit || isFry(m))) continue; const B = ANIM.get(m.id); if (!B) continue; const R0 = (f.L + m.L) * 0.6 + 1;   // ちびダイバーの体もよける（乗りに来た人は待つ）
       if (Math.abs(A.x - B.x) > R0 || Math.abs(A.z - B.z) > R0 || Math.abs(A.y - B.y) > R0 * 0.6) continue;
-      const cp = Math.cos(B.pitch || 0), ux = Math.cos(B.yaw) * cp, uy = Math.sin(B.pitch || 0), uz = Math.sin(B.yaw) * cp, hl = m.L * 0.42, rc = (f.L + m.L) * 0.1 + 0.3;
+      const pt = hu ? B.be == null ? 1.2 : B.be : B.pitch || 0, cp = Math.cos(pt), ux = Math.cos(B.yaw) * cp, uy = Math.sin(pt), uz = Math.sin(B.yaw) * cp, hl = m.L * 0.42, rc = (f.L + m.L) * 0.1 + 0.3;
       for (let j = 0; j < 2; j++) {
         const qx = (j ? hx : A.x) - B.x, qy = A.y - B.y, qz = (j ? hz0 : A.z) - B.z, s = clamp(qx * ux + qy * uy + qz * uz, -hl, hl), cx = qx - ux * s, cy = qy - uy * s, cz = qz - uz * s, d = Math.hypot(cx, cy, cz) || 0.01;
         if (d < rc * 2) { const k = (1 - d / (rc * 2)) * (j ? 2.4 : 3); cx0 += cx / d * k; cy0 += cy / d * k * 0.7; cz0 += cz / d * k; if (d < rc && hold && act !== 'rest' && act !== 'peck') { hold = false; faceYaw = null; wv = Math.max(wv, cruise * 0.6); } if (d < rc * 0.8 && act === 'peck') A.aT = Math.min(A.aT, 0.3); if (!j && d < rc) { const q = (rc - d) / d; sx += cx * q; sy += cy * q * 0.5; sz += cz * q; } }
@@ -15327,7 +15471,7 @@ function f3after(C, f, A, M, dt, o) {
     const lo = G.subAt(A.x, A.z) + (d.bottom ? 0.2 : Math.min(Math.max(0.2, (F3BOT[sp] || 0) * f.L * 0.55), Math.max(0.2, (yT - G.subAt(A.x, A.z)) * 0.24)));
     A.y = clamp(A.y, lo, yT - 0.15);
   };
-  clampTank(); boxKeepOut(t, f, A, G, dt); if (CAM_OBS && !o.stick && f3push(A, dt, f, () => camKeepOut(A, f))) clampTank();
+  clampTank(); boxKeepOut(t, f, A, G, dt); if (CAM_OBS && CAM_OBS.rd !== f.id && !o.stick && f3push(A, dt, f, () => camKeepOut(A, f))) clampTank();
   if (DL) { let hp = !o.stick && f3push(A, dt, f, () => plantAvoid(t, f, A, DL)); if (t.salt) hp = f3push(A, dt, f, () => coralAvoid(t, f, A, DL)) || hp; if (hp) { clampTank(); A.sftT = (A.sftT || 0) + dt; if (A.sftT > 1.2) { A.sftT = 0; A.aT = Math.min(A.aT || 0, 0); } } else A.sftT = 0; }
   if (DL && decoAvoid(A, f, DL)) clampTank();
   { const c = yT - (F3TOP[sp] || 0.05) * f.L * (A.mode === 'air' || lowO2 ? 0.55 : 0.95); if (A.y > c && !o.stick && A.mode !== 'dash' && A.mode !== 'down') A.y = lerp(A.y, Math.max(c, G.subAt(A.x, A.z) + 0.2), 1 - Math.exp(-dt * 6)); }
@@ -15671,9 +15815,9 @@ const P3 = { on: true, bad: false, base: 'plant/', small: false, im: {}, ld: {},
     if (k === 'grain') this.grain = p3grains(i);
     this.im[k] = i;
   } };
-P3.AT = [2048,1984]; P3.R = {"clump":[0,0,496,576,0.5806,100.8,112.6,42],"anubias0":[512,0,496,320,0.2997,60.4,87.3,47.7],"anubias1":[1024,0,496,320,0.2869,56.8,83.6,45],"anubias2":[1536,0,496,320,0.2857,54.1,81.4,41.1],"sword0":[0,592,1008,256,0.1268,94.9,128.6,42.3],"sword1":[1024,592,1008,256,0.1732,82,111.6,43.3],"sword2":[0,864,1008,256,0.1261,90.1,123.1,43.8],"sword3":[1024,864,1008,256,0.1129,97.9,131.9,44.1],"moss0":[0,1136,304,192,0.3158,100.4,110.8,39.2],"moss1":[320,1136,304,192,0.3158,103.4,114.2,44.3],"moss2":[640,1136,304,192,0.3158,132,145.7,58.6],"moss3":[960,1136,304,192,0.3158,99.4,111.7,42.4],"fern0":[0,1344,1008,160,0.0886,73.7,101.6,36.5],"fern1":[1024,1344,1008,160,0.0857,72.4,99.8,37.1],"fern2":[0,1520,1008,160,0.0985,68.8,95.2,38.6],"fern3":[1024,1520,1008,160,0.0968,69.1,94.1,39],"vallis":[0,1696,1008,160,0.0341,135.7,158.5,37.9],"carpet0":[1024,1696,152,160,0.452,122.8,159.5,55.7],"carpet1":[1192,1696,152,160,0.4769,120.7,156.9,48.2],"carpet2":[1360,1696,152,160,0.4421,109.7,146.4,41.2],"rotala0":[1528,1696,240,64,0.239,155.1,178.9,48.8],"rotala1":[1784,1696,240,64,0.2135,163.9,171.2,75.4],"rotala2":[0,1872,240,64,0.2089,140.1,137.1,47.8],"rotala3":[256,1872,240,64,0.191,194.3,121.3,108.9],"rotala4":[512,1872,240,64,0.2006,154.4,91.1,49.6]}; P3.cells = Object.keys(P3.R);
+P3.AT = [2048,1984]; P3.R = {"clump":[0,0,496,576,0.5806,100.9,112.7,42.2],"anubias0":[512,0,496,320,0.2997,60.4,87.3,47.7],"anubias1":[1024,0,496,320,0.2869,56.8,83.6,45],"anubias2":[1536,0,496,320,0.2857,54.1,81.4,41.1],"sword0":[0,592,1008,256,0.1268,94.9,128.6,42.3],"sword1":[1024,592,1008,256,0.1732,82,111.6,43.3],"sword2":[0,864,1008,256,0.1261,90.1,123.1,43.8],"sword3":[1024,864,1008,256,0.1129,97.9,131.9,44.1],"moss0":[0,1136,304,192,0.3158,116,127.2,48],"moss1":[320,1136,304,192,0.3158,115,126.1,52.7],"moss2":[640,1136,304,192,0.3158,148.4,162.3,72.1],"moss3":[960,1136,304,192,0.3158,113.6,126.4,51.6],"fern0":[0,1344,1008,160,0.0886,73.7,101.6,36.5],"fern1":[1024,1344,1008,160,0.0857,72.4,99.8,37.1],"fern2":[0,1520,1008,160,0.0985,68.8,95.2,38.6],"fern3":[1024,1520,1008,160,0.0968,69.1,94.1,39],"vallis":[0,1696,1008,160,0.0341,135.7,158.5,37.9],"carpet0":[1024,1696,152,160,0.452,122.8,159.5,55.7],"carpet1":[1192,1696,152,160,0.4769,120.7,156.9,48.2],"carpet2":[1360,1696,152,160,0.4421,109.7,146.4,41.2],"rotala0":[1528,1696,240,64,0.239,155.1,178.9,48.8],"rotala1":[1784,1696,240,64,0.2135,163.9,171.2,75.4],"rotala2":[0,1872,240,64,0.2089,140.1,137.1,47.8],"rotala3":[256,1872,240,64,0.191,194.3,121.3,108.9],"rotala4":[512,1872,240,64,0.2006,154.4,91.1,49.6]}; P3.cells = Object.keys(P3.R);
 P3.ST = {"seiryu":[0,0,1024,1024],"lime":[1024,0,1024,1024],"lava":[0,1024,512,512],"scoria":[512,1024,512,512],"peb0":[1024,1024,256,256],"peb1":[1280,1024,256,256],"peb2":[1536,1024,256,256],"peb3":[1792,1024,256,256],"peb4":[1024,1280,256,256],"peb5":[1280,1280,256,256],"peb6":[1536,1280,256,256],"peb7":[1792,1280,256,256],"peb8":[0,1536,256,256],"peb9":[256,1536,256,256],"peb10":[512,1536,256,256],"peb11":[768,1536,256,256],"peb12":[1024,1536,256,256],"peb13":[1280,1536,256,256],"peb14":[1536,1536,256,256],"peb15":[1792,1536,256,256]}; P3.GR = [[0.86,140,114,86],[0.82,130,102,71],[0.89,118,105,94],[0.71,129,103,75],[0.66,142,127,107],[0.78,130,111,90],[0.85,120,105,95],[0.66,145,111,79],[0.68,127,108,84],[0.65,160,118,72],[0.83,163,138,107],[0.66,156,144,130],[0.67,161,131,94],[0.75,157,132,104],[0.71,141,114,79],[0.74,129,111,87],[0.94,165,138,107],[0.92,151,127,101],[0.74,138,115,87],[0.68,125,108,89],[0.76,174,136,93],[0.74,127,106,86],[0.81,178,154,127],[0.82,130,108,80],[0.96,122,97,65],[0.54,152,128,93],[0.83,117,88,67],[0.76,144,128,103],[0.89,108,89,61],[0.68,134,110,80],[0.91,147,126,102],[0.79,158,144,122],[0.65,162,133,105],[0.65,167,135,90],[0.69,166,133,102],[0.64,153,120,90],[0.93,125,110,87],[0.82,149,131,106],[0.75,133,108,75],[0.8,141,114,81],[0.68,160,139,114],[0.7,131,107,76],[0.82,143,122,92],[0.82,152,129,107],[0.58,125,103,82],[0.89,105,94,84],[0.59,133,108,79],[0.77,135,116,95],[0.72,120,109,92],[0.52,156,126,92],[0.68,134,107,84],[0.67,140,123,101],[0.66,172,151,127],[0.83,171,153,134],[0.84,147,124,95],[0.61,136,115,90],[0.91,173,158,141],[0.79,144,118,98],[0.9,115,102,89],[0.71,119,106,91],[0.62,140,118,98],[0.61,123,100,75],[0.65,114,102,90],[0.81,125,103,75],[0.75,127,104,78],[0.98,141,114,86],[0.52,115,104,94],[0.53,132,115,93],[0.81,134,107,84],[0.73,150,113,68],[0.74,113,90,66],[0.58,136,109,87],[0.8,105,78,53],[0.63,180,152,118],[0.88,123,108,89],[0.63,156,118,80],[0.9,172,142,106],[0.76,150,110,71],[0.87,139,118,93],[0.83,138,123,105],[0.61,117,97,76],[0.72,123,91,59],[0.84,137,107,73],[0.84,162,129,92],[0.68,129,109,83],[0.74,138,104,72],[0.64,140,106,73],[0.7,141,116,89],[0.62,149,115,78],[0.95,156,137,111],[0.86,131,110,82],[0.52,130,111,85],[0.73,152,122,87],[0.65,100,83,65],[0.67,130,108,88],[0.94,119,99,75]];
-P3.ver = {"leaf":"0b781e5a","wood":"d4e7fbfb","stone":"14afac6a","grain":"298a3881"};
+P3.ver = {"leaf":"335567a9","wood":"d4e7fbfb","stone":"14afac6a","grain":"298a3881"};
 // 写真の出どころ（切りぬき・色を変えている）
 P3.credits = [["Willow moss.JPG","S.Tanaka","Public domain","https://commons.wikimedia.org/wiki/File%3AWillow_moss.JPG"],["Gelehrtenstein Museum Rietberg RCH 167.jpg","Andreas Praefcke","Public domain","https://commons.wikimedia.org/wiki/File%3AGelehrtenstein_Museum_Rietberg_RCH_167.jpg"],["Limestone boulder A 20261022 01.jpg","Jstuby","CC0","https://commons.wikimedia.org/wiki/File%3ALimestone_boulder_A_20261022_01.jpg"],["Scoria 01 10x (39669390031).jpg","Randolph Black","Public domain","https://commons.wikimedia.org/wiki/File%3AScoria_01_10x_(39669390031).jpg"],["Weathered barn wood with worm holes.jpg","Titus Tscharntke","Public domain","https://commons.wikimedia.org/wiki/File%3AWeathered_barn_wood_with_worm_holes.jpg"]];
 try { if (typeof SERVER_BOOT !== 'undefined' && SERVER_BOOT.web) P3.base = SERVER_BOOT.web + 'plant/'; } catch (e) {}   // GAS 版は、アプリ版の住所から読む
@@ -16318,7 +16462,9 @@ P3.T = 0; P3.eye = null;
 // 1コマ分：葉1枚ずつのしなり。ばね（もどる力）＋水の流れに押される力＋近くを泳ぐ魚（体が葉をよけさせ、まわりの水が葉を引っぱる）
 function p3dyn(t, G1, dt, live) {
   if (!P3.gl || !P3.mesh.size || !(dt > 0)) return;
-  const fs = []; for (const f of live) { if (SPECIES[f.sp].crit) continue; const A = ANIM.get(f.id); if (!A || !Number.isFinite(A.x + A.y + A.z + A.yaw)) continue; const cp = Math.cos(A.pitch || 0), v = A.v || 0, ax = Math.cos(A.yaw) * cp, ay = Math.sin(A.pitch || 0), az = Math.sin(A.yaw) * cp, pk = typeof fishPushK === 'function' ? fishPushK(f) : clamp(f.L / 4, 0.4, 3.5); fs.push({ id: f.id, L: f.L, pk, x: A.x, y: A.y, z: A.z, ax, ay, az, vx: ax * v, vz: az * v, hh: (P3HR[f.sp] || 0.15) * f.L, th: f.L * 0.075 + 0.12 }); }
+  const fs = []; for (const f of live) { const hu = f.sp === 'micro'; if (SPECIES[f.sp].crit && !hu) continue; const A = ANIM.get(f.id); if (!A || !Number.isFinite(A.x + A.y + A.z + A.yaw)) continue;
+    if (hu) { const b = A.be == null ? 1.2 : A.be, c = Math.cos(b), V = A.V || [0, 0, 0]; fs.push({ id: f.id, L: f.L * 0.95, pk: 0.9, x: A.x, y: A.y, z: A.z, ax: Math.cos(A.yaw) * c, ay: Math.sin(b), az: Math.sin(A.yaw) * c, vx: V[0], vz: V[2], hh: f.L * 0.11, th: f.L * 0.11 }); continue; }   // ちびダイバー：頭〜足の線の太さで、葉をおし分ける
+    const cp = Math.cos(A.pitch || 0), v = A.v || 0, ax = Math.cos(A.yaw) * cp, ay = Math.sin(A.pitch || 0), az = Math.sin(A.yaw) * cp, pk = typeof fishPushK === 'function' ? fishPushK(f) : clamp(f.L / 4, 0.4, 3.5); fs.push({ id: f.id, L: f.L, pk, x: A.x, y: A.y, z: A.z, ax, ay, az, vx: ax * v, vz: az * v, hh: (P3HR[f.sp] || 0.15) * f.L, th: f.L * 0.075 + 0.12 }); }
   P3.T += dt; P3.dn = (P3.dn || 0) + 1; const dt0 = dt; let pi = 0;
   for (const p of t.plants) {
     const m = P3.mesh.get(p); if (!m) continue;
@@ -17024,11 +17170,11 @@ ROOM3D.mk = {
   leather: S => ROOMTEX.canvas('matLeather', S) || RTEX.leather(S, 53), artCafe: S => ROOMTEX.canvas('artCafe', S) || RTEX.artCafe(S),
   marble: S => ROOMTEX.canvas('marble', S) || RTEX.marble(S, 59), artTower: S => ROOMTEX.canvas('artTower', S) || RTEX.artTower(S, 61)
 };
-ROOM3D.prep = function (th, S) {
+ROOM3D.prep = function (th, S, ms) {   // ms：1回に使う時間（はじめは30ミリ秒）
   const key = th + S; let o = ROOM3D.cache.get(key);
   if (!o) { o = { list: [], names: ROOM3D.layers[th] }; ROOM3D.cache.set(key, o); if (ROOM3D.cache.size > 2) ROOM3D.cache.delete(ROOM3D.cache.keys().next().value); }
   const t0 = performance.now();
-  while (o.list.length < o.names.length && performance.now() - t0 < 30) o.list.push(ROOM3D.mk[o.names[o.list.length]](S));
+  while (o.list.length < o.names.length && performance.now() - t0 < (ms || 30)) o.list.push(ROOM3D.mk[o.names[o.list.length]](S));
   return o.list.length === o.names.length ? o.list : null;
 };
 // 部屋の大きさ：水槽のまわりに、カメラが下がれるだけ（大きな水槽ほど広い部屋）
@@ -17163,7 +17309,7 @@ ROOM3D.build = function (G, th) {
   };
   // ---- 台（水槽の台）：テーマごと ----
   const stand = (body, topCol, opt) => {
-    const x0 = -3, x1 = w + 3, z0 = -3, z1 = d + 3, yT = -0.3, tt = 2.6, kick = 6;
+    const x0 = -3, x1 = w + 3, z0 = -3, z1 = d + 3, yT = -0.3, tt = 2.6, kick = 6, n0 = parts.length;
     add({ L: opt.topL != null ? opt.topL : L('wood'), tile: [60, 60], col: topCol, gloss: opt.gloss || 0.36 }, m => RMS.rbox(m, x0 - 0.8, yT - tt, z0 - 0.8, x1 + 0.8, yT, z1 + 0.8, 0.6));
     add({ L: opt.bodyL != null ? opt.bodyL : -1, tile: [60, 60], col: body, gloss: opt.gloss || 0.28 }, m => {
       RMS.box(m, x0, FY + kick, z0 + 1, x1, yT - tt, z1);
@@ -17179,6 +17325,7 @@ ROOM3D.build = function (G, th) {
       }
     });
     if (opt.led) add({ mode: 3, col: [0.7, 0.85, 1], glow: 'cove' }, m => RMS.box(m, x0 + 2, FY + 1, z0 + 2.6, x1 - 2, FY + 2, z0 + 3.2));
+    for (let i = n0; i < parts.length; i++) parts[i].stand = true;   // 水槽の中から見る外の絵では描かない
     foot(x0, z0, x1, z1, 72, 0.05, 0.45); foot(0, 0, w, d, G.h + 2, 0.72, 0, 0);   // 台と水槽（水とガラスは光を少し通す）
   };
   const ceilingLight = (x, z, rr) => {
@@ -17859,17 +18006,30 @@ void main() {
   } else if (uBox.w > 0.5) { p.x = clamp(p.x, 0.1, uBox.x - 0.1); p.z = clamp(p.z, 0.1, uBox.y - 0.1); }
   vP = p; vN = n; vU = uv; gl_Position = uVP * vec4(p, 1.0);
 }`;
+// 2つのシェーダー（SOLID_FS・INNER_FS）で使う、水のかすみ・波・光の網
+const GL_WATER = `// 水のかすみ。uFd：x かすみはじめる遠さ・y 強まり方・z 目が水の中（水中カメラ。上ほど明るい水の色）・w 水面の高さ
+float hz(float d) { return uFog.a * (1.0 - (1.0 - 0.045 * uFd.z) * exp(-pow(d / uFd.x, uFd.y))); }   // 水の中では、近くのかげにも水の明るさが少しまざる
+vec3 hzc(float y) { return uFog.rgb * mix(1.0, 0.70 + 0.80 * clamp(y / max(uFd.w, 1.0), 0.0, 1.0), uFd.z); }
+float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float vn2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }
+float caus(vec3 p) { vec2 q = p.xz / 6.5 + vec2(p.y * 0.05, 0.0); return mix(texture(uCs, vec3(q, uCa.x)).r, texture(uCs, vec3(q, uCa.y)).r, uCa.z); }
+// 水面の波のかたむき：向き・長さ・速さのちがう波を7つ、前の波で場所をずらしながら重ねる（2026-12-24：前は同じ向きの波が3つだけで、うろこのようにならんで見えた）
+vec2 wGrad(vec2 p) {
+  vec2 g = vec2(0.0), d = vec2(0.80, 0.60); float a = 1.0, f = 0.44, s = 0.0;
+  for (int i = 0; i < 7; i++) {
+    float k = float(i), c = cos(dot(d, p) * f + uT * (0.80 + 0.40 * k) + k * 2.4 + 0.9 * sin(dot(vec2(-d.y, d.x), p) * f * 0.63 + k * 1.7 - uT * 0.3));
+    g += d * c * a; s += a; p += d * c * a * 0.9; d = mat2(-0.737, 0.676, -0.676, -0.737) * d; f *= 1.40; a *= 0.70;
+  }
+  return g / s;
+}
+`;
 const SOLID_FS = `#version 300 es
 precision highp float; precision highp sampler2DArray;
 in vec3 vP, vN, vU;
 uniform int uK, uNp, uNrip; uniform vec3 uCam, uCol, uCol2, uMean, uRoom, uWt, uLCol; uniform vec3 uLd; uniform vec4 uLp, uRect, uFog, uPane, uCa, uBox, uRip[6], uOut, uAlg; uniform float uCm, uCell, uT, uA, uFine, uLit, uLift, uHasRefr, uUv, uMs; uniform vec2 uRefrRes; uniform mat4 uVP; uniform vec4 uFd;
 uniform sampler2D uTx; uniform sampler2DArray uCs; uniform vec3 uPal[16]; uniform sampler2D uGr; uniform sampler2D uEq; uniform sampler2D uCoral; uniform sampler2D uBack; uniform sampler2D uRefr; uniform vec4 uGt;
 out vec4 o;
-// 水のかすみ。uFd：x かすみはじめる遠さ・y 強まり方・z 目が水の中（水中カメラ。上ほど明るい水の色）・w 水面の高さ
-float hz(float d) { return uFog.a * (1.0 - (1.0 - 0.045 * uFd.z) * exp(-pow(d / uFd.x, uFd.y))); }   // 水の中では、近くのかげにも水の明るさが少しまざる
-vec3 hzc(float y) { return uFog.rgb * mix(1.0, 0.70 + 0.80 * clamp(y / max(uFd.w, 1.0), 0.0, 1.0), uFd.z); }
-float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
-vec2 h22(vec2 p) { return vec2(h21(p), h21(p + 17.7)); }
+${GL_WATER}vec2 h22(vec2 p) { return vec2(h21(p), h21(p + 17.7)); }
 vec3 photo(vec2 q) { vec2 dx = dFdx(q), dy = dFdy(q); return textureGrad(uTx, uRect.xy + fract(q) * uRect.zw, dx * uRect.zw, dy * uRect.zw).rgb; }
 vec3 pebble(vec2 p, inout vec3 N, float side) {
   vec2 i = floor(p), f = fract(p), id = vec2(0), q1 = vec2(0); float d1 = 9.0, d2 = 9.0;
@@ -17884,7 +18044,6 @@ vec3 pebble(vec2 p, inout vec3 N, float side) {
 }
 // 砂利：2Dの絵と同じ立体の粒を真上から見た1枚（くりかえし。RGB＝粒の色・A＝高さ）。uGt.x：1枚の大きさ cm・y：使うか・z：高さのはば cm（A の 0〜1）・w：粒の大きさ cm
 //   くりかえしが目立たないように、90度回した2枚目とところどころで入れかわる（高いほうの粒が見えるので、粒の途中では切れない）
-float vn2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }
 vec2 gq2(vec2 q) { return vec2(q.y, -q.x) * 0.93 + vec2(0.37, 0.61); }
 float gravN(vec2 p) { return (vn2(p / (uGt.x * 0.9) + 7.3) - 0.5) * 11.0; }
 vec2 gravAB(vec2 p, float k, float lod) { vec2 q = p / uGt.x, h = vec2(-9.0); if (k < 1.0) h.x = textureLod(uGr, q, lod).a + min(0.0, -k); if (k > -1.0) h.y = textureLod(uGr, gq2(q), lod).a + min(0.0, k); return h; }
@@ -17895,16 +18054,6 @@ vec3 gravel(vec2 p, float k, vec2 dx, vec2 dy) {
   return c * (0.9 + 0.2 * vn2(p / 7.0 + 3.1)) * mix(vec3(1.0), vec3(1.04, 1.0, 0.95), vn2(p / 11.0));
 }
 float causS(vec3 p) { vec2 q = p.xz / 7.2 + vec2(p.y * 0.05, 0.0); return mix(texture(uCs, vec3(q, uCa.x), 2.2).r, texture(uCs, vec3(q, uCa.y), 2.2).r, uCa.z) * 0.62 + mix(texture(uCs, vec3(q, uCa.x), 3.6).r, texture(uCs, vec3(q, uCa.y), 3.6).r, uCa.z) * 0.38; }
-float caus(vec3 p) { vec2 q = p.xz / 6.5 + vec2(p.y * 0.05, 0.0); return mix(texture(uCs, vec3(q, uCa.x)).r, texture(uCs, vec3(q, uCa.y)).r, uCa.z); }
-// 水面の波のかたむき：向き・長さ・速さのちがう波を7つ、前の波で場所をずらしながら重ねる（2026-12-24：前は同じ向きの波が3つだけで、うろこのようにならんで見えた）
-vec2 wGrad(vec2 p) {
-  vec2 g = vec2(0.0), d = vec2(0.80, 0.60); float a = 1.0, f = 0.44, s = 0.0;
-  for (int i = 0; i < 7; i++) {
-    float k = float(i), c = cos(dot(d, p) * f + uT * (0.80 + 0.40 * k) + k * 2.4 + 0.9 * sin(dot(vec2(-d.y, d.x), p) * f * 0.63 + k * 1.7 - uT * 0.3));
-    g += d * c * a; s += a; p += d * c * a * 0.9; d = mat2(-0.737, 0.676, -0.676, -0.737) * d; f *= 1.40; a *= 0.70;
-  }
-  return g / s;
-}
 // はね返った光の行き先：水槽の箱（ガラス・底）に当たるところをさがして、画面の写しのその場所の色を読む。w：画面の中なら1
 vec4 mirAt(vec3 P, vec3 R) {
   float t = 500.0;
@@ -17955,14 +18104,6 @@ void main() {
       a = clamp(0.008 + uwTint + 0.62 * rim + 0.38 * topLip + 0.14 * fr + spec * 0.55 + streak + wm + wmSh, 0.0, 0.88);
       vec3 baseG = mix(uWt * 0.45 + vec3(0.18, 0.24, 0.24), vec3(0.06, 0.34, 0.29), rim * 0.88);
       col = baseG + vec3(0.68, 0.90, 0.86) * (hi * 0.48 + topLip * 0.55) + vec3(1.0) * (spec + streak) + vec3(0.84, 0.98, 1.0) * wm - vec3(0.12, 0.18, 0.20) * wmSh;
-      if (uFd.z > 0.5 && uPane.z < 3.5) {
-        // 水の中から見たガラス：正面は水の色、ななめ（臨界角 48.6°より外）は全反射の鏡。水のかすみも、ガラスまでのぶんここで重ねる
-        float cg = abs(dot(N, V)), tg = smoothstep(0.76, 0.60, cg), dg = length(uCam - vP); vec3 deep = hzc(vP.y), mc = deep;
-        if (uHasRefr > 0.5) { vec3 Rr = normalize(reflect(-V, N)); vec4 m = mirAt(vP, Rr); float tw = 500.0; if (Rr.x > 1e-4) tw = min(tw, (uBox.x - vP.x) / Rr.x); else if (Rr.x < -1e-4) tw = min(tw, -vP.x / Rr.x); if (Rr.z > 1e-4) tw = min(tw, (uBox.y - vP.z) / Rr.z); else if (Rr.z < -1e-4) tw = min(tw, -vP.z / Rr.z); float up = smoothstep(0.98, 0.62, (vP.y + Rr.y * tw) / max(uBox.z, 1.0)); mc = mix(deep, min(m.rgb, deep * 2.2 + 0.30) * vec3(0.86, 0.95, 0.96), m.w * 0.72 * up); }   // 水面のライトがうつる所は、うつさない（白い四角に見えた）
-        float ga = 1.0, fk = hz(dg);   // 外（部屋・ライトのはし）は見せない
-        vec3 gc = mix(deep * 0.9, mc, tg) ;
-        o = vec4(clamp(mix(gc * ga, deep, fk), 0.0, 1.0), fk + ga * (1.0 - fk)) * uA; return;
-      }
       if (algA > 0.005) { col = mix(col, algC * (0.45 + 0.55 * uLit), clamp(algA / max(a + algA, 0.01), 0.0, 0.94)); a = clamp(a + algA * (1.0 - a), 0.0, 0.86); }
     }
     else {
@@ -17991,32 +18132,22 @@ void main() {
       float cosT = clamp(abs(dot(n, V)), 0.0, 1.0);
       float ca = uCa.w > 0.0 ? caus(vec3(wp.x, 0.0, wp.y) + vec3(uT * 0.7, 0.0, -uT * 0.4)) : 0.0;
       float edgeD = min(min(vP.x, uBox.x - vP.x), min(vP.z, uBox.y - vP.z));
-      float meniscus = smoothstep(0.62, 0.0, edgeD) * (0.14 + 0.20 * uLit) * smoothstep(0.0, 1.2, vP.z) * (1.0 - uFd.z);
+      float meniscus = smoothstep(0.62, 0.0, edgeD) * (0.14 + 0.20 * uLit) * smoothstep(0.0, 1.2, vP.z);
       if (uCam.y < vP.y) {
         // 下から見上げ：スネルの窓（臨界角 48.6° → cosT = 0.661）。外側は水中を映す全反射の鏡（白べたにしない！）
         float tir = smoothstep(0.70, 0.60, cosT), critRing = exp(-pow((cosT - 0.66) / 0.04, 2.0)) * 0.30;
         if (uHasRefr > 0.5) {
           vec3 R = reflect(-V, vec3(-n.x, -n.y, -n.z)); R.y = -abs(R.y);
           vec4 m = mirAt(vP, normalize(R));
-          vec3 deep = mix(uWt * 0.42 + vec3(0.05, 0.10, 0.11), hzc(uBox.z) * 1.05, uFd.z), mirC = mix(deep, m.rgb * vec3(0.90, 0.985, 0.985), m.w * 0.94 + 0.02);
+          vec3 deep = uWt * 0.42 + vec3(0.05, 0.10, 0.11), mirC = mix(deep, m.rgb * vec3(0.90, 0.985, 0.985), m.w * 0.94 + 0.02);
           vec3 skyC = mix(texture(uRefr, clamp(suv + n.xz * 0.02, 0.004, 0.996)).rgb, vec3(0.90, 0.97, 0.98), 0.30 * uLit);
-          if (uFd.z > 0.5) {
-            // 水の中のカメラ：水面の外（スネルの窓）は、波で曲がった光で見る。部屋の天井のうす明るさと、横に長いライトがちぎれて光る（板のまま見せない）
-            vec3 nw = normalize(vec3(n.x * 1.9, 1.0, n.z * 1.9)), T = refract(-V, -nw, 1.333); float up = max(T.y, 0.06), dl = 5.0 / up; vec2 hp = vP.xz + T.xz * dl;
-            float zz = (hp.y - uBox.y * 0.5) / max(uBox.y * 0.17, 3.0), inX = smoothstep(-6.0, 6.0, hp.x) * smoothstep(uBox.x + 6.0, uBox.x - 6.0, hp.x), ok = step(0.001, dot(T, T));
-            float br = 0.55 + 0.75 * ca + 0.35 * vn2(wp * 0.5 + uT * 0.25), led = inX * ok * uLit * (exp(-zz * zz * 1.5) * br * 0.95 + exp(-abs(zz) * 0.9) * 0.30);
-            if (uUv > 0.5) skyC = hzc(uBox.z) * 1.4 + vec3(0.10, 0.06, 0.42) * led; else
-            skyC = hzc(uBox.z) * 1.5 + vec3(0.10, 0.17, 0.18) * (0.35 + 0.65 * uLit) + mix(vec3(0.86, 0.97, 1.0), uLCol, 0.35) * led;
-            tir = max(tir, 1.0 - ok);
-          }
           col = mix(skyC, mirC, tir) + vec3(0.80, 0.96, 1.0) * (critRing * 0.5 + ripL * 0.22 + ca * 0.05 * uLit + meniscus * 0.35);
-          a = clamp(0.40 + tir * 0.60 + uFd.z, 0.0, 1.0);   // 全反射なので、すきとおらない鏡
+          a = clamp(0.40 + tir * 0.60, 0.0, 1.0);   // 全反射なので、すきとおらない鏡
         } else {
           vec3 refl = mix(vec3(0.18, 0.38, 0.44), uWt * 0.65, 0.35);
           col = mix(refl, vec3(0.68, 0.88, 0.92), tir * 0.38 + ca * 0.20) + vec3(0.85, 0.98, 1.0) * (critRing * 0.4 + ripL + meniscus);
           a = clamp(0.12 + tir * 0.34 + ca * 0.10 * uLit + ripL * 0.35, 0.0, 0.68);
         }
-        if (uFd.z > 0.5) { float fk = hz(length(uCam - vP)); col = mix(col, hzc(uBox.z) * 1.1, fk); a = a + (1.0 - a) * fk; }
       } else {
         // 上から：水 IOR=1.333 の本物のフレネル反射（F0=0.02）＋実画面の屈折＋波で砕けて光る頭上LEDの反射
         float frS = 0.02 + 0.98 * pow(1.0 - cosT, 5.0);
@@ -18074,7 +18205,7 @@ void main() {
         q += vec3(0.82, 0.96, 1.0) * cSoft * uCa.w * 0.055 * smoothstep(0.45, 0.95, yk);
       }
     }
-    q = mix(q, hzc(vP.y), uFd.z > 0.5 ? hz(length(uCam - vP)) : uFog.a * 0.14);
+    q = mix(q, hzc(vP.y), uFd.z > 0.5 ? hz(length(uCam - vP)) : uFog.a * 0.14);   // 水の中のカメラでは、ガラスのうつりこみの絵（tankCube）を描くときだけ
     o = vec4(clamp(q, 0.0, 1.0) * uA, uA); return;
   }
   if (uK == 13) {
@@ -18254,9 +18385,12 @@ void main() {
       }
       c = mix(mix(uCol2, uRect.xyz, hw), vec3(dot(uCol2, vec3(0.333))) * vec3(0.86, 0.82, 0.75), old) * m; wa = 0.12 + wa * 0.88;
     } else {
-      vec2 q = vec2(vU.x, vU.y) / 12.0; vec3 t = texture(uTx, q).rgb / uMean; c = uCol * max(vec3(0.10), 1.0 + (t - 1.0) * 0.95) * (0.80 + 0.42 * vn2(vec2(vU.y * 0.35, vU.x * 0.16) + 11.0));
-      // 写真の明るさのむらを、木はだのでこぼこに
-      float h = dot(t, vec3(0.333)), hx = dot(texture(uTx, q + dFdx(q)).rgb / uMean, vec3(0.333)) - h, hy = dot(texture(uTx, q + dFdy(q)).rgb / uMean, vec3(0.333)) - h; vec3 px = dFdx(vP), py = dFdy(vP), r1 = cross(py, N), r2 = cross(N, px); float dt = dot(px, r1), fr = clamp(1.4 - length(fwidth(vU.xy)) * 9.0, 0.0, 1.0);
+      // mg：写真の1画素が、画面の何画素か（2を底に）。すぐ近くでは写真の画素（圧縮のますめ）が ござの目のように見えたので、ぼかして、計算の細い繊維を足す
+      vec2 q = vec2(vU.x, vU.y) / 12.0; float mg = clamp(log2(0.0117 / max(fpx, 1e-4)), 0.0, 2.4), lb = 1.7 * mg; vec3 t = texture(uTx, q, lb).rgb / uMean;
+      float h = dot(t, vec3(0.333)), hx = dot(texture(uTx, q + dFdx(q), lb).rgb / uMean, vec3(0.333)) - h, hy = dot(texture(uTx, q + dFdy(q), lb).rgb / uMean, vec3(0.333)) - h;   // 写真の明るさのむらを、木はだのでこぼこに
+      if (mg > 0.05) { float k1 = smoothstep(0.05, 1.3, mg), w = vU.x + 0.09 * vn2(vec2(vU.x * 2.0, vU.y * 0.9)), g1 = vn2(vec2(w * 17.0, vU.y * 1.1)), g2 = vn2(vec2(w * 44.0 + 3.0, vU.y * 2.3)), g3 = vn2(vU.xy * 33.0); t *= 1.0 + k1 * ((g1 - 0.5) * 0.55 + (g2 - 0.5) * 0.42 + (g3 - 0.5) * 0.16 - 0.34 * smoothstep(0.26, 0.12, g1)); }
+      c = uCol * max(vec3(0.10), 1.0 + (t - 1.0) * 0.95) * (0.80 + 0.42 * vn2(vec2(vU.y * 0.35, vU.x * 0.16) + 11.0));
+      vec3 px = dFdx(vP), py = dFdy(vP), r1 = cross(py, N), r2 = cross(N, px); float dt = dot(px, r1), fr = clamp(1.4 - length(fwidth(vU.xy)) * 9.0, 0.0, 1.0);
       N = normalize(abs(dt) * N - sign(dt) * (hx * r1 + hy * r2) * 0.055 * fr);
     }
     if (uAlg.z > 0.03 && N.y > 0.05) {
@@ -18308,6 +18442,118 @@ void main() {
   }
   o = vec4(clamp(q, 0.0, 1.0), 1.0);
 }`;
+// 水の中のカメラ（冒険モード・配信の水の中のカメラ）から見た、ガラス（5）・水面（6）・バックスクリーン（7）
+//   2026-12-26、「ちびダイバー操作のときに水槽の外が見えたほうが綺麗かも。水の綺麗さがなくなっている」と言われて作り直し。
+//   水と空気のさかいで曲がった光（refract）で、外の部屋（uCR）が見える。まっすぐ見るほど外、臨界角 48.6°より ななめは全反射の鏡（frW）。
+//   鏡にうつるのは、水槽の中の動かない物（uCT）と、画面に映っている物（uRefr）。何もないところは、その先のガラスの外（tankAt）。
+//   uCk：x 外が見える度合い・y うつりこみの絵があるか・z 外の明るさ・w 光の筋の強さ。uCd：中の絵を描いた場所と、砂の高さ。uRa・uRb：部屋の大きさ。uCc：外の絵を描いた場所
+//   SOLID_FS と分けたのは、組み立て（はじめて出るまで）を短くするため：1つにすると、はじめの待ちが 3秒のびた
+const INNER_FS = `#version 300 es
+precision highp float; precision highp sampler2DArray;
+in vec3 vP, vN, vU;
+uniform int uK, uNrip; uniform vec3 uCam, uCol, uCol2, uWt, uLCol; uniform vec4 uFog, uPane, uCa, uBox, uRip[6], uOut, uFd; uniform float uT, uA, uLit, uHasRefr, uUv; uniform vec2 uRefrRes; uniform mat4 uVP;
+uniform sampler2DArray uCs; uniform sampler2D uBack, uRefr; uniform samplerCube uCR, uCT; uniform vec4 uCk, uCd; uniform vec3 uRa, uRb, uCc;
+out vec4 o;
+${GL_WATER}
+// はね返った光の行き先が画面に映っていれば、その色。まだ何も描いていないところ（ガラスの向こう）は、すけ具合 0
+vec4 mirAt(vec3 P, vec3 R) {
+  float t = 500.0;
+  if (R.x > 1e-4) t = min(t, (uBox.x - P.x) / R.x); else if (R.x < -1e-4) t = min(t, -P.x / R.x);
+  if (R.z > 1e-4) t = min(t, (uBox.y - P.z) / R.z); else if (R.z < -1e-4) t = min(t, -P.z / R.z);
+  if (R.y < -1e-4) t = min(t, max(0.0, P.y - 4.5) / -R.y);
+  vec4 c = uVP * vec4(P + R * max(t, 0.0), 1.0); if (c.w < 0.1) return vec4(0.0);
+  vec2 uv = c.xy / c.w * 0.5 + 0.5, e = smoothstep(vec2(0.0), vec2(0.07), uv) * smoothstep(vec2(1.0), vec2(0.93), uv); vec4 s = textureLod(uRefr, clamp(uv, 0.004, 0.996), 0.0);
+  return vec4(s.a > 0.01 ? (s.rgb - uFog.rgb * (1.0 - s.a)) / s.a : s.rgb, e.x * e.y * s.a);
+}
+// 水 → 空気の、本物の反射の割合（ci：面へまっすぐなら1）
+float frW(float ci) { float q = 1.0 - 1.7769 * (1.0 - ci * ci); if (q <= 0.0) return 1.0; float ct = sqrt(q), a = 1.333 * ci, b = 1.333 * ct, rs = (a - ct) / (a + ct), rp = (b - ci) / (b + ci); return clamp(0.5 * (rs * rs + rp * rp), 0.0, 1.0); }
+// 箱の中の点 P から R へ進んで、かべに当たるところ
+vec3 bxH(vec3 P, vec3 R, vec3 a, vec3 b) { vec3 r = mix(vec3(1e-4), R, step(vec3(1e-4), abs(R))), t = max((a - P) / r, (b - P) / r); return P + R * max(0.0, min(t.x, min(t.y, t.z))); }
+// 外の部屋：水とガラスをとおった光なので、少し水の色。l：1画素が、絵の何画素ぶんか（窓のふちほど、せまい所に広い景色がつまる）
+vec3 roomAt(vec3 P, vec3 T, float l) { return textureLod(uCR, bxH(P, T, uRa, uRb) - uCc, l).rgb * uCk.z * mix(vec3(1.0), 0.5 * (uWt / max(max(uWt.r, uWt.g), max(uWt.b, 0.05)) + vec3(0.76, 0.99, 1.0)), 0.40); }
+float outLod(float px, float ci) { return log2(max(px * 700.0 * ci / sqrt(max(1.0 - 1.7769 * (1.0 - ci * ci), 0.0009)), 1.0)); }
+// はね返った光の行き先：水槽の中の物。何もなければ、その先のガラスから見える外か、もう1回はね返った先（本物の水槽で、ガラスの角に中と外の景色がいくつもうつるのと同じ）
+vec3 tankAt(vec3 P, vec3 R, float px) {
+  vec3 lo = vec3(0.0, min(uCd.w, P.y - 0.15), 0.0), hi = vec3(uBox.x, uBox.z, uBox.y), a = vec3(0.0), h = P; float k = 1.0, d = 0.0;
+  for (int i = 0; i < 4; i++) {
+    h = bxH(P, R, lo, hi); d += length(h - P); vec4 c = textureLod(uCT, h - uCd.xyz, 0.4);
+    if (h.y < lo.y + 0.05 && c.a < 0.99) c = mix(textureLod(uCT, h - vec3(0.0, 6.0, 0.0) - uCd.xyz, 1.0), c, c.a);   // 底のはし：砂の絵のつづき
+    float f = hz(d); vec3 w = hzc(h.y); a += k * (mix(c.rgb, w * c.a, f) + (1.0 - c.a) * f * w); k *= (1.0 - c.a) * (1.0 - f);
+    vec3 e = abs(h - mix(lo, hi, step(vec3(0.0), R))) / max(abs(R), vec3(1e-3)), n = e.x < e.y && e.x < e.z ? vec3(-sign(R.x), 0.0, 0.0) : e.y < e.z ? vec3(0.0, -sign(R.y), 0.0) : vec3(0.0, 0.0, -sign(R.z));
+    if (k < 0.02 || uCk.x <= 0.0 || n.y > 0.5) break;
+    float ci = clamp(-dot(R, n), 0.0, 1.0), F = frW(ci); if (F < 0.999) a += k * (1.0 - F) * uCk.x * roomAt(h, refract(R, n, 1.333), outLod(px, ci)); k *= mix(1.0, F, uCk.x);
+    P = h + n * 0.01; R = reflect(R, n);
+  }
+  if (k > 0.02) { vec4 m = textureLod(uCT, R, 6.0); a += k * mix(hzc(h.y) * 0.7, m.rgb / max(m.a, 0.2), 0.7); }   // まだ何にも当たらない光：水槽の中のおおよその色（水の色だけだと、角に青緑のかたまりが見えた）
+  return a;
+}
+// 水の中の光の筋：水面で曲がった光の網を、光の来る向きへのばして、目から先の4か所で読む（近くの物の前では弱い）
+vec3 beams(vec3 P) {
+  if (uCk.w < 0.001 || uCa.w <= 0.0) return vec3(0.0); float s = 0.0, D = min(length(P - uCam), 70.0); vec3 d = normalize(P - uCam);
+  for (int i = 0; i < 4; i++) { vec3 q = uCam + d * D * (float(i) + 0.7) / 4.2; float dp = max(0.0, uBox.z - q.y); vec2 p = (q.xz + vec2(0.30, 0.16) * dp) / 26.0; float c = mix(textureLod(uCs, vec3(p, uCa.x), 3.0).r, textureLod(uCs, vec3(p, uCa.y), 3.0).r, uCa.z); s += smoothstep(0.22, 0.75, c) * exp(-dp * 0.022); }
+  return (uUv > 0.5 ? vec3(0.30, 0.20, 1.0) : vec3(0.80, 0.97, 1.0)) * s * 0.25 * uCk.w * (1.0 - exp(-D / 30.0));
+}
+void main() {
+  vec3 N = normalize(vN), V = normalize(uCam - vP), bm = beams(vP); float dg = length(uCam - vP), fk = hz(dg), px = length(fwidth(V));
+  if (uK == 7) {   // バックスクリーン：2D（paintBack）と同じ色・放射グロウ・実写質感（back_frost.webp）＋穏やかな上部コースティクス
+    float k = clamp(vU.y / max(uPane.y, 1.0), 0.0, 1.0), ux = vU.x / max(uPane.x, 1.0);
+    vec3 topC = mix(uCol, uWt * 0.35, 0.18), botC = mix(uCol2, uWt * 0.35, 0.10);
+    vec3 q = mix(botC, topC, k);
+    if (uPane.z > 1.5) {
+      vec2 gq = vec2((ux - 0.5) / 0.62, (k - 0.64) / (0.62 / 1.5));
+      float d = length(gq);
+      float ga = d < 0.45 ? mix(0.60, 0.25, d / 0.45) : mix(0.25, 0.0, clamp((d - 0.45) / 0.55, 0.0, 1.0));
+      vec3 gc = min(vec3(1.0), uCol * 1.14);
+      q = mix(q, gc, ga);
+    }
+    if (uPane.w > 0.5) {
+      float fm = uPane.z > 0.5 ? 0.72 : 0.35;
+      vec3 bt = texture(uBack, vec2(clamp(ux, 0.002, 0.998), clamp(1.0 - k, 0.002, 0.998))).rgb;
+      q *= mix(vec3(1.0), bt, fm);
+    }
+    if (vP.y < uBox.z) {
+      float yk = clamp(vP.y / max(uBox.z, 1.0), 0.0, 1.0);
+      q *= mix(0.86, 1.05, smoothstep(0.0, 0.85, yk));
+      q += vec3(0.84, 0.96, 1.0) * smoothstep(0.72, 1.0, yk) * 0.07 * uLit;
+      if (uCa.w > 0.0) {
+        float cSoft = caus(vec3(vP.x * 0.85, 0.0, vP.y * 0.72 + uT * 0.35)) * 0.5 + caus(vec3(vP.x * 0.55 - 1.7, 0.0, vP.y * 0.48 - uT * 0.25)) * 0.5;
+        q += vec3(0.82, 0.96, 1.0) * cSoft * uCa.w * 0.055 * smoothstep(0.45, 0.95, yk);
+      }
+    }
+    q = mix(q, hzc(vP.y), fk) + bm;
+    o = vec4(clamp(q, 0.0, 1.0) * uA, uA); return;
+  }
+  // ガラスも水面も：外の景色 oc と、うつりこみ mc を、反射の割合 k でまぜる
+  vec3 deep = hzc(vP.y), R, T, oc = deep * 0.9, glow = vec3(0.0), ledC = vec3(0.0); float ci, k, fix = 0.0;
+  if (uK == 5) {
+    vec3 n = dot(N, V) < 0.0 ? -N : N; ci = clamp(dot(n, V), 0.0, 1.0); R = reflect(-V, n); T = refract(-V, n, 1.333); k = mix(smoothstep(0.76, 0.60, ci), frW(ci), uCk.x);
+  } else {   // 水面を下から：波でゆれる窓（スネルの窓）と、まわりの全反射の鏡
+    vec2 w = vP.xz, wp = w + vec2(sin(w.y * 0.22 + uT * 0.55), cos(w.x * 0.24 - uT * 0.45)) * 0.35, g = wGrad(w) * mix(0.085, 0.060, clamp(dg / 160.0, 0.0, 1.0)); float ripL = 0.0;
+    if (uOut.w > 0.5) { vec2 dv = w - uOut.xy; float dl = length(dv) + 1e-4, env = exp(-dl * 0.24); g += dv / dl * cos(dl * 2.6 - uT * 4.2) * env * 0.075; ripL += max(0.0, sin(dl * 2.6 - uT * 4.2) * env) * 0.22; }
+    for (int i = 0; i < uNrip; i++) { vec2 dv = w - uRip[i].xy; float dl = length(dv) + 1e-4, rd = uRip[i].z, rw = sin((dl - rd) * 10.5) * exp(-pow((dl - rd) / 0.55, 2.0)) * uRip[i].w; g += dv / dl * rw * 0.14; ripL += max(0.0, rw) * 0.36; }
+    vec3 n = normalize(vec3(g.x, 1.0, g.y)); ci = clamp(abs(dot(n, V)), 0.0, 1.0); float ca = uCa.w > 0.0 ? caus(vec3(wp.x, 0.0, wp.y) + vec3(uT * 0.7, 0.0, -uT * 0.4)) : 0.0;
+    R = reflect(-V, -n); R.y = -abs(R.y); R = normalize(R); T = refract(-V, -normalize(vec3(n.x * 1.9, 1.0, n.z * 1.9)), 1.333); deep = hzc(uBox.z) * 1.05;
+    // 上のライト（横に長い棒）が、波でちぎれて光る
+    vec2 hp = vP.xz + T.xz * (5.0 / max(T.y, 0.06)); float zz = (hp.y - uBox.y * 0.5) / max(uBox.y * 0.17, 3.0), inX = smoothstep(-6.0, 6.0, hp.x) * smoothstep(uBox.x + 6.0, uBox.x - 6.0, hp.x), ok = step(0.001, dot(T, T));
+    float br = 0.55 + 0.75 * ca + 0.35 * vn2(wp * 0.5 + uT * 0.25), led = inX * ok * uLit * (exp(-zz * zz * 1.5) * br * 0.95 + exp(-abs(zz) * 0.9) * 0.30); fix = inX * ok * smoothstep(1.0, 0.8, abs(zz)) * 0.85;
+    ledC = (uUv > 0.5 ? vec3(0.16, 0.10, 0.62) : mix(vec3(0.86, 0.97, 1.0), uLCol, 0.35)) * led + vec3(0.10, 0.16, 0.17) * ca * 0.6 * uLit;
+    oc = uUv > 0.5 ? hzc(uBox.z) * 1.4 + vec3(0.10, 0.06, 0.42) * led : hzc(uBox.z) * 1.5 + vec3(0.10, 0.17, 0.18) * (0.35 + 0.65 * uLit) + mix(vec3(0.86, 0.97, 1.0), uLCol, 0.35) * led;
+    k = max(mix(smoothstep(0.70, 0.60, ci), frW(ci), uCk.x), 1.0 - ok); glow = vec3(0.80, 0.96, 1.0) * (exp(-pow((ci - 0.66) / 0.04, 2.0)) * 0.15 + ripL * 0.22 + ca * 0.05 * uLit);
+  }
+  vec3 mc = deep;
+  if (k > 0.003) {
+    if (uCk.y > 0.0) mc = tankAt(vP, R, px);
+    if (uHasRefr > 0.5) {
+      vec4 m = mirAt(vP, R); float up = 1.0;
+      if (uK == 5) { vec3 h = bxH(vP, vec3(R.x, 0.0, R.z), vec3(0.0), vec3(uBox.x, 1e4, uBox.y)); up = smoothstep(0.98, 0.62, (vP.y + R.y * length(h - vP) / max(length(R.xz), 1e-3)) / max(uBox.z, 1.0)); m.rgb = min(m.rgb, deep * 2.2 + 0.30 + uCk.y * 0.5); }   // 水面のライトがうつる所は、うつさない（白い四角に見えた）
+      mc = mix(mc, m.rgb * vec3(0.90, 0.975, 0.98), m.w * (uK == 5 ? mix(0.72, 0.94, uCk.y) * up : 0.94));
+    }
+  }
+  if (uCk.x > 0.0 && k < 0.997) { vec3 rc = roomAt(vP, T, outLod(px, ci) + (uK == 6 ? 0.6 : 0.0)); oc = mix(oc, mix(rc, vec3(0.46, 0.49, 0.51) * (0.22 + 0.78 * uLit), fix) + ledC, uCk.x); }
+  vec3 col = mix(mix(oc, mc, k) + glow, uK == 6 ? hzc(uBox.z) * 1.1 : deep, fk) + bm * (uK == 6 ? 0.6 : 1.0);
+  o = vec4(clamp(col, 0.0, 1.0), 1.0) * uA;
+}
+`;
 // ---- 泡・えさ（点） ----
 const DOT_VS = `#version 300 es
 layout(location=0) in vec4 aP; layout(location=1) in vec4 aC;
@@ -18611,8 +18857,7 @@ function vao(gl, st, M, layout, stride) {   // 魚・エビの網（ほかの GL
 // ---- シェーダー（魚・エビ・水草）を、カメラの行列で描くように書きかえる（書きかえに失敗したら、使わない） ----
 function progs(gl, st) {
   const noRm = V360.cam.pov === 4; let pg = V360.pg;
-  if (pg && !noRm && !pg.p.roomP) pg = V360.pg = null;   // 水の中のカメラでは部屋のシェーダーを作らない（はじめの組み立てが早い）。ふつうの360度に入るときに作り直す
-  if (pg && pg.gl === gl && !gl.isContextLost() && pg.ok) { Object.assign(st, pg.p); return true; }
+  if (pg && pg.gl === gl && !gl.isContextLost() && pg.ok) { if (!(noRm ? innerProg(gl) : roomProgs(gl))) return false; Object.assign(st, pg.p); return true; }
   if (!pg || pg.gl !== gl || gl.isContextLost()) {
     const need = (s, a, what) => { if (!s.includes(a)) throw new Error('360度：' + what + 'の書きかえに失敗'); return s; };
     const P = {};
@@ -18628,26 +18873,39 @@ function progs(gl, st) {
       .replace('uniform float uSeed, uPx, uFace;', 'uniform float uSeed, uPx, uFace; uniform vec4 uFg;'), 'uniform vec4 uFg;', 'エビ');
     P.shr = progStart(gl, svs, sfs);
     // 水草：plant3d の形のまま。光は見る向きで。すきとおるふちは「その点を何割おおうか」（uPm 0）か、ふつうに重ねる（uPm 1）
+    //   uSeg：カメラと主役（ちびダイバー）のあいだの葉だけ、うすくする（草むらの中で、主役が見えなくならないように。2026-12-26）
     const pvs = need(P3VS.replace('out vec2 vP; out float vZ;', 'out vec2 vP; out float vZ; out vec3 vWp;').replace('uniform vec4 uB[64];', 'uniform vec4 uB[64]; uniform mat4 uVP; uniform vec2 uBx;')
       .replace(/gl_Position = vec4\(\(P\.x - uV\.x\)[^;]*;/, 'p.x = clamp(p.x, 0.1, uBx.x - 0.1); p.z = clamp(p.z, 0.1 - uBx.y, -0.1); vWp = p; gl_Position = uVP * vec4(p.x, p.y, -p.z, 1.0);'), 'vWp = p;', '水草');
     const pfs = need(need(need(need(P3FS, 'vec3 V = vec3(0.0, 0.0, 1.0); if (N.z < 0.0) N = -N;', '水草の光'), 'o = vec4(clamp(q, 0.0, 1.0) * a, a);', '水草の色'), 'precision highp float;', '水草精度')
       .replace('precision highp float;', 'precision highp float; precision highp sampler2DArray;')
-      .replace('in float vZ;', 'in float vZ; in vec3 vWp;').replace('uniform float uZm;', 'uniform float uZm; uniform vec3 uCam; uniform vec4 uFog, uFd; uniform float uPm; uniform sampler2DArray uCs; uniform vec4 uCa;')
+      .replace('in float vZ;', 'in float vZ; in vec3 vWp;').replace('uniform float uZm;', 'uniform float uZm; uniform vec3 uCam; uniform vec4 uFog, uFd; uniform float uPm; uniform sampler2DArray uCs; uniform vec4 uCa, uSeg;')
       .replace('vec3 V = vec3(0.0, 0.0, 1.0); if (N.z < 0.0) N = -N;', 'vec3 V = normalize(uCam - vWp); if (dot(N, V) < 0.0) N = -N;')
-      .replace('o = vec4(clamp(q, 0.0, 1.0) * a, a);', 'if (uCa.w > 0.0 && N.y > 0.02) { vec2 cq = vec2(vWp.x, -vWp.z) / 6.5 + vec2(vWp.y * 0.05, 0.0); float cv = mix(texture(uCs, vec3(cq, uCa.x)).r, texture(uCs, vec3(cq, uCa.y)).r, uCa.z); q *= 1.0 + cv * uCa.w * N.y * 0.85; q += vec3(0.76, 0.94, 0.90) * pow(max(0.0, cv), 1.6) * uCa.w * N.y * 0.14; } q = mix(q, uFog.rgb * mix(1.0, 0.70 + 0.80 * clamp(vWp.y / max(uFd.w, 1.0), 0.0, 1.0), uFd.z), uFog.a * (1.0 - exp(-pow(length(uCam - vWp) / uFd.x, uFd.y)))); if (uFd.z > 0.5) { a *= smoothstep(2.0, 5.0, length(uCam - vWp)); if (a < 0.02) discard; } o = vec4(clamp(q, 0.0, 1.0) * (uPm > 0.5 ? a : 1.0), a);'), 'uniform float uPm;', '水草');
+      .replace('o = vec4(clamp(q, 0.0, 1.0) * a, a);', 'if (uCa.w > 0.0 && N.y > 0.02) { vec2 cq = vec2(vWp.x, -vWp.z) / 6.5 + vec2(vWp.y * 0.05, 0.0); float cv = mix(texture(uCs, vec3(cq, uCa.x)).r, texture(uCs, vec3(cq, uCa.y)).r, uCa.z); q *= 1.0 + cv * uCa.w * N.y * 0.85; q += vec3(0.76, 0.94, 0.90) * pow(max(0.0, cv), 1.6) * uCa.w * N.y * 0.14; } q = mix(q, uFog.rgb * mix(1.0, 0.70 + 0.80 * clamp(vWp.y / max(uFd.w, 1.0), 0.0, 1.0), uFd.z), uFog.a * (1.0 - exp(-pow(length(uCam - vWp) / uFd.x, uFd.y)))); if (uFd.z > 0.5) { a *= smoothstep(2.0, 5.0, length(uCam - vWp)); if (uSeg.w > 0.0) { vec3 sd = uSeg.xyz - uCam, sv = vWp - uCam; float st = clamp(dot(sv, sd) / max(dot(sd, sd), 1e-4), 0.0, 1.0), rr = uSeg.w * (0.25 + 0.75 * st); a *= mix(1.0, 0.10 + 0.90 * smoothstep(rr * 0.6, rr * 1.4, length(sv - sd * st)), 1.0 - smoothstep(0.82, 0.96, st)); } if (a < 0.02) discard; } o = vec4(clamp(q, 0.0, 1.0) * (uPm > 0.5 ? a : 1.0), a);'), 'uniform float uPm;', '水草');
     P.plant = progStart(gl, pvs, pfs);
-    // 部屋（room.html）：ふつう・葉（すきとおるところをぬく）・光の焼きつけ
-    if (!noRm) { P.roomP = progStart(gl, ROOM3D.VS, ROOM3D.FS); P.roomL = progStart(gl, ROOM3D.VS, ROOM3D.FS_LEAF); P.bake = progStart(gl, ROOM3D.BAKE_VS, ROOM3D.BAKE_FS); }
     V360.pg = { gl, p: P, ok: false, t0: performance.now() };
   }
-  const P = V360.pg.p;
+  const P = V360.pg.p; if (!noRm) roomProgs(gl); else innerProg(gl);   // 水の中のカメラでは、部屋のシェーダーは場面ができてから（はじめの組み立てが早い。outStep）
   if (!Object.values(P).every(q => progReady(gl, q))) return false;   // まだ作っている（ほかの絵はそのまま）
   for (const q of Object.values(P)) progEnd(gl, q);
   gl.useProgram(P.fish.p); gl.uniform1i(P.fish.U.uTex, 0); gl.uniform1i(P.fish.U.uPf, 1); gl.uniform1i(P.fish.U.uEt, 2); if (P.fish.U.uDz) gl.uniform1i(P.fish.U.uDz, 3);
-  if (P.roomP) for (const q of [P.roomP, P.roomL]) { gl.useProgram(q.p); gl.uniform1i(q.U.uRm, 8); gl.uniform1i(q.U.uLm, 9); if (q.U.uWinTx) gl.uniform1i(q.U.uWinTx, 11); }
-  if (P.bake && P.bake.U.uWinTx) { gl.useProgram(P.bake.p); gl.uniform1i(P.bake.U.uWinTx, 11); }
   P.snail = sn3prog(gl);
-  V360.pg.ok = true; V360.pg.ms = performance.now() - V360.pg.t0; Object.assign(st, P); return true;
+  V360.pg.ok = true; V360.pg.ms = performance.now() - V360.pg.t0; if (!(noRm ? innerProg(gl) : roomProgs(gl))) return false; Object.assign(st, P); return true;
+}
+// 水の中から見たガラス・水面のシェーダー（INNER_FS）。うしろで組み立てて、できたら true
+function innerProg(gl) {
+  const pg = V360.pg; if (!pg || pg.gl !== gl) return false; if (pg.in) return true; const q = pg.iq || (pg.iq = progStart(gl, SOLID_VS, INNER_FS)); if (!progReady(gl, q)) return false;
+  const U = progEnd(gl, q).U; gl.useProgram(q.p); for (const [k, n] of [['uCs', 7], ['uBack', 11], ['uRefr', 13], ['uCR', 21], ['uCT', 22]]) if (U[k]) gl.uniform1i(U[k], n);   // キューブの絵は、いつもほかと別の番号（種類のちがう絵が同じ番号にあると、何も描かれなくなる）
+  pg.p.inner = q; pg.in = true; return true;
+}
+// 部屋（room.html）のシェーダー：ふつう・葉（すきとおるところをぬく）・光の焼きつけ。うしろで組み立てて、できたら true
+function roomProgs(gl) {
+  const pg = V360.pg; if (!pg || pg.gl !== gl) return false; if (pg.rm) return true;
+  if (!pg.rq) pg.rq = [progStart(gl, ROOM3D.VS, ROOM3D.FS), progStart(gl, ROOM3D.VS, ROOM3D.FS_LEAF), progStart(gl, ROOM3D.BAKE_VS, ROOM3D.BAKE_FS)];
+  if (!pg.rq.every(q => progReady(gl, q))) return false;
+  const [rp, rl, bk] = pg.rq.map(q => progEnd(gl, q));
+  for (const q of [rp, rl]) { gl.useProgram(q.p); gl.uniform1i(q.U.uRm, 8); gl.uniform1i(q.U.uLm, 9); if (q.U.uWinTx) gl.uniform1i(q.U.uWinTx, 11); }
+  if (bk.U.uWinTx) { gl.useProgram(bk.p); gl.uniform1i(bk.U.uWinTx, 11); }
+  pg.p.roomP = rp; pg.p.roomL = rl; pg.p.bake = bk; pg.rm = true; return true;
 }
 
 // ---- 砂利の1枚（2Dの絵と同じ写真の粒を、上から見て、くりかえしても切れ目が出ないようにならべる） ----
@@ -18679,6 +18937,28 @@ function* gravelGen(t, key) {
   const lift = look.lift || 0, want = look.col.reduce((a, c) => a + c[0] + c[1] + c[2], 0) / look.col.length / 3 * (t.sub === 'soil' ? 1.05 : t.sub === 'white' ? 0.90 : lift ? 0.96 : 0.92), f = clamp(want / Math.max(1, m), 0.35, 2.2), bc = (look.base.match(/\d+/g) || [60, 56, 50]).map(Number);
   for (let i = 0; i < N * N; i++) { const j = i * 4; if (d[j + 3]) { d[j] = Math.min(255, d[j] * f); d[j + 1] = Math.min(255, d[j + 1] * f); d[j + 2] = Math.min(255, d[j + 2] * f); d[j + 3] = Math.round(clamp((B.Z[i] - lo) / ah, 0, 1) * 255); } else { d[j] = bc[0] * 0.6; d[j + 1] = bc[1] * 0.6; d[j + 2] = bc[2] * 0.6; d[j + 3] = 0; } }
   const o = { c: B.img, cm, ah, sz }; GRT.set(key, o); if (GRT.size > 4) GRT.delete(GRT.keys().next().value); return o;
+}
+// 部屋の形・絵・光の焼きつけの置き場を st.rm に（360度の場面にも、水の中から見る外の絵にも）
+function roomInto(gl, st, th, rmTx, rmS) {
+  const R = ROOM3D.build(G, th), n = rmTx.length, lv = Math.floor(Math.log2(rmS)) + 1, tx = gl.createTexture();
+      gl.activeTexture(gl.TEXTURE8); gl.bindTexture(gl.TEXTURE_2D_ARRAY, tx); gl.texStorage3D(gl.TEXTURE_2D_ARRAY, lv, gl.RGBA8, rmS, rmS, n);
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+      rmTx.forEach((c, i) => gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, i, rmS, rmS, 1, gl.RGBA, gl.UNSIGNED_BYTE, c));
+      gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
+      for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.REPEAT], [gl.TEXTURE_WRAP_T, gl.REPEAT]]) gl.texParameteri(gl.TEXTURE_2D_ARRAY, k, v);
+      const an = gl.getExtension('EXT_texture_filter_anisotropic'); if (an) gl.texParameterf(gl.TEXTURE_2D_ARRAY, an.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, gl.getParameter(an.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
+      gl.activeTexture(gl.TEXTURE0); st.junk.push(() => gl.deleteTexture(tx));
+      const parts = R.parts.map(p => { const u = upload(gl, p.m, st); st.tri += p.m.I.length / 3; return Object.assign(u, { L: p.L, tile: p.tile, col: p.col, gloss: p.gloss, mode: p.mode, off: p.off, glow: p.glow, stand: p.stand }); });
+      // 光の焼きつけの絵（2枚：見せる絵と、作っている絵）
+      const at = ROOM3D.atlas(R, rmS < 512); if (!at) throw new Error('部屋の焼きつけの置き場がない');
+      const lm = [0, 1].map(() => { const x = gl.createTexture(); gl.activeTexture(gl.TEXTURE9); gl.bindTexture(gl.TEXTURE_2D, x); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, at.A, at.H);
+        for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+        const fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, x, 0);
+        st.junk.push(() => { gl.deleteTexture(x); gl.deleteFramebuffer(fb); }); return { x, fb }; });
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.activeTexture(gl.TEXTURE0);
+      const evao = gl.createVertexArray(); st.junk.push(() => gl.deleteVertexArray(evao));
+      st.rm = { tx, th, parts, D: ROOM3D.lightData(R, G), at, lm, cur: 0, key: null, bk: null, evao, planes: R.planes, wins: R.wins, box: R.box, winTx: null, winKey: ROOM3D.winKey(th) };
+      if (st.rm.winKey) { const wim = ROOMTEX.get(st.rm.winKey); if (wim) st.rm.winTx = texImg(gl, st, wim, false); }
 }
 // ---- 場面を作る（水槽が変わった・飾り・水草・底砂が変わったときだけ） ----
 function keyOf(t) {
@@ -18784,26 +19064,7 @@ function build(t) {
     add(floorMesh(G), { k: 0, col: avg }); add(sideMesh(G), { k: 4, col: avg.map(v => v * 0.8) }); add(pebMesh(t, G), { k: 17, col: avg });
     { const m = Mesh(); roundMatMesh(m, G.w, G.d, tankRC(G), -0.26, 0.02, 0.45); add(m, { k: 3, col: [0.11, 0.11, 0.12] }); }   // 前面Rカーブの黒EVA衝撃吸収マット
     // 部屋（room.html）：床・かべ・窓・家具・台。絵は1つの絵の束（8番）に
-    if (!noRm) { const th = roomTheme(), R = ROOM3D.build(G, th), n = rmTx.length, lv = Math.floor(Math.log2(rmS)) + 1, tx = gl.createTexture();
-      gl.activeTexture(gl.TEXTURE8); gl.bindTexture(gl.TEXTURE_2D_ARRAY, tx); gl.texStorage3D(gl.TEXTURE_2D_ARRAY, lv, gl.RGBA8, rmS, rmS, n);
-      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
-      rmTx.forEach((c, i) => gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, i, rmS, rmS, 1, gl.RGBA, gl.UNSIGNED_BYTE, c));
-      gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
-      for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.REPEAT], [gl.TEXTURE_WRAP_T, gl.REPEAT]]) gl.texParameteri(gl.TEXTURE_2D_ARRAY, k, v);
-      const an = gl.getExtension('EXT_texture_filter_anisotropic'); if (an) gl.texParameterf(gl.TEXTURE_2D_ARRAY, an.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, gl.getParameter(an.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
-      gl.activeTexture(gl.TEXTURE0); st.junk.push(() => gl.deleteTexture(tx));
-      const parts = R.parts.map(p => { const u = upload(gl, p.m, st); st.tri += p.m.I.length / 3; return Object.assign(u, { L: p.L, tile: p.tile, col: p.col, gloss: p.gloss, mode: p.mode, off: p.off, glow: p.glow }); });
-      // 光の焼きつけの絵（2枚：見せる絵と、作っている絵）
-      const at = ROOM3D.atlas(R, rmS < 512); if (!at) throw new Error('部屋の焼きつけの置き場がない');
-      const lm = [0, 1].map(() => { const x = gl.createTexture(); gl.activeTexture(gl.TEXTURE9); gl.bindTexture(gl.TEXTURE_2D, x); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, at.A, at.H);
-        for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
-        const fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, x, 0);
-        st.junk.push(() => { gl.deleteTexture(x); gl.deleteFramebuffer(fb); }); return { x, fb }; });
-      gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.activeTexture(gl.TEXTURE0);
-      const evao = gl.createVertexArray(); st.junk.push(() => gl.deleteVertexArray(evao));
-      st.rm = { tx, th, parts, D: ROOM3D.lightData(R, G), at, lm, cur: 0, key: null, bk: null, evao, planes: R.planes, wins: R.wins, box: R.box, winTx: null, winKey: ROOM3D.winKey(th) };
-      if (st.rm.winKey) { const wim = ROOMTEX.get(st.rm.winKey); if (wim) st.rm.winTx = texImg(gl, st, wim, false); }
-    }
+    if (!noRm) roomInto(gl, st, roomTheme(), rmTx, rmS);
     // 流木
     for (const w of L.woods) {
       const base = woodBase(w.it.tex || w.it.seed, DECOS[w.it.k], true);
@@ -19470,10 +19731,10 @@ function rmWinSync(gl, st) {
     if (wim) { R.winTx = texImg(gl, st, wim, false); R.key = null; R.bk = null; }
   }
 }
-function rmBake(gl, st, E, ms) {
+function rmBake(gl, st, E, ms, n0) {
   const R = st.rm; rmWinSync(gl, st);
   if (!R.bk) { const key = ROOM3D.bakeKey(E) + (R.winTx ? 'W' : ''); if (key === R.key) return; R.bk = { key, E, i: 0, to: R.key == null ? R.cur : R.cur ^ 1 }; }
-  const bk = R.bk, bp = st.bake, U = bp.U, n = R.key == null ? 8 : 1;
+  const bk = R.bk, bp = st.bake, U = bp.U, n = n0 || (R.key == null ? 8 : 1);
   gl.bindFramebuffer(gl.FRAMEBUFFER, R.lm[bk.to].fb); gl.useProgram(bp.p); ROOM3D.setLight(gl, U, bk.E, R.D, R.box);
   gl.uniform4f(U.uEnv, bk.E.night, bk.E.clear, bk.E.dusk, 0); gl.uniform1f(U.uTm, (ms / 1000) % 36000);
   if (U.uWinHas) gl.uniform1f(U.uWinHas, R.winTx ? 1 : 0);
@@ -19489,14 +19750,14 @@ function rmBake(gl, st, E, ms) {
   gl.disable(gl.SCISSOR_TEST); gl.enable(gl.DEPTH_TEST); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   if (bk.i >= 8) { R.cur = bk.to; R.key = bk.key; R.bk = null; }
 }
-function rmDraw(gl, st, E, cam, eye) {
+function rmDraw(gl, st, E, cam, eye, out) {
   const R = st.rm; let calls = 0; rmWinSync(gl, st);
   gl.activeTexture(gl.TEXTURE8); gl.bindTexture(gl.TEXTURE_2D_ARRAY, R.tx); gl.activeTexture(gl.TEXTURE9); gl.bindTexture(gl.TEXTURE_2D, R.lm[R.cur].x);
   if (R.winTx) { gl.activeTexture(gl.TEXTURE11); gl.bindTexture(gl.TEXTURE_2D, R.winTx); }
   for (const leaf of [false, true]) {
     const rp = leaf ? st.roomL : st.roomP, U = rp.U; let on = false;
     for (const p of R.parts) {
-      if ((p.mode === 4) !== leaf) continue;
+      if ((p.mode === 4) !== leaf || (out && p.stand)) continue;   // out：水槽の中から見る外の絵では、台は描かない（まん中から見ると、床が台にかくれてしまう）
       if (!on) { on = true; gl.useProgram(rp.p); gl.uniformMatrix4fv(U.uVP, false, cam.VP); gl.uniform3fv(U.uCam, eye); ROOM3D.setLight(gl, U, E, R.D, R.box);
         gl.uniform1f(U.uExp, E.exp); gl.uniform2f(U.uLmA, 1 / R.at.A, 1 / R.at.H); gl.uniform4fv(U.uLmO, R.D.lo); gl.uniform4fv(U.uLmS, R.D.ls); gl.uniform4fv(U.uLmT, R.D.lt); gl.uniform4fv(U.uLmR, R.at.R);
         if (U.uWinHas) gl.uniform1f(U.uWinHas, R.winTx ? 1 : 0);
@@ -19535,6 +19796,90 @@ function captureRefr(gl, st, W, H, U) {
   if (U.uHasRefr) gl.uniform1f(U.uHasRefr, 1);
   return true;
 }
+// ---- 水の中から見る、水槽の外とガラスのうつりこみ（2026-12-26、「ちびダイバー操作のときに水槽の外が見えたほうが綺麗かも、水の綺麗さがなくなっている」と言われて） ----
+//   前は、ガラスも水面も水の色の1枚板だった。今は、水と空気のさかいで曲がった光で外の部屋が見え（frW・roomAt）、ななめのところは水槽の中がうつる鏡になる（tankAt）。
+//   重くしないために、外の部屋も中のうつりこみも、まわり6方向の絵（キューブ）に1回だけ描いておき、毎コマはそれを読むだけ。部屋の光が変わったとき（時刻・電灯）だけ描き直す。
+//   配信の大水槽（はば4m）は、ガラスが遠くてほとんど見えないので、前のまま。
+const FACES = [[[1, 0, 0], [0, 0, -1], [0, -1, 0]], [[-1, 0, 0], [0, 0, 1], [0, -1, 0]], [[0, 1, 0], [1, 0, 0], [0, 0, 1]], [[0, -1, 0], [1, 0, 0], [0, 0, -1]], [[0, 0, 1], [1, 0, 0], [0, -1, 0]], [[0, 0, -1], [-1, 0, 0], [0, -1, 0]]];   // GL の決まりの向き（前・右・上）
+function faceCam(i, c, near) {
+  const [f, s, u] = FACES[i], F = 2500, A = (F + near) / (F - near), B = -2 * F * near / (F - near), M = new Float32Array(16);
+  const r = [[...s, -X3.dot(s, c)], [...u, -X3.dot(u, c)], [...X3.sc(f, A), -X3.dot(f, c) * A + B], [...f, -X3.dot(f, c)]]; for (let a = 0; a < 4; a++) for (let k = 0; k < 4; k++) M[a * 4 + k] = r[k][a];
+  return { VP: M, eye: c, f, s, u, fx: 1, fy: 1 };
+}
+function cubeNew(gl, o, n, unit) {
+  const lv = Math.floor(Math.log2(n)) - 1, tx = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_CUBE_MAP, tx); gl.texStorage2D(gl.TEXTURE_CUBE_MAP, lv, gl.RGBA8, n, n);
+  for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_CUBE_MAP, k, v);
+  const rb = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, rb); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, n, n); gl.bindRenderbuffer(gl.RENDERBUFFER, null);
+  const fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, rb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_CUBE_MAP_POSITIVE_X, tx, 0);
+  const ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE; gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.activeTexture(gl.TEXTURE0);
+  o.junk.push(() => { gl.deleteFramebuffer(fb); gl.deleteRenderbuffer(rb); gl.deleteTexture(tx); }); return ok ? { tx, fb, n, unit } : null;
+}
+// 2倍の大きさの下書き（描いて縮めると、葉のふち・家具の線がなめらか）。使いおわったら消す
+function cubeBig(gl, C) {
+  const n = C.n * 2, tx = gl.createTexture(), rb = gl.createRenderbuffer(), fb = gl.createFramebuffer(); gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, tx); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, n, n); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.bindRenderbuffer(gl.RENDERBUFFER, rb); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, n, n); gl.bindRenderbuffer(gl.RENDERBUFFER, null);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tx, 0); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, rb);
+  const free = () => { gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteFramebuffer(fb); gl.deleteRenderbuffer(rb); gl.deleteTexture(tx); }; if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) { free(); return null; }
+  return { fb, n, free, copy: i => { gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, C.fb); gl.framebufferTexture2D(gl.DRAW_FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_CUBE_MAP_POSITIVE_X + i, C.tx, 0); gl.bindFramebuffer(gl.READ_FRAMEBUFFER, fb); gl.blitFramebuffer(0, 0, n, n, 0, 0, C.n, C.n, gl.COLOR_BUFFER_BIT, gl.LINEAR); } };
+}
+// i 番目の面に描きはじめる。cubeEnd：ぼけた段を作る（遠く・ななめで、ちらつかない）
+function cubeFace(gl, C, i, clear, big) {
+  if (big) { gl.bindFramebuffer(gl.FRAMEBUFFER, big.fb); gl.viewport(0, 0, big.n, big.n); } else { gl.bindFramebuffer(gl.FRAMEBUFFER, C.fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_CUBE_MAP_POSITIVE_X + i, C.tx, 0); gl.viewport(0, 0, C.n, C.n); } gl.disable(gl.SCISSOR_TEST);
+  gl.clearColor(...clear); gl.depthMask(true); gl.colorMask(true, true, true, true); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE);
+}
+function cubeEnd(gl, C) { gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.activeTexture(gl.TEXTURE0 + C.unit); gl.bindTexture(gl.TEXTURE_CUBE_MAP, C.tx); gl.generateMipmap(gl.TEXTURE_CUBE_MAP); gl.activeTexture(gl.TEXTURE0); }
+const OUT_IM = { oak: 'matOak', walnut: 'matWalnut', oakDark: 'oakDark', plaster: 'matPlaster', fabric: 'matBoucle', wood: 'matOak', leaf: 'leafMonstera', pothos: 'leafPothos', rug: 'matRug', artStd: 'artStd', linen: 'matLinen', tatami: 'tatami', juraku: 'juraku', artWa: 'artWa', fusuma: 'matWashi', brick: 'brick', leather: 'matLeather', artCafe: 'artCafe', marble: 'marble', artTower: 'artTower' };
+let OUT = null;
+// キューブの絵を番号に（なければ1画素の黒。何もないと、ブラウザが注意を出しつづける）
+function bindCube(gl, unit, tx) {
+  const pg = V360.pg; if (!tx) { if (!pg.c0) { pg.c0 = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_CUBE_MAP, pg.c0); for (let i = 0; i < 6; i++) gl.texImage2D(gl.TEXTURE_CUBE_MAP_POSITIVE_X + i, 0, gl.RGBA8, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0, 0, 0, 255])); gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_MIN_FILTER, gl.NEAREST); } tx = pg.c0; }
+  gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_CUBE_MAP, tx); gl.activeTexture(gl.TEXTURE0);
+}
+// 水槽の中のうつりこみ（st.tk）：はじめは6面まとめて。ライトなどが変わったときは、うしろの絵に1コマ1面ずつ描いて、できたら入れかえる
+function tankCube(gl, st, key, draw) {
+  let T = st.tk;
+  if (!T) {
+    // 描く場所：水槽のまん中の近くで、石・流木からはなれたところ（石の中から見ると、まっ暗になる）
+    let c = null, bs = -1e9; for (const fy of [0.55, 0.7, 0.84]) for (const fx of [0.5, 0.38, 0.62, 0.26, 0.74]) for (const fz of [0.42, 0.28, 0.6]) {
+      const x = G.w * fx, z = G.d * fz, y = lerp(G.subAt(x, z), G.yW, fy), r = mi3near(SCENE_LAYOUT, x, y, z, 5), q = (r ? Math.min(0, r.d - 5) * 3 : 0) - Math.abs(fx - 0.5) * 6 - Math.abs(fy - 0.6) * 5 - Math.abs(fz - 0.42) * 3; if (q > bs) { bs = q; c = [x, y, z]; }
+    }
+    let fy = 0; for (let i = 0; i < 12; i++) fy += G.subAt(G.w * ((i % 4) + 0.5) / 4, G.d * (Math.floor(i / 4) + 0.5) / 3) / 12;
+    const n = F3P.small ? 192 : 320; T = st.tk = { n, c, fy, a: cubeNew(gl, st, n, 22), b: null, key: null, i: 0, on: false, bad: false }; if (!T.a) T.bad = true;
+  }
+  if (T.bad || (T.on && !T.next && T.key === key)) return;
+  if (!T.next) { T.next = key; T.i = 0; if (T.on && !T.b) { T.b = cubeNew(gl, st, T.n, 22); if (!T.b) { T.bad = true; T.next = null; return; } } }
+  const C = T.on ? T.b : T.a; bindCube(gl, 22, null);
+  for (let k = T.on ? 1 : 6; k > 0 && T.i < 6; k--, T.i++) { cubeFace(gl, C, T.i, [0, 0, 0, 0]); draw(faceCam(T.i, T.c, 0.6)); }
+  if (T.i >= 6) { cubeEnd(gl, C); if (T.on) { T.b = T.a; T.a = C; } T.on = true; T.key = T.next; T.next = null; T.count = (T.count || 0) + 1; }
+}
+const outUse = () => G.w <= 200;
+// 外の部屋の絵を、少しずつ用意する。返すのは、外が見える度合い（0〜1。はじめてできたときは、ふわっと）。slow：動いている最中（1コマに少しだけ）
+function outStep(gl, t, ms, light, uv, slow, dt) {
+  if (!outUse()) return 0;
+  const th = roomTheme(), key = [th, G.size, G.w, G.d, G.h].join('|');
+  if (OUT && (OUT.gl !== gl || OUT.key !== key)) { if (OUT.gl === gl) free(OUT); OUT = null; }
+  if (!OUT) OUT = { gl, key, th, junk: [], tri: 0, k: 0, t0: performance.now(), ck: null };
+  const o = OUT; if (o.bad) return 0;
+  try {
+    if (!o.rm) {
+      const wk = ROOM3D.winKey(th), im = ROOM3D.layers[th].map(n => OUT_IM[n]).concat(wk || []).filter(k => k && !ROOMTEX.im[k] && ROOMTEX.ld[k] !== 2); im.forEach(k => ROOMTEX.get(k));   // 部屋の絵がそろうまで待つ（6秒まで）
+      if (!roomProgs(gl) || (im.length && performance.now() - o.t0 < 6000)) return 0;
+      const tx = ROOM3D.prep(th, 256, slow ? 5 : 30); if (!tx) return 0;
+      const P = V360.pg.p; o.roomP = P.roomP; o.roomL = P.roomL; o.bake = P.bake; roomInto(gl, o, th, tx, 256);
+      o.c = [G.w / 2, G.yW * 0.55, G.d / 2]; o.cube = cubeNew(gl, o, F3P.small ? 384 : 768, 21); if (!o.cube) throw new Error('外の部屋の絵の置き場がない'); return 0;
+    }
+    const E = ROOM3D.env(ms, t, light, uv, th); rmBake(gl, o, E, ms, slow && o.ck ? 1 : 8);
+    if (o.fi == null && o.rm.key != null && o.rm.key !== o.ck) { o.fi = 0; o.fk = o.rm.key; }   // 部屋の光が変わったときだけ、6面を描き直す
+    if (o.fi != null) {   // 動いている最中は1コマに1面ずつ（光は少しずつしか変わらないので、つぎめは見えない）
+      const big = cubeBig(gl, o.cube), i1 = slow && o.ck ? o.fi + 1 : 6; for (; o.fi < i1; o.fi++) { cubeFace(gl, o.cube, o.fi, [0.02, 0.02, 0.025, 1], big); rmDraw(gl, o, E, faceCam(o.fi, o.c, 2), o.c, true); if (big) big.copy(o.fi); } if (big) big.free();
+      if (o.fi >= 6) { cubeEnd(gl, o.cube); o.ck = o.fk; o.fi = null; o.n = (o.n || 0) + 1; } else { gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.activeTexture(gl.TEXTURE0); }
+    }
+  } catch (e) { o.bad = true; if (!gl.isContextLost()) console.error('水槽の外の絵', e); gl.bindFramebuffer(gl.FRAMEBUFFER, null); free(o); return 0; }
+  if (o.ck) o.k = slow ? Math.min(1, o.k + Math.max(0, dt || 0) / 0.9) : 1;
+  return o.k;
+}
+// 外の絵がもう出せるか（冒険のはじまり・動画の撮りはじめで待つ。8秒までで、できなければ前の見え方のまま）
+window.v360out = () => !outUse() || (!!OUT && (((OUT.bad || OUT.k >= 1) && CAUS.ready) || performance.now() - OUT.t0 > 8000));
 // 水の中のカメラ：画面の外・かすんで見えない水草は描かない
 function plantBall(q) { const m = P3.mesh && P3.mesh.get(q.p), b = (m && m.bb) || q.m.bb; if (!b) return null; const c = [(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, (b.z0 + b.z1) / 2]; return { c, r: Math.hypot(b.x1 - b.x0, b.y1 - b.y0, b.z1 - b.z0) / 2 + 3 }; }
 function ballSeen(cam, eye, b, fogA) {
@@ -19552,14 +19897,14 @@ function frame(ts, dt) {
     free(st); st = V360.st = null; }
   if (!st) {
     const r = build(t);
-    if (r === 'wait') return false;
+    if (r === 'wait') { restore(gl); return false; }
     st = V360.st = r;
   }
   // 大きさ：スマホは約100万画素・パソコンは約200万画素まで。重いときは自動で小さく
   const small = typeof F3P !== 'undefined' && F3P.small, budget = (small ? 1.0e6 : 2.1e6) * V360.scale * V360.scale;
   const s = Math.min(1, Math.sqrt(budget / (cv.width * cv.height))), W = Math.max(64, Math.round(cv.width * s)), H = Math.max(64, Math.round(cv.height * s));
   if (F3.cv.width !== W || F3.cv.height !== H) { F3.cv.width = W; F3.cv.height = H; F3.cellFrame = -1; }
-  const asp = W / H, { eye, tgt } = camStep(dt, asp), pov = V360.cam.pov || 3, ext = pov === 4 ? V360.cam.ext : null, fovDeg = ext ? ext.fov : pov === 1 ? 58 : pov === 2 ? 44 : clamp(V360.cam.curFov || 36, 9, 60), nearC = ext ? 0.5 : pov === 1 ? 0.35 : pov === 2 ? 0.6 : clamp((V360.cam.eyeDist || 10) * 0.04, 0.4, 2);
+  const asp = W / H, { eye, tgt } = camStep(dt, asp), pov = V360.cam.pov || 3, ext = pov === 4 ? V360.cam.ext : null, fovDeg = ext ? ext.fov : pov === 1 ? 58 : pov === 2 ? 44 : clamp(V360.cam.curFov || 36, 9, 60), nearC = ext ? ext.near || 0.5 : pov === 1 ? 0.35 : pov === 2 ? 0.6 : clamp((V360.cam.eyeDist || 10) * 0.04, 0.4, 2);
   const cam = camera(eye, tgt, fovDeg * Math.PI / 180, asp, nearC), pxu = cam.fy * H / 2;
   V360.lastCam = cam; V360.lastWH = [W, H];
   const ms = gameNow(), light = lightLevel(t, ms), RL = roomLight(ms);
@@ -19579,16 +19924,14 @@ function frame(ts, dt) {
   F3.frame++; { const fst = F3.queue.some(q => q.first); f3texWork(V360.cam.pov === 4 ? (fst ? 9 : 3) : fst ? 24 : 4); }
   const RM = st.rm, RE = RM && ROOM3D.env(ms, t, light, uvOn(t), RM.th);
   if (RM) rmBake(gl, st, RE, ms);
-  gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H); gl.disable(gl.SCISSOR_TEST);
-  if (ext) gl.clearColor(fog[0], fog[1], fog[2], 1); else gl.clearColor(wall[0] * 0.3, wall[1] * 0.3, wall[2] * 0.3, 1); gl.depthMask(true); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-  gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE);
-  let calls = 0;
+  const uv = uvOn(t) || !!(ext && ext.uv), inW = !!ext && outUse(), outK = inW ? outStep(gl, t, ms, light, uv, !!ext.slow, dt) : 0;   // 水の中のカメラ：水槽の外の部屋の絵（はじめと、部屋の光が変わったときだけ描く）
+  let calls = 0; if (inW && !CAUS.ready && !ext.slow) causticsStep(14);   // 幕のあいだに、水面の光の網を作ってしまう
   const caus = causTex(gl, st), cp = caus && causticPair(ts);
   // 1) 砂利・台・流木・石・器具
-  const so = st.solid, U = so.U; gl.useProgram(so.p); gl.uniformMatrix4fv(U.uVP, false, cam.VP); { const l = ext && MI3.lamp; if (l) { gl.uniform4f(U.uLp, l.p[0], l.p[1], l.p[2], l.k); gl.uniform3f(U.uLd, l.d[0], l.d[1], l.d[2]); } else gl.uniform4f(U.uLp, 0, 0, 0, 0); } gl.uniform3fv(U.uCam, eye); gl.uniform4fv(U.uFog, fog); gl.uniform4fv(U.uFd, FD); gl.uniform3fv(U.uRoom, room);
+  const so = st.solid, U = so.U; gl.useProgram(so.p); { const l = ext && MI3.lamp; if (l) { gl.uniform4f(U.uLp, l.p[0], l.p[1], l.p[2], l.k); gl.uniform3f(U.uLd, l.d[0], l.d[1], l.d[2]); } else gl.uniform4f(U.uLp, 0, 0, 0, 0); } gl.uniform4fv(U.uFog, fog); gl.uniform4fv(U.uFd, FD); gl.uniform3fv(U.uRoom, room);
   if (st.grTx) { gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, st.grTx); } gl.uniform4f(U.uGt, st.grTile || 1, st.grTx ? 1 : 0, st.grAh || 0.5, st.grSz || 0.3);
   gl.uniform3fv(U.uPal, st.pal); gl.uniform1i(U.uNp, st.np); gl.uniform1f(U.uCell, st.cell); gl.uniform1f(U.uFine, st.fine); gl.uniform1f(U.uT, (ts % 3600000) / 1000); gl.uniform1f(U.uA, 1);
-  if (U.uWt) gl.uniform3fv(U.uWt, wt); if (U.uLit) gl.uniform1f(U.uLit, light); if (U.uLift) gl.uniform1f(U.uLift, subLift); if (U.uUv) gl.uniform1f(U.uUv, uvOn(t) || (ext && ext.uv) ? 1 : 0);
+  if (U.uWt) gl.uniform3fv(U.uWt, wt); if (U.uLit) gl.uniform1f(U.uLit, light); if (U.uLift) gl.uniform1f(U.uLift, subLift); if (U.uUv) gl.uniform1f(U.uUv, uv ? 1 : 0);
   if (U.uCardSz) gl.uniform4f(U.uCardSz, 0, 0, 0, 0);
   if (U.uAlg) {
     const dvA = t.alg ? (t.alg.deco != null ? t.alg.deco : Math.max((t.alg.glass || 0) * 0.85, (t.alg.diatom || 0) * 0.9)) : 0;
@@ -19600,15 +19943,19 @@ function frame(ts, dt) {
   if (U.uHasRefr) gl.uniform1f(U.uHasRefr, 0);
   if (U.uRefrRes) gl.uniform2f(U.uRefrRes, W, H);
   if (U.uOut) { if (st.flowBub && st.flowBub.k === 'fall') gl.uniform4f(U.uOut, st.flowBub.x, st.flowBub.z, (st.flowBub.W || 5.8) * 0.5, 1); else gl.uniform4f(U.uOut, 0, 0, 1, 0); }
-  {
-    const rip = new Float32Array(24), nr = Math.min(6, RIPPLES.length);
-    for (let i = 0; i < nr; i++) { const r = RIPPLES[i]; rip.set([r.x, r.z, (r.small ? 1.2 : 3.5) * r.t, clamp(1 - r.t / 1.6, 0, 1)], i * 4); }
-    if (U.uNrip) gl.uniform1i(U.uNrip, nr); if (U.uRip) gl.uniform4fv(U.uRip, rip);
-  }
-  if (caus) { gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D_ARRAY, caus); const p = (ts / 1000 / 3.2) % 1 * CAUS.count, i = Math.floor(p); gl.uniform4f(U.uCa, i % CAUS.count, (i + 1) % CAUS.count, p - i, light * 0.85 * (1 - (t.cloud || 0) * 0.55)); }
-  else gl.uniform4f(U.uCa, 0, 0, 0, 0);
+  const rip = new Float32Array(24), nr = Math.min(6, RIPPLES.length);
+  for (let i = 0; i < nr; i++) { const r = RIPPLES[i]; rip.set([r.x, r.z, (r.small ? 1.2 : 3.5) * r.t, clamp(1 - r.t / 1.6, 0, 1)], i * 4); }
+  if (U.uNrip) gl.uniform1i(U.uNrip, nr); if (U.uRip) gl.uniform4fv(U.uRip, rip);
+  const caP = [0, 0, 0, 0];
+  if (caus) { gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D_ARRAY, caus); const p = (ts / 1000 / 3.2) % 1 * CAUS.count, i = Math.floor(p); caP[0] = i % CAUS.count; caP[1] = (i + 1) % CAUS.count; caP[2] = p - i; caP[3] = light * 0.85 * (1 - (t.cloud || 0) * 0.55); }
+  gl.uniform4fv(U.uCa, caP);
   const heating = t.T < t.set - 0.15 && t.lvl > 0.62 && !(S.elec && S.elec.bal <= 0);
   if (st.eqTx) { gl.activeTexture(gl.TEXTURE10); gl.bindTexture(gl.TEXTURE_2D, st.eqTx); }
+  if (st.aa == null) st.aa = gl.getParameter(gl.SAMPLES) > 1;   // 1回だけ（毎コマたずねると GPU を待つことがある）
+  const aaMain = st.aa, backA = (pov !== 3 && eye[2] < G.d) ? 1 : clamp((G.d + 4 - eye[2]) / 30, 0, 1);
+  // 動かない物（砂利・流木・石・器具・部屋・サンゴ・水草）を、このカメラで描く。画面の絵にも、ガラスのうつりこみの絵（まわり6枚）にも
+  const world = (cam, eye, pxu, aa, RM, main) => {
+  gl.useProgram(so.p); gl.uniformMatrix4fv(U.uVP, false, cam.VP); gl.uniform3fv(U.uCam, eye); gl.disable(gl.BLEND);
   for (const s of st.S) {
     gl.uniform1i(U.uK, s.k); gl.uniform4f(U.uBox, G.w, G.d, G.yW, s.sway ? 3 : s.box ? 1 : 0);
     gl.uniform3fv(U.uCol, s.lamp ? (uvOn(t) ? [0.68, 0.45, 1.0] : lcRgb.map((v, k) => (0.38 + light * 0.62 * v) * (light > 0.05 ? 1 : room[k]))) : (s.heat && s.k === 9) ? (heating ? [1.0, 0.42, 0.14] : [0.24, 0.08, 0.06]) : s.col);
@@ -19626,8 +19973,6 @@ function frame(ts, dt) {
     gl.disable(gl.BLEND); gl.depthMask(true);
   }
   if (RM) calls += rmDraw(gl, st, RE, cam, eye);
-  if (st.aa == null) st.aa = gl.getParameter(gl.SAMPLES) > 1;   // 1回だけ（毎コマたずねると GPU を待つことがある）
-  const aa = st.aa;
   // 1c) 実写サンゴ・イソギンチャク＆淡水の羽状モス（Y軸ビルボード・奥行きも書く。ふちは「その点を何割おおうか」でなめらかに）
   if (st.cardMesh && ((st.coralTx && st.coralCards && st.coralCards.length) || (st.mossTx && st.mossCards && st.mossCards.length))) {
     gl.useProgram(so.p); gl.uniform4f(U.uBox, G.w, G.d, G.yW, 0); gl.uniform1f(U.uMs, aa ? 1 : 0); if (aa) { gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE); gl.colorMask(true, true, true, !RM); }
@@ -19660,15 +20005,11 @@ function frame(ts, dt) {
   }
   if (typeof an3draw360 === 'function') calls += an3draw360(gl, t, cam.VP, eye, fog, d => pxu / Math.max(1, d), light);   // イソギンチャク
   // 2) 水草（すきとおるふちは「その点を何割おおうか」にして、奥行きもいっしょに書く）
-  { const gp = st.plant, PU = gp.U; gl.useProgram(gp.p); gl.uniformMatrix4fv(PU.uVP, false, cam.VP); gl.uniform3f(PU.uCam, eye[0], eye[1], -eye[2]); gl.uniform4fv(PU.uFog, fog); gl.uniform4fv(PU.uFd, FP);
+  { const gp = st.plant, PU = gp.U; gl.useProgram(gp.p); gl.uniformMatrix4fv(PU.uVP, false, cam.VP); gl.uniform3f(PU.uCam, eye[0], eye[1], -eye[2]); gl.uniform4fv(PU.uFog, fog); gl.uniform4fv(PU.uFd, FP); if (PU.uSeg) { const q = main && ext ? ext.seg : null; gl.uniform4f(PU.uSeg, q ? q[0] : 0, q ? q[1] : 0, q ? -q[2] : 0, q ? q[3] : 0); }
     gl.uniform4f(PU.uW, P3.T || 0, 0, 0, 0); gl.uniform4f(PU.uG, 0, 0, 1, 1e6); gl.uniform2f(PU.uBx, G.w, G.d); gl.uniform4f(PU.uQ, 0, 0, 0, G.yW - 0.12); gl.uniform3f(PU.uS, 0, 0, 0); gl.uniform1f(PU.uPm, aa ? 0 : 1);
     if (PU.uFg) gl.uniform4f(PU.uFg, 0, 0, 0, 0);
-    let caP = [0, 0, 0, 0];
-    if (PU.uCs && caus) {
-      gl.uniform1i(PU.uCs, 7); gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D_ARRAY, caus);
-      const cp0 = (ts / 1000 / 3.2) % 1 * CAUS.count, ci0 = Math.floor(cp0);
-      caP = [ci0 % CAUS.count, (ci0 + 1) % CAUS.count, cp0 - ci0, light * 0.85 * (1 - (t.cloud || 0) * 0.55)]; gl.uniform4f(PU.uCa, caP[0], caP[1], caP[2], caP[3]);
-    } else if (PU.uCa) gl.uniform4f(PU.uCa, 0, 0, 0, 0);
+    if (PU.uCs && caus) { gl.uniform1i(PU.uCs, 7); gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D_ARRAY, caus); }
+    if (PU.uCa) gl.uniform4fv(PU.uCa, caP);
     gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, st.leafTx);
     if (aa) gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE); else { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); }
     const alg = clamp(((t.alg.film || 0) + (t.alg.diatom || 0) * 0.6) / 140, 0, 0.6), zero = new Float32Array(256);
@@ -19685,25 +20026,16 @@ function frame(ts, dt) {
     }
     gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE); }
   gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-  // 3) 遠いほうのガラス・バックスクリーン・（下から見るときの）水面（スネルの窓用に直前の背景をキャプチャ）
-  const isOut = p => p.out(eye), backA = (pov !== 3 && eye[2] < G.d) ? 1 : clamp((G.d + 4 - eye[2]) / 30, 0, 1);
-  const drawPane = p => {
+  };
+  const IN = ext ? st.inner : null;   // 水の中のカメラでは、ガラス・水面・バックスクリーンは専用のシェーダー（INNER_FS）で
+  const drawPane = (p, U) => {
     gl.uniform1i(U.uK, p.k); gl.uniform4f(U.uPane, p.wh[0], p.wh[1], p.back ? (p.glow || 0) : (p.edge || 0), p.back && st.backTx ? 1 : 0); gl.uniform4f(U.uBox, G.w, G.d, G.yW, p.surf ? 2 : 0);
     if (p.back) { if (st.backTx) { gl.activeTexture(gl.TEXTURE11); gl.bindTexture(gl.TEXTURE_2D, st.backTx); } gl.uniform3fv(U.uCol, p.top); gl.uniform3fv(U.uCol2, p.bot); gl.uniform1f(U.uA, backA); } else gl.uniform1f(U.uA, p.lid ? 0.7 : 1);
     gl.bindVertexArray(p.vao); gl.drawElements(gl.TRIANGLES, p.n, gl.UNSIGNED_INT, 0); calls++;
   };
-  gl.useProgram(so.p); gl.depthMask(false);
-  const far = st.panes.filter(p => !isOut(p) && !p.lid), near = st.panes.filter(p => isOut(p) || p.lid);
-  far.sort((a, b) => (b.back ? 1 : 0) - (a.back ? 1 : 0) || (a.surf ? 1 : 0) - (b.surf ? 1 : 0));
-  let refrDoneFar = false;
-  for (const p of far) {
-    if (p.back && backA <= 0.01) continue;
-    if ((p.surf || (ext && !p.back)) && !refrDoneFar) { refrDoneFar = true; captureRefr(gl, st, W, H, U); }
-    if (p.back || ext) gl.depthMask(true); drawPane(p); gl.depthMask(false);
-  }
-  gl.depthMask(true);
-  // 3b) 生成AIの半透明ガラス器具
-  if (st.eqTx && st.eqGlass && st.eqGlass.length) {
+  // 半透明のガラスの器具（ヒーター・温度計・リリィパイプ・ライト）
+  const glassGear = () => {
+    if (!(st.eqTx && st.eqGlass && st.eqGlass.length)) return;
     gl.useProgram(so.p); gl.depthMask(false); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.activeTexture(gl.TEXTURE10); gl.bindTexture(gl.TEXTURE_2D, st.eqTx);
     for (const s of st.eqGlass) {
@@ -19713,21 +20045,50 @@ function frame(ts, dt) {
       gl.bindVertexArray(s.vao); gl.drawElements(gl.TRIANGLES, s.n, gl.UNSIGNED_INT, 0); calls++;
     }
     gl.depthMask(true);
+  };
+  // 0) 水の中のカメラ：ガラスのななめのところ（全反射の鏡）にうつる水槽の中。まわり6枚の絵にしておき、場面・ライトが変わったときだけ描き直す
+  if (inW) tankCube(gl, st, [caus ? 1 : 0, Math.round(light * 16), uv ? 1 : 0, Math.round((t.cloud || 0) * 16), Math.round((t.alg.green || 0) * 16), Math.round((t.tannin || 0) * 8), typeof lightColOf === 'function' ? lightColOf(t) : 0].join(), C => {
+    world(C, C.eye, st.tk.n / 2, false, null); gl.useProgram(so.p); gl.disable(gl.BLEND); for (const p of st.panes) if (p.back) drawPane(p, U); glassGear();
+  });
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H); gl.disable(gl.SCISSOR_TEST);
+  if (ext) gl.clearColor(fog[0], fog[1], fog[2], inW ? 0 : 1); else gl.clearColor(wall[0] * 0.3, wall[1] * 0.3, wall[2] * 0.3, 1); gl.depthMask(true); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE);
+  if (IN) {
+    const I = IN.U, f1 = (k, v) => { if (I[k]) gl.uniform1f(I[k], v); }, f3 = (k, v) => { if (I[k]) gl.uniform3fv(I[k], v); }, f4 = (k, v) => { if (I[k]) gl.uniform4fv(I[k], v); }, T = st.tk, tk = inW && T && T.on, B = outK > 0 ? OUT.rm.box : null;
+    gl.useProgram(IN.p); gl.uniformMatrix4fv(I.uVP, false, cam.VP); f3('uCam', eye); f4('uFog', fog); f4('uFd', FD); f3('uWt', wt); f3('uLCol', lcRgb); f1('uT', (ts % 3600000) / 1000); f1('uA', 1); f1('uLit', light); f1('uUv', uv ? 1 : 0); f1('uHasRefr', 0); if (I.uRefrRes) gl.uniform2f(I.uRefrRes, W, H);
+    f4('uOut', st.flowBub && st.flowBub.k === 'fall' ? [st.flowBub.x, st.flowBub.z, (st.flowBub.W || 5.8) * 0.5, 1] : [0, 0, 1, 0]); f4('uRip', rip); if (I.uNrip) gl.uniform1i(I.uNrip, nr); f4('uCa', caP);
+    bindCube(gl, 21, B ? OUT.cube.tx : null); bindCube(gl, 22, tk ? T.a.tx : null); if (tk) f4('uCd', [T.c[0], T.c[1], T.c[2], T.fy]); if (B) { f3('uRa', [B.X0, B.FY, B.Z0]); f3('uRb', [B.X1, B.CY, B.Z1]); f3('uCc', OUT.c); }
+    const lm = clamp((lightMul[0] + lightMul[1] + lightMul[2]) / 3, 0.45, 1);   // あとで水槽の中をまとめて暗くするぶん、外は明るいまま
+    f4('uCk', [outK, tk ? 1 : 0, 0.92 / lm, inW && caus ? light * (1 - (t.cloud || 0) * 0.5) * (uv ? 0.12 : 0.40) : 0]);
   }
+  world(cam, eye, pxu, aaMain, RM, true); const aa = aaMain;
+  // 3) 遠いほうのガラス・バックスクリーン・（下から見るときの）水面（スネルの窓用に直前の背景をキャプチャ）
+  const isOut = p => p.out(eye);
+  const PG = IN || so, PV = PG.U; gl.useProgram(PG.p); gl.depthMask(false);
+  const far = st.panes.filter(p => !isOut(p) && !p.lid), near = st.panes.filter(p => isOut(p) || p.lid);
+  far.sort((a, b) => (b.back ? 1 : 0) - (a.back ? 1 : 0) || (a.surf ? 1 : 0) - (b.surf ? 1 : 0));
+  let refrDoneFar = false;
+  for (const p of far) {
+    if (p.back && backA <= 0.01) continue;
+    if ((p.surf || (ext && !p.back)) && !refrDoneFar) { refrDoneFar = true; captureRefr(gl, st, W, H, PV); }
+    if (p.back || ext) gl.depthMask(true); drawPane(p, PV); gl.depthMask(false);
+  }
+  gl.depthMask(true);
+  glassGear();   // 3b) 半透明のガラスの器具
   // 4) 魚・エビ・貝（奥から）。泡とえさは、そのあいだに
   const list = [], all = sceneFish(t);
-  const hideFol = V360.cam.pov === 1 ? V360.cam.fol : null;
+  const hideFol = V360.cam.pov === 1 ? V360.cam.fol : ext && ext.hide != null ? ext.hide : null;
   for (const f of all) {
     if (f.dead && f.dead.out) continue;
-    if (hideFol != null && f.id === hideFol || MI3.hide === f.id) continue;
-    const A = ANIM.get(f.id); if (!A || !Number.isFinite(A.x + A.y + A.z)) continue;
+    const fpv = MI3.hide === f.id, A = ANIM.get(f.id); if (hideFol != null && f.id === hideFol || fpv && !(ADV.fp && f.sp === 'micro' && A && A.ride != null && A.rk > 0.7 && Math.abs(angDiff(ADV.yaw, A.yaw)) < 0.9)) continue;   // 目線のカメラの人は描かない（魚に乗っているときだけ、手とひざ）
+    if (!A || !Number.isFinite(A.x + A.y + A.z)) continue;
     const d = Math.hypot(A.x - eye[0], A.y - eye[1], A.z - eye[2]), pxcm = pxu / Math.max(1, d), crit = SPECIES[f.sp].crit;
     if (f.L * pxcm < 1.2 || (ext && fogA(d) > 0.93)) continue;
     // 画面の外の魚は描かない
     const cx = X3.dot(cam.s, X3.sub([A.x, A.y, A.z], eye)), cy = X3.dot(cam.u, X3.sub([A.x, A.y, A.z], eye)), cz = X3.dot(cam.f, X3.sub([A.x, A.y, A.z], eye)), mg = f.L * 1.2;
     if (cz < -mg || Math.abs(cx) - mg > cz / cam.fx || Math.abs(cy) - mg > cz / cam.fy) continue;
     if (ext && crit && f.L * pxcm < 9) continue;
-    if (crit === 'human') { list.push({ k: 'mi', f, A, d, pxcm }); continue; }
+    if (crit === 'human') { list.push({ k: 'mi', f, A, d, pxcm, fp: fpv }); continue; }
     if (crit === 'snail') list.push({ k: 'sn', f, A, d, pxcm });
     else if (crit === 'shrimp') list.push({ k: 'sh', f, A, d, pxcm });
     else { if (typeof F3P !== 'undefined' && F3P.wait(f) === 1) continue; if (!Number.isFinite(A.yaw)) continue; const TT = f3texFor(f, f.L * pxcm, false); if (!TT) continue; list.push({ k: 'f', f, A, T: TT, d, pxcm }); }
@@ -19812,7 +20173,7 @@ function frame(ts, dt) {
       s3drawOne(gl, SU, { f: c.f, A: c.A, P, look, opt: {} }, E, X3.dot(P.Sd, E) < 0 ? 1 : 0, c.f.L * c.pxcm); calls += 20;
     } else if (c.k === 'mi') {
       if (!miH) continue; if (cur !== 'mi') { gl.useProgram(miH.pr); gl.bindVertexArray(miH.vao); cur = 'mi'; } gl.disable(gl.BLEND);
-      mi3drawOne(gl, miH, mi3pose(c.f, c.A, {}), mi3col(c.f), cam.VP, [eye[0], eye[1], eye[2], 1], null, miFog(c.A, c.d), c.f.L * c.pxcm, { ca: 0.5 * light, beam: dark > 0.25 }); calls += 8;
+      mi3drawOne(gl, miH, mi3pose(c.f, c.A, {}), mi3col(c.f), cam.VP, [eye[0], eye[1], eye[2], 1], null, miFog(c.A, c.d), c.f.L * c.pxcm, { ca: 0.5 * light, beam: dark > 0.25, fp: c.fp }); calls += 8;
     } else {
       const H = st.snail; if (cur !== 'sn') { gl.useProgram(H.pr); gl.bindVertexArray(H.vao); cur = 'sn'; }
       const P = sn3pose(c.f, c.A, {}); sn3drawOne(gl, H, P, sn3col(c.f, critLook(c.f)), cam.VP, [eye[0], eye[1], eye[2], 1], [1, 1, 1], [fog[0] * fogY(c.A.y), fog[1] * fogY(c.A.y), fog[2] * fogY(c.A.y), fogA(c.d)], c.f.L * c.pxcm < 40); calls += 5;
@@ -19831,7 +20192,7 @@ function frame(ts, dt) {
   const needRefrNear = (st.eqFlow && st.eqFlow.length) || near.some(p => p.surf);
   if (needRefrNear) captureRefr(gl, st, W, H, U);
   near.sort((a, b) => (a.surf ? -1 : b.surf ? 1 : Math.hypot(...X3.sub(b.c, eye)) - Math.hypot(...X3.sub(a.c, eye))));
-  for (const p of near) if (p.surf) drawPane(p);
+  for (const p of near) if (p.surf) drawPane(p, U);
   if (st.eqFlow && st.eqFlow.length) {
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
     for (const s of st.eqFlow) {
@@ -19841,7 +20202,7 @@ function frame(ts, dt) {
       gl.bindVertexArray(s.vao); gl.drawElements(gl.TRIANGLES, s.n, gl.UNSIGNED_INT, 0); calls++;
     }
   }
-  for (const p of near) if (!p.surf && !(ext && p.lid) && (!p.back || backA > 0.01)) drawPane(p);
+  for (const p of near) if (!p.surf && !(ext && p.lid) && (!p.back || backA > 0.01)) drawPane(p, U);
   // 6) にごり・薬の色・明るさ：水槽の箱の、こちらを向いた面だけ（どの点も1回だけ重なる）
   const inTank = eye[0] > 0 && eye[0] < G.w && eye[1] > 0 && eye[1] < G.yW && eye[2] > 0 && eye[2] < G.d;
   gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(false); gl.enable(gl.CULL_FACE); gl.cullFace(inTank ? gl.FRONT : gl.BACK); gl.frontFace(gl.CCW); if (inTank) gl.disable(gl.DEPTH_TEST);   // 水中では裏向き面で1回おおう
@@ -19854,6 +20215,7 @@ function frame(ts, dt) {
   if (t.tannin > 0.05) tint([180 / 255, 120 / 255, 40 / 255], t.tannin * 0.12);
   if (lightMul.some(v => v < 0.999)) { gl.blendFunc(gl.DST_COLOR, gl.ZERO); gl.uniform3fv(U.uCol, lightMul); gl.drawElements(gl.TRIANGLES, st.box.n, gl.UNSIGNED_INT, 0); calls++; }
   gl.disable(gl.CULL_FACE); gl.frontFace(gl.CCW); gl.enable(gl.DEPTH_TEST); gl.depthMask(true);
+  if (inW) { gl.colorMask(false, false, false, true); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); gl.colorMask(true, true, true, true); }   // 画面の絵は、どこもすきとおらない
   restore(gl);
   // 画面へ
   cg.setTransform(1, 0, 0, 1, 0, 0); cg.imageSmoothingEnabled = true; cg.imageSmoothingQuality = 'high';
@@ -19883,7 +20245,7 @@ window.v360frame = function (ts, dt) {
   }
 };
 window.v360reset = function () { V360.st = null; GRT.clear(); GRJ = null; };
-V360.ui = v360ui; V360.gravelTile = gravelTile;   // 確かめ用   // GPU が落ちたとき（dropPictures）。GL ごとなくなるので、消さずに作り直すだけ
+V360.ui = v360ui; V360.gravelTile = gravelTile; V360.outI = () => OUT;   // 確かめ用   // GPU が落ちたとき（dropPictures）。GL ごとなくなるので、消さずに作り直すだけ
 window.v360set = function (on) {
   if (on) {
     if (typeof LIVE !== 'undefined' && LIVE.ready) return;
@@ -19897,6 +20259,7 @@ window.v360set = function (on) {
   } else {
     V360.on = false; V360.cam.fol = null; V360.cam.pov = 3; V360.cam.povInit = false;
     if (V360.st) { free(V360.st); V360.st = null; }
+    if (OUT) { if (OUT.gl === F3.gl) free(OUT); OUT = null; }   // 外の部屋の絵（パソコンで約25MB・スマホで約12MB）も手ばなす
     if (F3.gl && !F3.gl.isContextLost()) restore(F3.gl);
     F3.cellFrame = -1; if (typeof SN3 !== 'undefined') SN3.cellFrame = -1;
     if (F3.cv && (F3.cv.width > 1024 || F3.cv.height > 768)) { F3.cv.width = 1024; F3.cv.height = 768; }   // 今の絵の魚の1枚にもどす（大きいままにしない）
@@ -19919,7 +20282,8 @@ window.v360prep = function (only) {
   try {
     if (!f3init()) return false;
     const t = S.tank, st = V360.st; if (st && st.gl === F3.gl && st.t === t && st.key === keyOf(t)) return true;
-    V360.only = !!only; let r; try { r = build(t); } finally { V360.only = false; } if (r === 'wait') return false; if (r === 'ready') return r;
+    V360.only = !!only; let r; try { r = build(t); } finally { V360.only = false; restore(F3.gl); }   // もどさないと、用意のあいだ、ふつうの画面の魚がちがうシェーダーで描かれる
+    if (r === 'wait') return false; if (r === 'ready') return r;
     if (st) free(st); V360.st = r; return true;
   } catch (e) { console.error('水の中のカメラの用意', e); restore(F3.gl); if (++V360.fail >= 3) v360ext(false); return false; }
 };
@@ -20286,7 +20650,7 @@ function applyAutoLayout(style, reroll) {
 // ============================================================================
 // game.html：セーブ・時計・天気・画面・手入れ・お店・魚の一覧・図鑑・設定・コイン連携・起動
 // ============================================================================
-const GAME_VERSION = 'v0.29.3';
+const GAME_VERSION = 'v0.29.4';
 const GAME_TITLE = 'おてんきアクアリウム';
 const SAVE_KEY = 'aqua_save';
 const ID_KEY = 'aqua_id';
@@ -23010,42 +23374,97 @@ function movieOverlay(g, info, s, pov, hero, tm) {
 // 🤿 ちびダイバーが主役の動画（2026-12-25、「ちびダイバーが水槽に入っているなら、SNS の投稿で今日の主役に選べるように」と言われて）
 //   全体（泳いでいる）→ 寄る（手をふる）→ 魚に乗りに行く。3人称はふつうの絵、1・2人称は水槽の中のカメラ（冒険モードの advCam・V360.cam.ext）
 // ---------------------------------------------------------------------------
-const MVD = { at: 0, sd: 1, V: [0, 0], s: 0, wp: 0, lk: 0 };
+const MVD = { at: 0, sd: 1, V: [0, 0], s: 0, wp: 0, lk: null, lt: 0, pq: null, up: 0, ty: null, rs: 0, fv: 60 };
 // 撮りはじめの場所：手前の、前に物がない所。乗りに行く魚の近く
+// 目線の動画で、乗りに行く魚を見る遠さ：魚ぜんぶが画面に入るくらい（2026-12-26、「もう少し引きの絵に」と言われて。前は魚が画面からはみ出していた）
+const mvDvFar = m => Math.min(m.L * 1.45 + 3, G.w * 0.46, Math.hypot(G.w * 0.4, G.d * 0.7));
 function mvDvPlace(info, pov) {
   const f = info.star, t = info.t, L = SCENE_LAYOUT; if (!G || !L || L.t !== t) return false; const A = animFor(f, G), Q = info.ride && ANIM.get(info.ride.id), zz = pov < 3 ? [0.30, 0.5] : [0.12, 0.3];
-  let b = null, bs = -1e9; for (let i = 0; i < 60; i++) {
-    const x = mi3rnd(G.w * 0.2, G.w * 0.8), z = clamp(G.d * mi3rnd(...zz), 2.2, G.d - 2), y = lerp(G.subAt(x, z), G.yW, mi3rnd(0.42, 0.72)), q = mi3near(L, x, y, z, 3); let s = -Math.abs(x - G.w / 2) / G.w * 4 - (q ? 6 : 0);
-    if (Q) s -= Math.abs(Math.hypot(Q.x - x, Q.y - y, Q.z - z) - info.ride.L * 0.5 - 8) * 0.5;
+  let b = null, bs = -1e9; for (let i = 0; i < (pov === 1 ? 160 : 60); i++) {
+    const x = mi3rnd(G.w * (pov === 1 ? 0.08 : 0.2), G.w * (pov === 1 ? 0.92 : 0.8)), z = clamp(G.d * mi3rnd(...(pov === 1 ? [0.1, 0.9] : zz)), 2.2, G.d - 2), y = pov === 1 && Q ? clamp(Q.y + mi3back(info.ride).h + 1.2, G.subAt(x, z) + 3, G.yW - 1.5) : lerp(G.subAt(x, z), G.yW, mi3rnd(0.42, 0.72)), q = mi3near(L, x, y, z, 3); let s = -Math.abs(x - G.w / 2) / G.w * 4 - (q ? 6 : 0);
+    if (Q) s -= Math.abs(Math.hypot(Q.x - x, Q.y - y, Q.z - z) - (pov === 1 ? mvDvFar(info.ride) : info.ride.L * 0.5 + 8)) * 0.5;
+    if (pov === 1 && Q) { s += 3 * Math.abs(Math.sin(Q.yaw - Math.atan2(Q.z - z, Q.x - x))); for (let k = 1; k < 5; k++) if (mi3near(L, lerp(x, Q.x, k / 5), lerp(y, Q.y, k / 5), lerp(z, Q.z, k / 5), 1.2)) s -= 3; } else   // 目線：魚が横から見えて、あいだに石や流木のない所
     for (let k = 1; k < 5; k++) if (mi3near(L, x, y, z * k / 5, 1.6)) s -= 3; if (s > bs) { bs = s; b = [x, y, z]; }
   }
-  if (A.ride != null) A.ride = null; [A.x, A.y, A.z] = b; A.V = [0, 0, 0]; A.q = null; MVD.at = 0; MVD.sd = A.x < G.w / 2 ? 1 : -1; MVD.V = [0, 0]; MVD.wp = 0; MVD.lk = 0; MI3.steer = null; A.yaw = MVD.sd > 0 ? 0 : Math.PI; A.an = 'hover'; A.br = { k: 'explore', T: 1e9, st: 0, stk: 0, p: b }; return true;
+  if (A.ride != null) A.ride = null; [A.x, A.y, A.z] = b; A.V = [0, 0, 0]; A.q = null; MVD.at = 0; MVD.sd = A.x < G.w / 2 ? 1 : -1; MVD.V = [0, 0]; MVD.wp = 0; MVD.lk = null; MVD.lt = 0; MVD.pq = null; MVD.up = 0; MVD.ty = null; MI3.steer = null; A.yaw = MVD.sd > 0 ? 0 : Math.PI; A.an = 'hover'; A.br = { k: 'explore', T: 1e9, st: 0, stk: 0, p: b }; return true;
 }
 // 場面ごとの動き（時間がきたら1回だけ）。そのあいだの動きは、いつもの mi3ai（micro3d.html）
 function mvDvPlay(info, s, tm, pov) {
   const f = info.star, t = info.t, A = ANIM.get(f.id), L = SCENE_LAYOUT; if (!A || !G || !L) return; const go = (k, o) => { A.ride = null; A.br = Object.assign({ k, T: 1e9, st: 0, stk: 0, id: null, face: null }, o); }, tr = pov === 1 ? tm.a + 0.2 : Math.max(tm.a + 1.6, tm.b - 2.2);
-  if (MVD.at === 0) { MVD.at = 1; if (pov === 1 && info.ride) go('watch', { id: info.ride.id }); else { const x = clamp(A.x + MVD.sd * 7, 3, G.w - 3); go('explore', { p: [x, clamp(A.y + 1, G.subAt(x, A.z) + 2.5, G.yW - 2.5), A.z] }); } }
+  if (MVD.at === 0) { MVD.at = 1; if (pov === 1 && info.ride) go('watch', { id: info.ride.id, far: mvDvFar(info.ride) }); else { const x = clamp(A.x + MVD.sd * 7, 3, G.w - 3); go('explore', { p: [x, clamp(A.y + 1, G.subAt(x, A.z) + 2.5, G.yW - 2.5), A.z] }); } }
   if (MVD.at === 1 && s >= tm.a - 0.7) { MVD.at = 2; if (pov === 3) go('wave', { T: 12, p: [A.x + MVD.sd * 1.5, A.y, Math.max(2.2, A.z - 3)] }); else if (pov === 2) go('wave', { st: 1, T: Math.min(6, tr - s + 1), p: [A.x, A.y, A.z], face: A.yaw }); }
-  if (MVD.at === 2 && s >= tr) { MVD.at = 3; if (info.ride) go('ride', { T: 14, v: 14, id: info.ride.id }); else go('explore', { T: 9, p: mi3spot(t, f, A, G, L, 0.3, 0.8) }); }
+  if (MVD.at === 2 && s >= tr) { MVD.at = 3; if (info.ride) go('ride', { T: 14, v: 14, id: info.ride.id, must: 1 }); else go('explore', { T: 9, p: mi3spot(t, f, A, G, L, 0.3, 0.8) }); }
   if (MVD.at === 3 && info.ride && A.ride === info.ride.id) { MVD.at = 4; if (A.br) A.br.T = Math.max(A.br.T, 16); if (pov === 3 && s < tm.b + 0.7) info.star2Lines = [`${SPECIES[info.ride.sp].name.replace('（オス）', '')}に ライドオン！`].concat(info.star2Lines ? info.ride.name ? [info.star2Lines[0].replace('なかま紹介：', '')] : info.star2Lines.slice(1, 2) : []); }
   // 乗っているあいだ：魚といっしょに、水槽の右と左を行き来する（前から見ると横向き・目線では水槽の中が見える）
-  const m = A.ride != null ? t.fish.find(q => q.id === A.ride) : null, Q = m && ANIM.get(m.id);
-  if (Q) { const ed = Math.min(G.w * 0.3, m.L * 0.9 + 4); if (!MVD.wp) MVD.wp = Q.x < G.w / 2 ? 1 : -1; if (MVD.wp > 0 ? Q.x > G.w - ed : Q.x < ed) MVD.wp *= -1; const d = [(MVD.wp > 0 ? G.w : 0) - Q.x, (lerp(G.subAt(Q.x, Q.z), G.yW, 0.52) - Q.y) * 0.8, (G.d * 0.45 - Q.z) * 0.9], l = Math.hypot(...d) || 1; MI3.steer = { id: m.id, d: d.map(v => v / l), k: 0.7 }; } else MI3.steer = null;
+  mvSteer(t, A.ride != null ? t.fish.find(q => q.id === A.ride) : null, s, pov === 1, pov === 1 ? lerp(0.42, 0.85, clamp((G.w - 30) / 30, 0, 1)) : 0.7);
 }
-// 目線のとき：前のほうにいる いちばん近い魚・石のほうを見る（向きからのずれ。±40°まで）
-function mvDvSee(t, A, L, rd) {
-  let b = 0, bs = 0; const see = (x, z, r, w) => { const dx = x - A.x, dz = z - A.z, d = Math.hypot(dx, dz), a = angDiff(Math.atan2(dz, dx), A.yaw); if (d < 5 + r || Math.abs(a) > 1.25) return; const s = w * r / (d + 8) * (1.4 - Math.abs(a)); if (s > bs) { bs = s; b = a; } };
-  for (const m of t.fish) { const Q = m !== rd && !m.dead && !SPECIES[m.sp].crit && ANIM.get(m.id); if (Q) see(Q.x, Q.z, m.L * 0.5, 1); } for (const R of L.rocks) see(R.x, R.z, R.w * 0.5, 0.6); return clamp(b, -0.7, 0.7);
+function mvSteer(t, m, s, fp, k) {
+  const Q = m && ANIM.get(m.id);
+  if (Q) {
+    const cy = Math.cos(Q.yaw), ed = Math.min(G.w * (fp ? 0.36 : 0.3), m.L * 0.9 + (fp ? 8 : 4)); if (!MVD.wp) MVD.wp = Math.abs(cy) > 0.3 ? (cy > 0 ? (Q.x < G.w * 0.6 ? 1 : -1) : Q.x > G.w * 0.4 ? -1 : 1) : Q.x < G.w / 2 ? 1 : -1;   // はじめは、いま向いているほうへ（いきなり回らない）
+    const q = MVD.pq; if (!q || s < q[0]) MVD.pq = [s, Q.x, Q.y, Q.z]; else if (s - q[0] > 0.9) { if (Math.hypot(Q.x - q[1], Q.y - q[2], Q.z - q[3]) < 1.5) { MVD.wp *= -1; MVD.up = MVD.up > 0 ? -0.12 : 0.16; } MVD.pq = [s, Q.x, Q.y, Q.z]; }   // 流木や石の前で進めなくなったら、ちがう高さで反対へ
+    if (MVD.wp > 0 ? Q.x > G.w - ed : Q.x < ed) MVD.wp *= -1; let d = [(MVD.wp > 0 ? G.w : 0) - Q.x, (lerp(G.subAt(Q.x, Q.z), G.yW, 0.52 + MVD.up) - Q.y) * 0.8, (G.d * (fp ? 0.36 : 0.45) - Q.z) * 0.9];
+    const e = angDiff(Math.atan2(d[2], d[0]), Q.yaw); if (Math.abs(e) > 1.8) { const v = Q.yaw + (Math.sin(Q.yaw + 1.5708) * (Q.z < G.d * 0.5 ? 1 : -1) > 0 ? 1 : -1) * 1.8, r = Math.hypot(d[0], d[2]); d = [Math.cos(v) * r, d[1], Math.sin(v) * r]; }   // まうしろへ：右か左か迷って まっすぐ進みつづけないように、広いほうを回る
+    const l = Math.hypot(...d) || 1; MI3.steer = { id: m.id, d: d.map(v => v / l), k };
+  } else MI3.steer = null;
+}
+// 目線のとき、どちらを見るか：魚（大きく見える魚・乗りに行く魚）・石・サンゴ・水草がよく見える向き。乗っているあいだは、魚の頭がだいたい見えるように
+//   （2026-12-26。水槽の外が見えるようになって、前の「体の向きから±40°」では、魚のいない外の部屋ばかり映っていた）。返すのは [横の向き, 上下]
+function mvDvSee(info, A, L, rd, e, y0, own) {   // own：魚が主役の目線（まわり全部から。泳ぐ向きに近いほうを少しひいき）
+  const t = info.t, W = [], add = (x, y, z, w, big) => { const dx = x - e[0], dz = z - e[2], d = Math.hypot(dx, dz); if (d > 0.8) W.push([Math.atan2(dz, dx), Math.min(1, big / (d + 3)) * w, Math.atan2(y - e[1], d), w > 0.6]); };
+  for (const m of t.fish) { const Q = m !== rd && !m.dead && !SPECIES[m.sp].crit && ANIM.get(m.id); if (Q) add(Q.x, Q.y, Q.z, MVD.at === 3 && m === info.ride ? 3 : 1, m.L); }
+  for (const R of L.rocks) add(R.x, e[1], R.z, 0.3, R.w); for (const o of L.corals || []) { const b = coralBox(t, o.it); add(b.bx, e[1], b.bz, 0.35, b.rx * 2); } for (const q of t.plants) add(q.x * G.w, e[1], q.z * G.d, 0.3, 7);
+  const Q0 = !own && !rd && MVD.at < 3 && info.ride && ANIM.get(info.ride.id); if (Q0) { const dx = Q0.x - e[0], dz = Q0.z - e[2]; return [Math.atan2(dz, dx), clamp(Math.atan2(Q0.y - e[1], Math.max(1, Math.hypot(dx, dz))) * 0.9, -0.5, 0.4)]; }   // はじめの場面：これから乗る魚を まん中に
+  const B = rd && ANIM.get(rd.id), ny = B ? B.yaw : 0, val = y => {
+    let v = own ? -0.10 * Math.abs(angDiff(y, ny)) : 0; for (const q of W) v += q[1] * Math.max(0, 1 - Math.abs(angDiff(q[0], y)) / 0.55); const c = Math.cos(y), z = Math.sin(y), ex = (c > 0 ? G.w - e[0] : e[0]) / Math.max(1e-3, Math.abs(c)), ez = (z > 0 ? G.d - e[2] : e[2]) / Math.max(1e-3, Math.abs(z));
+    v -= z > 0 && ez < ex ? 0.25 * (1 - Math.min(1, ez / 14)) : 0.12 + 0.5 * (1 - Math.min(1, Math.min(ex, ez) / 40)); if (y0 != null) v -= 0.16 * Math.abs(angDiff(y, y0)); return v;
+  };
+  let b = null, bs = -1e9; for (let i = 0; i < 32; i++) { const y = B && !own ? ny + (i - 15.5) / 15.5 * 0.13 : i / 32 * 6.2832, v = val(y); if (v > bs) { bs = v; b = y; } }
+  if (MVD.lk && Math.abs(angDiff(MVD.lk[0], b)) > 0.05 && (!B || own || Math.abs(angDiff(MVD.lk[0], ny)) < 0.15) && val(MVD.lk[0]) > bs - 0.12) b = MVD.lk[0];   // 少しだけよい向きには、ふらふら変えない
+  if (B && !own && A.an !== 'tow') return [b, clamp(-0.61 - 0.15 * Math.cos((MVD.s - MVD.rs) * 0.8) + (B.pitch || 0) * 0.4, -0.86, -0.40)];   // またがっているとき：乗ってすぐは自分の手と魚の頭、それから少し前を見て、また手もとを見る
+  if (B && !own) { const a = rd.L * 0.42, x = B.x + Math.cos(ny) * a - e[0], z = B.z + Math.sin(ny) * a - e[2]; return [b, clamp(Math.atan2(B.y + Math.sin(B.pitch || 0) * a - e[1], Math.max(1, Math.hypot(x, z))) + 0.16, -0.50, -0.02)]; }
+  let u = 0, w = 0; for (const q of W) if (q[3]) { const k = q[1] * Math.max(0, 1 - Math.abs(angDiff(q[0], b)) / 0.55); u += q[2] * k; w += k; } return [b, clamp(w > 0.02 ? u / w * 0.75 : -0.06, -0.45, 0.32)];
 }
 // 1・2人称のカメラ：向きを決めて、冒険モードのカメラ（ガラス・飾りをよける）で写す
 function mvDvCam(info, pov, s, dt, first) {
   const f = info.star, t = info.t, A = ANIM.get(f.id), L = SCENE_LAYOUT; if (!A || !G || !L || L.t !== t) return false; const rd = A.ride != null ? t.fish.find(m => m.id === A.ride) || null : null;
-  if (first) Object.assign(ADV, { fp: pov === 1, z: pov === 1 ? 1 : 0.8, dist: 0, of: null, ofT: 0, tg: null, yaw: A.yaw + (pov === 1 ? 0 : 1.6 * MVD.sd), pit: -0.14 });
-  if (pov === 1) MVD.lk += (mvDvSee(t, A, L, rd) - MVD.lk) * (1 - Math.exp(-dt * 1.1));
-  const th = pov === 1 ? MVD.lk : (rd ? 1.35 + 0.5 * Math.sin(s * 0.35) : A.an === 'wave' ? 2.75 : 1.6 + 0.35 * Math.sin(s * 0.5)) * MVD.sd, wp = pov === 1 ? (rd ? -0.24 : clamp(Math.atan2(A.V ? A.V[1] : 0, 3) * 0.6 - 0.05, -0.5, 0.4)) : rd ? -0.13 : -0.10, V = MVD.V, om = pov === 1 ? 2.4 : 1.7, st = (e, v, m) => clamp(v + (om * om * e - 2 * om * v) * dt, -m, m);
-  V[0] = st(angDiff(A.yaw + th, ADV.yaw), V[0], 1.3); V[1] = st(wp - ADV.pit, V[1], 0.5); ADV.yaw += V[0] * dt; ADV.pit = clamp(ADV.pit + V[1] * dt, -1, 0.6);
-  advCam(t, f, A, L, dt, rd); if (pov === 2) V360.cam.ext.tgt[1] -= 1.1;   // 下の字幕にかくれないように、少し上に写す
+  if (first) Object.assign(ADV, { fp: pov === 1, z: pov === 1 ? 1 : 1.7, dist: 0, of: null, ofT: 0, tg: null, yaw: A.yaw + (pov === 1 ? 0 : 1.6 * MVD.sd), pit: -0.14 });
+  if (!rd) MVD.rs = s; if (pov === 1 && (first || !MVD.lk || s >= MVD.lt || !rd !== !MVD.lr)) { const b = mi3basis(A); MVD.lk = mvDvSee(info, A, L, rd, [A.x + b.U[0] * 0.42 * f.L, A.y + b.U[1] * 0.42 * f.L, A.z + b.U[2] * 0.42 * f.L], first ? null : ADV.yaw); MVD.lt = s + 0.2; MVD.lr = !!rd; if (first) { ADV.yaw = MVD.lk[0]; ADV.pit = MVD.lk[1]; } }
+  if (pov === 1) { const y = rd && A.twY; if (rd && MVD.ty != null) { const r = clamp(angDiff(y, MVD.ty), -1.2 * dt, 1.2 * dt) * clamp((A.rk || 0) * 1.4 - 0.4, 0, 1); ADV.yaw += r; MVD.lk[0] += r; } MVD.ty = rd ? y : null; }   // 魚が曲がるときは、乗っている人の目もいっしょに回る
+  const th = pov === 1 ? angDiff(MVD.lk[0], A.yaw) : (rd ? 1.35 + 0.5 * Math.sin(s * 0.35) : A.an === 'wave' ? 2.75 : 1.6 + 0.35 * Math.sin(s * 0.5)) * MVD.sd, wp = pov === 1 ? MVD.lk[1] : rd ? -0.13 : -0.10;
+  mvTurn(A.yaw + th, wp, pov === 1 ? 2.4 : 1.7, dt);
+  advCam(t, f, A, L, dt, rd); if (pov === 2) { V360.cam.ext.tgt[1] -= 1.1; mvLens(rd && ANIM.get(rd.id), rd ? rd.L : 0, 0.75, first ? 0 : dt, V360.cam.ext.fov); }   // 下の字幕にかくれないように、少し上に写す・乗っている魚の全身も入るレンズ
   if (pov === 1 && !rd) CAM_OBS = null; return true;   // 乗りに行く魚が、目線のカメラをよけて にげないように
+}
+// 魚が主役の 1・2人称も、ちびダイバーと同じ「水の中のカメラ」（ガラスの向こうの部屋・水面の鏡・光の筋）で写す（2026-12-26）。
+//   流木やガラスの前で止まったままにならないように、水槽の中をゆっくり行き来させる（底の魚・ガラスにつく魚・稚魚は、そのまま）。
+//   1人称：まわりを見わたして、仲間の魚・石・水草の多いほうを見る（はじめに泳いでいくのも、そちら）。2人称：魚の全身が、画面の横はばの6割くらいに入る遠さとレンズ
+function mvFishCam(info, m, pov, s, dt) {
+  const t = info.t, Q = ANIM.get(m.id), L = SCENE_LAYOUT, sp = SPECIES[m.sp], one = pov === 1; if (!Q || !G || !L || L.t !== t) return false;
+  if (!dt) {
+    Object.assign(MVD, { at: 0, wp: 0, pq: null, up: 0, lk: null, lt: 0, ty: null, V: [0, 0], sd: Math.cos(Q.yaw) >= 0 ? -1 : 1 });   // 2人称は、手前のガラスのほうから（うしろに水草と石が見える）
+    Object.assign(ADV, { fp: one, z: clamp(m.L * 2.3 + 3, 9, 42) / 8.8, dist: 0, of: null, ofT: 0, tg: null, yaw: Q.yaw + (one ? 0 : 1.4 * MVD.sd), pit: one ? 0 : -0.10 });
+  }
+  if (!m.dead && !sp.crit && !sp.bottom && m.L > 1.2) mvSteer(t, m, s, one, one ? 0.5 : 0.4);
+  if (!one) {
+    mvTurn(Q.yaw + (1.35 + 0.45 * Math.sin(s * 0.45)) * MVD.sd, -0.10 + 0.05 * Math.sin(s * 0.31), 1.5, dt); advCam(t, m, Q, L, dt, null); const x = V360.cam.ext; mvLens(Q, m.L, 0.6, dt, 50); if (x.seg) x.seg[3] = Math.max(1.8, m.L * 0.3); CAM_OBS.rd = m.id; MI3.hide = null; return true;
+  }
+  const cp = Math.cos(Q.pitch || 0) * 0.28 * m.L, ex = clamp(Q.x + Math.cos(Q.yaw) * cp, 0.9, G.w - 0.9), ez = clamp(Q.z + Math.sin(Q.yaw) * cp, 0.9, G.d - 1.6), e = [ex, clamp(Q.y + Math.max(0.12, m.L * 0.04) + Math.sin(Q.pitch || 0) * m.L * 0.2, G.subAt(ex, ez) + 0.8, G.yW - 0.7), ez];
+  if (!MVD.lk || s >= MVD.lt) { MVD.lk = mvDvSee(info, Q, L, m, e, dt ? ADV.yaw : null, true); MVD.lt = s + 0.25; if (!dt) { [ADV.yaw, ADV.pit] = MVD.lk; MVD.wp = Math.cos(ADV.yaw) >= 0 ? 1 : -1; } }
+  if (MVD.ty != null) { const r = clamp(angDiff(Q.yaw, MVD.ty), -1.2 * dt, 1.2 * dt); ADV.yaw += r; MVD.lk[0] += r; } MVD.ty = Q.yaw;   // 魚が曲がるときは、目もいっしょに回る
+  mvTurn(MVD.lk[0], MVD.lk[1], 2.0, dt); const lk = advLook(t), d = advDir(ADV.yaw, ADV.pit);
+  V360.cam.ext = { eye: e, tgt: [e[0] + d[0] * 10, e[1] + d[1] * 10, e[2] + d[2] * 10], fov: lk.fov, haze: lk.haze, uv: uvOn(t), slow: true, near: 0, seg: null, hide: m.id };
+  CAM_OBS = { x: e[0], y: e[1], z: e[2], r: 1.2, fx: d[0], fy: d[1], fz: d[2], far: lk.D * 1.5, c2: 0.3, rd: m.id }; P3.eye = { x: e[0], y: e[1], z: e[2], r: lk.D * 1.15 }; return true;
+}
+// レンズの広さ：魚（Q）の全長 L が、画面の横はばの k くらいに入るように（ガラスが近くて、カメラが下がれないとき）。lo より せまくはしない
+function mvLens(Q, L, k, dt, lo) {
+  const x = V360.cam.ext, d = Q ? Math.max(4, Math.hypot(x.eye[0] - Q.x, x.eye[1] - Q.y, x.eye[2] - Q.z)) : 0, w = Q ? clamp(2 * Math.atan(L / 2 / k / d / (MOVIE.W / MOVIE.H)) * 57.3, lo, 84) : lo;
+  MVD.fv = dt ? MVD.fv + (w - MVD.fv) * (1 - Math.exp(-dt * 2.2)) : w; x.fov = MVD.fv;
+}
+// カメラの向きを、ばねのように なめらかに ねらい（横・上下）へ
+function mvTurn(y, p, om, dt) {
+  const V = MVD.V, st = (e, v, m) => clamp(v + (om * om * e - 2 * om * v) * dt, -m, m);
+  V[0] = st(angDiff(y, ADV.yaw), V[0], 1.3); V[1] = st(p - ADV.pit, V[1], 0.5); ADV.yaw += V[0] * dt; ADV.pit = clamp(ADV.pit + V[1] * dt, -1, 0.6);
 }
 function mvDvEnd() { MI3.steer = null; MI3.hide = null; MI3.fade = null; CAM_OBS = null; P3.eye = null; Object.assign(ADV, { fp: false, z: 1, dist: 0, of: null, tg: null }); }
 // ちびダイバーの体の網・シェーダーができるまで待つ（ふつうは もうできている）
@@ -23058,17 +23477,8 @@ function movieFrame3d(i, info, pov, hero, now, tm) {
   tm = tm || mvTimings(MOVIE.SEC);
   const W = MOVIE.W, H = MOVIE.H, s = i / MOVIE.FPS, t = info.t;
   const c = V360.cam, dv = mvDiver(hero);
-  c.pov = dv ? 4 : pov; c.fol = dv ? null : hero.id; c.auto = false;
-  const spd = tm.sec >= 60 ? 0.20 : tm.sec >= 30 ? 0.28 : 0.42;
-  if (dv) mvDvCam(info, pov, s, i ? 1 / MOVIE.FPS : 0, !i);
-  else if (pov === 2) {
-    c.yawOff = Math.sin(s * spd) * (tm.sec >= 30 ? 36 : 26);
-    c.elOff = 5 + Math.sin(s * spd * 0.72) * 6;
-    c.distTo = clamp(hero.L * lerp(4.2, 3.3, mvEase(Math.min(1, s / Math.max(4.8, tm.a * 1.4)))), 14, 29);
-  } else {
-    c.lookYaw = Math.sin(s * Math.min(0.40, spd + 0.06)) * 7;
-    c.lookEl = Math.sin(s * 0.24) * 2.5;
-  }
+  c.pov = 4; c.fol = null; c.auto = false; if (!i) c.ext = null;
+  if (dv) mvDvCam(info, pov, s, i ? 1 / MOVIE.FPS : 0, !i); else mvFishCam(info, hero, pov, s, i ? 1 / MOVIE.FPS : 0);
   V360.last = 0; V360.scale = 1; V360.slow = 0;
   cg.setTransform(1, 0, 0, 1, 0, 0);
   cg.fillStyle = '#070e12'; cg.fillRect(0, 0, W, H);
@@ -23086,6 +23496,13 @@ function movieFrame3d(i, info, pov, hero, now, tm) {
   movieOverlay(cg, info, s, pov, hero, tm);
   return ok;
 }
+// 引きの絵でも、どれが主役かわかるように、紹介のあいだだけ上に小さな「▼」（ふつうの絵の画素の場所に）
+function mvMark(g, f, a, s, col) {
+  const A = f && ANIM.get(f.id); if (a <= 0 || !A || f.dead || !G) return;
+  const up = mvDiver(f) ? (A.an === 'swim' || A.an === 'kick' ? 0.34 : 0.60) : ((typeof BODY_H !== 'undefined' && BODY_H[f.sp]) || 0.13) * 1.15 + 0.05, p = G.proj(A.x, A.y + f.L * up, A.z), [k, ex, ey] = viewMatrix(), x = p.X * k + ex, y = p.Y * k + ey - 20 - 5 * Math.abs(Math.sin(s * 3.4));
+  if (x < 20 || x > g.canvas.width - 20 || y < 190) return;
+  g.save(); g.globalAlpha = a; g.beginPath(); g.moveTo(x - 15, y - 20); g.lineTo(x + 15, y - 20); g.lineTo(x, y); g.closePath(); g.lineJoin = 'round'; g.lineWidth = 9; g.strokeStyle = 'rgba(6,22,28,0.75)'; g.stroke(); g.lineWidth = 3; g.strokeStyle = col; g.stroke(); g.fillStyle = col; g.fill(); g.restore();
+}
 function movieFrame(i, info, cam, now, tm) {
   tm = tm || mvTimings(MOVIE.SEC);
   const MV_A = tm.a, MV_B = tm.b, MV_C = tm.c, MV_D = tm.d, longV = tm.sec >= 30;
@@ -23097,13 +23514,14 @@ function movieFrame(i, info, cam, now, tm) {
   let zoom = 1.04 + 0.14 * mvEase(s / MV_A);
   let tx = LW / 2 + lerp(-24, 18, mvEase(s / MV_A)) + driftX * 0.6;
   let ty = (G ? G.TY0 + G.TH * 0.50 : LH / 2) + driftY * 0.6;
-  const zMax = info.ride ? 4.2 : 2.75;   // ちびダイバーが乗った魚は、人も見えるように大きく
+  // 引きの絵（2026-12-26、「もう少し引きの絵にして欲しい。近くてよくわからない」と言われて）：主役が画面の横の何割か。前は魚 0.42・ちびダイバー 0.36（60cm の水槽で横 8cm しか映らなかった → 今は約 15cm）
+  const wk = G ? clamp(G.w / 60, 0.8, 1.35) : 1, zMax = (info.ride ? 3.2 : 2.15) * wk;   // ちびダイバーが乗った魚は、人も見えるように少し大きく
   const focusFish = (f, k) => {
     const A = f ? ANIM.get(f.id) : null;
     if (!f || !A || f.dead || !G) return null;
     const leadX = Math.cos(A.yaw || 0) * Math.min(4.2, f.L * 0.9);
     const p = G.proj(clamp(A.x + leadX, 1.5, G.w - 1.5), clamp(A.y, 1.5, G.yW - 1.2), A.z);
-    const zs = clamp((mvDiver(f) ? 0.36 : 0.42) * LW / Math.max(1, f.L * G.ppc * p.s), 1.9, mvDiver(f) ? 9 : f === info.ride ? 4.6 : 3.1);   // ちびダイバーは小さいので、もっと寄る
+    const zs = clamp((mvDiver(f) ? 0.20 : f === info.ride ? 0.40 : 0.31) * LW / Math.max(1, f.L * G.ppc * p.s), 1.4, mvDiver(f) ? 7 : (f === info.ride ? 3.4 : 2.35) * wk);
     return { x: p.X + driftX * 0.35, y: p.Y + driftY * 0.35, z: zs, k };
   };
   if (s >= MV_A - 0.35 && s < MV_B + 0.4) {
@@ -23115,7 +23533,7 @@ function movieFrame(i, info, cam, now, tm) {
     const f1 = focusFish(info.star, 1);
     const f2 = focusFish(info.star2, 1);
     if (f1 && f2) {
-      zoom = lerp(f1.z, clamp(f2.z * 0.92, 1.75, zMax), k);
+      zoom = lerp(f1.z, clamp(f2.z * 0.92, 1.4, zMax), k);
       tx = lerp(f1.x, f2.x, k); ty = lerp(f1.y, f2.y, k);
     } else if (f1) {
       zoom = lerp(f1.z, 1.32, k);
@@ -23130,7 +23548,7 @@ function movieFrame(i, info, cam, now, tm) {
     const fPrev = focusFish(info.star2 || info.star, 1);
     const f3 = focusFish(info.star3, 1);
     if (f3) {
-      zoom = lerp(fPrev ? clamp(fPrev.z * 0.92, 1.75, zMax) : 1.15, clamp(f3.z * 0.95, 1.75, 2.65), k);
+      zoom = lerp(fPrev ? clamp(fPrev.z * 0.92, 1.4, zMax) : 1.15, clamp(f3.z * 0.95, 1.4, 2.05 * wk), k);
       tx = lerp(fPrev ? fPrev.x : LW / 2, f3.x, k);
       ty = lerp(fPrev ? fPrev.y : ty, f3.y, k);
     } else {
@@ -23143,7 +23561,7 @@ function movieFrame(i, info, cam, now, tm) {
     const startT = (longV ? MV_D : MV_C) + 0.35;
     const k = mvEase((s - startT) / (tm.sec >= 60 ? 2.6 : 1.35));
     const fBase = focusFish((longV && info.star3) || info.star2 || info.star, 1);
-    const sx0 = fBase ? fBase.x : LW / 2 - 20, sy0 = fBase ? fBase.y : ty, sz0 = fBase ? (info.star2 ? clamp(fBase.z * 0.92, 1.75, zMax) : 1.32) : 1.08;
+    const sx0 = fBase ? fBase.x : LW / 2 - 20, sy0 = fBase ? fBase.y : ty, sz0 = fBase ? (info.star2 ? clamp(fBase.z * 0.92, 1.4, zMax) : 1.32) : 1.08;
     zoom = lerp(sz0, 1.03, k);
     tx = lerp(sx0, LW / 2 + (tm.sec >= 60 ? Math.sin((s - startT) * 0.25) * 18 : 0), k);
     ty = lerp(sy0, G ? G.TY0 + G.TH * 0.50 : LH / 2, k);
@@ -23162,6 +23580,9 @@ function movieFrame(i, info, cam, now, tm) {
   if (uv && typeof uvDraw === 'function') uvDraw(cg, t, false);
   else if (lCol !== 'white' && typeof colorLightDraw === 'function') colorLightDraw(cg, t, info.light, false);
   cg.setTransform(1, 0, 0, 1, 0, 0);
+  mvMark(cg, info.star, mvFade(s, MV_A + 0.6, Math.min(MV_B - 0.1, MV_A + 3.6), 0.35), s, '#ffd76a');
+  if (!info.ride) mvMark(cg, info.star2, mvFade(s, MV_B + 1.4, Math.min(MV_C, MV_B + 4.0), 0.35), s, '#7fe3f2');
+  if (longV) mvMark(cg, info.star3, mvFade(s, MV_C + 1.4, Math.min(MV_D, MV_C + 4.0), 0.35), s, '#b6f5b0');
   movieOverlay(cg, info, s, 3, info.star, tm);
 }
 
@@ -23234,6 +23655,15 @@ function movieRecMime() {
   }
   return null;
 }
+// 立体の場面ができるまで待つ。前は 25秒（魚の目線は60回）までで、遅い・混んだ端末では、だまって3人称に変わったり、とちゅうで絵が変わったりした → 1枚も描けないときは75秒まで、描けたら40秒までで始める
+async function mvWait3d(frame, good) {
+  const t0 = performance.now(); let any = 0, ok = 0;
+  while (ok < 3 && performance.now() - t0 < (any ? 40000 : 75000)) {
+    if (MOVIE.cancel) throw new Error('cancel'); await new Promise(r => setTimeout(r, 12));
+    if (frame()) { any++; if (good()) ok++; } if (F3.bad || !V360.on) return false;
+  }
+  return any > 0;
+}
 async function makeMovie(onProg) {
   if (MOVIE.busy || !S) return;
   const codec = await movieCodec();
@@ -23242,7 +23672,7 @@ async function makeMovie(onProg) {
   const W = MOVIE.W, H = MOVIE.H, FPS = MOVIE.FPS, N = FPS * MOVIE.SEC;
   const mc = document.createElement('canvas'); mc.width = W; mc.height = H;
   const keep = { cv, cg, LW, LH, zoom: VIEW.zoom, zoomTo: VIEW.zoomTo, cx: VIEW.cx, cy: VIEW.cy, mode: MODE, toolp: TOOLP };
-  MOVIE.busy = true; MOVIE.cancel = false;
+  MOVIE.busy = true; MOVIE.cancel = false; MOVIE.fell = false;
   cv = mc; cg = mc.getContext('2d'); LW = 400; LH = 400 * H / W; MODE = 'view'; TOOLP = null;
   VIEW.zoom = VIEW.zoomTo = 1; VIEW.cx = LW / 2; VIEW.cy = LH / 2; G = null;
   const t = S.tank;
@@ -23256,7 +23686,7 @@ async function makeMovie(onProg) {
     updateMotes(t, G, dt, now);
     causticsStep(1e9); texWork(budget);
   };
-  let keepV = null, keepF3 = null, use3d = false, dv = false, pov = (MOVIE.POV === 1 || MOVIE.POV === 2) ? MOVIE.POV : 3, hero = null;
+  let keepV = null, use3d = false, dv = false, pov = (MOVIE.POV === 1 || MOVIE.POV === 2) ? MOVIE.POV : 3, hero = null;
   try {
     const info = movieInfo();
     hero = info.hero; dv = mvDiver(hero);
@@ -23265,12 +23695,11 @@ async function makeMovie(onProg) {
       if (hero && typeof V360 !== 'undefined' && typeof v360frame === 'function' && typeof f3init === 'function' && f3init()) {
         use3d = true;
         keepV = { on: V360.on, st: V360.st, scale: V360.scale, fail: V360.fail, last: V360.last, cam: { ...V360.cam, tgt: V360.cam.tgt ? V360.cam.tgt.slice() : null, povEye: V360.cam.povEye ? V360.cam.povEye.slice() : null, povTgt: V360.cam.povTgt ? V360.cam.povTgt.slice() : null } };
-        keepF3 = F3.cv ? { w: F3.cv.width, h: F3.cv.height } : null;
         V360.on = true; V360.fail = 0; V360.scale = 1; V360.last = 0;
-        Object.assign(V360.cam, { pov: dv ? 4 : pov, ext: null, fol: dv ? null : hero.id, auto: false, lookYaw: 0, lookEl: 0, yawOff: 0, elOff: 6, povSide: null, distTo: clamp(hero.L * 3.8, 14, 29), povInit: false, povEye: null, povTgt: null, tgt: null });
+        Object.assign(V360.cam, { pov: 4, ext: null, fol: null, auto: false, tgt: null });
         if (typeof P3 !== 'undefined') { P3.need('leaf'); P3.need('wood'); P3.need('stone'); }
       } else {
-        pov = 3;
+        pov = 3; MOVIE.fell = !!hero;
       }
     }
     const sec = [10, 15, 30, 60].includes(MOVIE.SEC) ? MOVIE.SEC : 15, tm = mvTimings(sec), br = mvBitrate(sec);
@@ -23278,23 +23707,13 @@ async function makeMovie(onProg) {
     if (dv) step = b => { step0(b); mvDvPlay(info, MVD.s, tm, use3d ? pov : 3); };
     const drawOne = i => use3d ? movieFrame3d(i, info, pov, hero, now, tm) : movieFrame(i, info, cam, now, tm);
     // 下ごしらえ：レイアウト・魚の絵・立体場面の素材を先に読み込む
-    if (use3d && dv) {   // 水槽の中のカメラ：立体の場面と、魚の絵がぜんぶできてから撮る
-      drawScene(cg, t, { now, ms: gameNow(), res: 1, W: LW, H: LH }); mvDvPlace(info, pov); const t0 = performance.now(); let ok = 0;
-      while (performance.now() - t0 < 25000 && ok < 3) { if (MOVIE.cancel) throw new Error('cancel'); await new Promise(r => setTimeout(r, 12)); step0(60); if (v360prep() === true && movieFrame3d(0, info, pov, hero, now, tm)) { f3texWork(60); if (!F3.queue.length && !F3.job) ok++; } if (MI3.bad3 || F3.bad) break; }
-      if (ok) { mvDvPlace(info, pov); movieFrame3d(0, info, pov, hero, now, tm); }
-      else { v360set(false); mvDvEnd(); use3d = false; keepV.gone = true; pov = 3; G = null; }   // 使えない端末：ふつうの絵で
+    if (use3d) {   // 立体の場面・魚の絵・外の部屋ができてから撮る
+      drawScene(cg, t, { now, ms: gameNow(), res: 1, W: LW, H: LH }); if (dv) mvDvPlace(info, pov);
+      const ok = await mvWait3d(() => { step0(60); return v360prep() === true && movieFrame3d(0, info, pov, hero, now, tm); }, () => { f3texWork(60); return !F3.queue.length && !F3.job && v360out(); });
+      if (!ok || dv && MI3.bad3) { v360set(false); mvDvEnd(); use3d = false; keepV.gone = true; pov = 3; G = null; MOVIE.fell = true; }   // 使えない端末：ふつうの絵で（できた動画の上に、そのことを書く）
+      else { if (dv) mvDvPlace(info, pov); movieFrame3d(0, info, pov, hero, now, tm); }
     }
-    if (use3d && dv) {
-    } else if (use3d) {
-      drawScene(cg, t, { now, ms: gameNow(), res: 1, W: LW, H: LH });
-      for (let i = 0; i < 60; i++) {
-        if (MOVIE.cancel) throw new Error('cancel');
-        step(60);
-        const ok = movieFrame3d(0, info, pov, hero, now, tm);
-        if (ok && V360.st && (!V360.st.rm || !V360.st.rm.bk) && i >= 6) break;
-        await new Promise(r => setTimeout(r, 40));
-      }
-    } else {
+    if (!use3d) {
       movieFrame(0, info, cam, now, tm); if (dv) mvDvPlace(info, 3);
       for (let i = 0; i < 10; i++) { await mvBreathe(); step0(60); movieFrame(0, info, cam, now, tm); }
       if (info.star) for (let i = 0; i < 10; i++) { await mvBreathe(); step0(60); movieFrame(Math.round((tm.a + 1.4) * FPS), info, {}, now, tm); }
@@ -23365,20 +23784,9 @@ async function makeMovie(onProg) {
     MOVIE.madeFishKey = info.fishPick == null ? 'auto' : info.fishPick;
     return blob;
   } finally {
-    if (dv) { mvDvEnd(); const A = ANIM.get(hero.id); if (A && A.br && A.br.T > 30) A.br.T = 3; }
-    if (keepV && dv) {   // 水の中のカメラの場面はすてる（360度で見ていたときは、もどってから作り直す）
+    mvDvEnd(); if (dv) { const A = ANIM.get(hero.id); if (A && A.br && A.br.T > 30) A.br.T = 3; }
+    if (keepV) {   // 水の中のカメラの場面はすてる（360度で見ていたときは、もどってから作り直す）
       if (!keepV.gone) v360set(false); V360.on = keepV.on; V360.scale = keepV.scale; V360.fail = 0; V360.last = 0; Object.assign(V360.cam, keepV.cam); document.body.classList.toggle('v360', V360.on); if (V360.ui) V360.ui();
-    } else if (use3d && keepV) {
-      if (V360.st && V360.st !== keepV.st && typeof v360set === 'function' && !keepV.on) {
-        v360set(false);
-      } else {
-        V360.on = keepV.on; V360.st = keepV.st;
-        if (keepF3 && F3.cv) { F3.cv.width = keepF3.w; F3.cv.height = keepF3.h; }
-        F3.cellFrame = -1; if (typeof SN3 !== 'undefined') SN3.cellFrame = -1;
-      }
-      V360.scale = keepV.scale; V360.fail = keepV.fail; V360.last = keepV.last;
-      Object.assign(V360.cam, keepV.cam);
-      if (typeof v360ui === 'function') v360ui();
     }
     cv = keep.cv; cg = keep.cg; LW = keep.LW; LH = keep.LH; MODE = keep.mode; TOOLP = keep.toolp;
     VIEW.zoom = keep.zoom; VIEW.zoomTo = keep.zoomTo; VIEW.cx = keep.cx; VIEW.cy = keep.cy; G = null;
@@ -23450,14 +23858,14 @@ function openMovie() {
       <div class="note">作るのに少し時間がかかります（${mvTimeEst(sec, MOVIE.POV < 3)}）。そのあいだ画面はそのままにしてください。</div>
       <div id="movie-msg" class="note" style="color:#ffb4a8; font-weight:800;"></div>`;
   } else {
-    body += movieShareHtml('動画') + `<button style="width:100%; height:40px; margin-top:8px; background:#34474d;" onclick="MOVIE.madeDay=-1; openMovie()">🔄 撮りなおす</button>`;
+    body += (MOVIE.fell ? '<div class="note" style="color:#ffd76a; font-weight:700;">📷 この端末では 水の中のカメラの用意が 間に合わなかったので、3人称（水槽の全体）で作りました。「🔄 撮りなおす」で もう一度ためせます。</div>' : '') + movieShareHtml('動画') + `<button style="width:100%; height:40px; margin-top:8px; background:#34474d;" onclick="MOVIE.madeDay=-1; openMovie()">🔄 撮りなおす</button>`;
   }
   body += `<button class="close" onclick="closeModal()">閉じる</button>`;
   openModal(body);
 }
 function movieProgHtml() {
   const p = Math.round((MOVIE.prog || 0) * 100);
-  return `<div style="margin:14px 0 6px; font-weight:900; text-align:center;">🎬 動画を作っています… <span id="movie-pct">${p}%</span></div>
+  return `<div style="margin:14px 0 6px; font-weight:900; text-align:center;">🎬 動画を作っています… <span id="movie-pct">${p}%</span></div>${MOVIE.POV < 3 && !p ? '<div id="movie-wait" class="note" style="text-align:center;">📷 水の中のカメラを用意しています（はじめてのときは 少し時間がかかります）</div>' : ''}
     <div style="height:12px; border-radius:6px; background:#0b171b; overflow:hidden; border:1px solid var(--line);"><i id="movie-bar" style="display:block; height:100%; width:${p}%; background:linear-gradient(90deg,#3aa0d8,#7fe3f2);"></i></div>
     <button style="width:100%; height:40px; margin-top:10px; background:#34474d;" onclick="MOVIE.cancel=true">やめる</button>`;
 }
@@ -23469,7 +23877,7 @@ async function movieStart() {
     await makeMovie(p => {
       const pct = Math.round(p * 100);
       const a = document.getElementById('movie-pct'), b = document.getElementById('movie-bar');
-      if (a && a.textContent !== pct + '%') { a.textContent = pct + '%'; if (b) b.style.width = pct + '%'; }
+      if (a && a.textContent !== pct + '%') { a.textContent = pct + '%'; if (b) b.style.width = pct + '%'; const w = document.getElementById('movie-wait'); if (w) w.remove(); }
     });
     if (document.getElementById('movie-bar')) openMovie();
     else toast('🎬 今日の水槽の動画ができました（右の 🎬 から投稿できます）', 4000);
@@ -23654,7 +24062,7 @@ function advBtns() {
 // ---- 宝物・ゴミ・コケを置く ----
 function advTop(L, x, z) {   // その場所の、いちばん上の面（岩・流木・砂）{ y, n, k }
   const h = G.subAt(clamp(x, 0, G.w), clamp(z, 0, G.d)); let y = G.yW - 0.6;
-  for (let i = 0; i < 60 && y > h; i++) { const q = mi3near(L, x, y, z, 2.5); if (q && q.d < 0.06) return q.n[1] > 0.25 ? { y, n: q.n, k: q.k } : null; y -= q ? Math.max(0.05, q.d * 0.8) : 2.2; }
+  for (let i = 0; i < 60 && y > h; i++) { const q = mi3near(L, x, y, z, 2.5); if (q && q.d < 0.06) return q.n[1] > 0.25 && q.k !== 'gear' && q.k !== 'coral' ? { y, n: q.n, k: q.k } : null; y -= q ? Math.max(0.05, q.d * 0.8) : 2.2; }
   const e = 0.5, n = [G.subAt(clamp(x - e, 0, G.w), z) - G.subAt(clamp(x + e, 0, G.w), z), 2 * e, G.subAt(x, clamp(z - e, 0, G.d)) - G.subAt(x, clamp(z + e, 0, G.d))], l = Math.hypot(...n); return { y: h, n: n.map(q => q / l), k: 'sand' };
 }
 function advItems(t, L, round) {   // round：その日の2回目からの置き直し（コインなし・記録しない。配信だけ）
@@ -23675,7 +24083,7 @@ function advItems(t, L, round) {   // round：その日の2回目からの置き
       else { const x = r() * G.w, z = 1.2 + r() * (G.d - 2.4), o = r() < 0.6 && L.rocks.length ? (R => [R.x + (r() - 0.5) * R.w * 0.8, R.z + (r() - 0.5) * R.w * 0.5])(L.rocks[Math.floor(r() * L.rocks.length)]) : L.woods.length ? (W => { const b = W.br[Math.floor(r() * W.br.length)], p = b[Math.floor(r() * b.length)]; return [p[0], p[2]]; })(L.woods[Math.floor(r() * L.woods.length)]) : [x, z]; const u = advTop(L, o[0], o[1]); if (u && u.k !== 'sand' && o[1] > 0.8 && o[1] < G.d - 0.8) q = { p: [o[0], u.y, o[1]], n: u.n, w: u.k === 'wood' ? 0.62 : 0.9 }; }
       if (q && it.some(o => o.kind === 'moss' && Math.hypot(o.p[0] - q.p[0], o.p[1] - q.p[1], o.p[2] - q.p[2]) < 3)) q = null;
     }
-    if (q) it.push({ kind: 'moss', i, k: 'moss', p: q.p, n: q.n, s: (1.0 + r() * 0.7) * (q.w || 1), rot: r() * 6.28, y: -0.02, got: !round && a.mn.includes(i), free: round, hp: 1, nd: nm });
+    if (q) it.push({ kind: 'moss', i, k: q.n[1] === 0 ? 'film' : 'moss', p: q.p, n: q.n, s: (1.0 + r() * 0.7) * (q.w || 1.25), rot: r() * 6.28, y: -0.02, got: !round && a.mn.includes(i), free: round, hp: 1, nd: nm });
   }
   ADV.t0m = { mulm: t.mulm, left: t.left, g: t.alg.glass, d: t.alg.diatom, k: t.alg.deco || 0, f: t.alg.film || 0 }; return it;
 }
@@ -23714,7 +24122,7 @@ function advHaze(t, D, uv, big) {
   if (uv) return { col: [0.05, 0.05, 0.20], a: 0.965, d: D * (big ? 1 : 1.15), p: big ? 1.75 : 1.55 };
   const wt = waterTone(t).map(v => v / 255), g = t.alg.green || 0, m = clamp((t.cloud || 0) * 1.1 + g + Math.max(0, (t.tannin || 0) - 0.1) * 0.35, 0, 1), k = (1 - m) * (big ? 0.35 : 1);
   const c = t.salt ? [0.018, 0.150, 0.300] : [lerp(0.060, wt[0] * 0.26, 0.4), lerp(0.245, wt[1] * 0.38, 0.4), lerp(0.235, wt[2] * 0.38, 0.4)], col = c.map((v, i) => lerp(v * lerp(1, t.salt ? 1.45 : 1.7, k) + (t.salt ? [0.09, 0.19, 0.16] : [0.06, 0.08, 0.12])[i] * k, [0.15, 0.30, 0.09][i], g * 0.7));
-  return { col, a: lerp(0.965, 0.42, k), d: D * lerp(big ? 1 : 0.95, 2.8, k), p: lerp(big ? 1.75 : 1.55, 1.2, k) };
+  return { col, a: lerp(0.965, big ? 0.42 : 0.30, k), d: D * lerp(big ? 1 : 0.95, big ? 2.8 : 2.4, k), p: lerp(big ? 1.75 : 1.55, 1.2, k) };
 }
 function advLook(t) {
   if (typeof LIVE !== 'undefined' && LIVE.on) { const q = dvLook(); return { fov: ADV.fp ? q.fov + 8 : q.fov, D: q.D, haze: q.haze }; }
@@ -23730,12 +24138,15 @@ function advFrame(dt, ts) {
   const A = ANIM.get(f.id), L = SCENE_LAYOUT && SCENE_LAYOUT.t === t && SCENE_LAYOUT.G === G ? SCENE_LAYOUT : null; if (!A || !L) return;
   if (!ADV.items) ADV.items = advItems(t, L);
   // 絵の用意：できるまで幕。冒険の中で水の高さなどが変わったら、3秒に1回だけ見て作り直す
-  if (!ADV.ready) { const r = v360prep(); if (r === true && mi3ready(9) && (mi3gl() || MI3.bad3) && now - ADV.t0 > 900) { ADV.ready = now; advEl('cur').classList.add('off'); advMsg(`🤿 ${esc(f.name || 'ちびダイバー')}の ぼうけん<br><small>💎 宝 ${advLeft('tr')}こ・🧹 ゴミ ${advLeft('dirt')}こ・🧽 コケ ${advLeft('moss')}こ</small>`, 4200); } }
+  if (!ADV.ready) { causticsStep(10); const r = v360prep(); if (r === true && mi3ready(9) && (mi3gl() || MI3.bad3) && now - ADV.t0 > 900 && v360out()) { ADV.ready = now; advEl('cur').classList.add('off'); advMsg(`🤿 ${esc(f.name || 'ちびダイバー')}の ぼうけん<br><small>💎 宝 ${advLeft('tr')}こ・🧹 ゴミ ${advLeft('dirt')}こ・🧽 コケ ${advLeft('moss')}こ</small>`, 4200); } }
   else if (now > (ADV.pT || 0)) { ADV.pT = now + 3000; const r = v360prep(true); if (r === 'ready') v360prep(); }
   const md = MODAL_EL && MODAL_EL.classList.contains('open'), [sx, sy] = md || !ADV.ready ? [0, 0] : advIn(), mag = Math.hypot(sx, sy), I = MI3.me.I, B = ADV.btn, sw = ADV.mode === 'swim';
   if (ADV_AI && (mag > 0 || B.up || B.down || B.clean && !ADV.bt)) ADV_AI.man(); const auto = !!ADV_AI && !md && !!ADV.ready && ADV_AI.auto();
   if (sx && now - (ADV.lkT || 0) > 350) ADV.yaw -= sx * dt * (A.ride != null ? 1.5 : 1.15) * (sy < -0.4 ? 0.3 : 1);   // 横へたおすと、カメラも少しずつ回る
-  const sp = ADV.pit + 0.18, vp = Math.abs(sp) < 0.10 ? 0 : sp - Math.sign(sp) * 0.10, F = advDir(ADV.yaw, sw || A.ride != null ? vp * 1.1 : 0), R = [Math.sin(ADV.yaw), 0, -Math.cos(ADV.yaw)], d = [0, 1, 2].map(i => F[i] * sy + R[i] * sx);
+  // 目線で魚にまたがったら、少し下を向く（自分の手と魚の頭が見える）。そのあいだは、その向きが「まっすぐ」。下りたらもどす。自分で見まわしたら、そこでやめる
+  const ridF = ADV.fp && A.ride != null && A.an === 'ride'; if (!!ADV.wasF !== ridF) { ADV.wasF = ridF; ADV.pitA = ridF ? -0.62 : ADV.pit < -0.4 ? -0.18 : null; } if (ADV.pitA != null) { if (now - (ADV.lkT || 0) < 300) ADV.pitA = null; else { ADV.pit += (ADV.pitA - ADV.pit) * (1 - Math.exp(-dt * 3)); if (Math.abs(ADV.pitA - ADV.pit) < 0.01) ADV.pitA = null; } }
+  if (ridF) { const Q = ANIM.get(A.ride), e = Q ? angDiff(Q.yaw, ADV.yaw) : 0, a = Math.abs(e); ADV.yT = a < 0.25 || now - (ADV.lkT || 0) < 300 ? 0 : (ADV.yT || 0) + dt; if (ADV.yT > 1.4) ADV.yaw += Math.sign(e) * Math.min(a, 1.6 * dt * Math.min(1, a)); }   // 魚が壁ぎわで曲がったとき：しばらくずれたままなら、目線も魚の向きへ追いつく（向きを変えているとちゅうは、じゃましない）
+  if (ridF && ADV.pit < -0.95) ADV.pit = -0.95; const sp = ADV.pit + (ridF ? 0.56 : 0.18), vp = Math.abs(sp) < 0.10 ? 0 : sp - Math.sign(sp) * 0.10, F = advDir(ADV.yaw, sw || A.ride != null ? vp * 1.1 : 0), R = [Math.sin(ADV.yaw), 0, -Math.cos(ADV.yaw)], d = [0, 1, 2].map(i => F[i] * sy + R[i] * sx);
   const v = sw ? 5.4 : 3.1; I.mode = ADV.mode; I.v = d.map(q => q * v); if (sw) I.v[1] += (B.up ? 4 : 0) - (B.down ? 4 : 0); I.jump = !!ADV.jump; ADV.jump = false; I.hold = !!B.up; I.face = null; I.an = null; I.tool = null; const night = lightLevel(t, gameNow()) < 0.15; I.lamp = ADV.lamp == null ? (night ? 1 : 0) : ADV.lamp ? 1 : 0;
   if (auto) { const q = ADV_AI.step(t, f, A, L, dt); I.v = q.v || [0, 0, 0]; I.mode = q.mode || 'swim'; I.an = q.an || null; I.face = q.face == null ? null : q.face; I.jump = I.hold = false; } else if (A.br) A.br = null;
   if (!auto && sw && B.down && A.y - G.subAt(clamp(A.x, 0, G.w), clamp(A.z, 0, G.d)) < f.L * 0.62) { ADV.mode = 'walk'; advBtns(); }   // 底についたら歩く
@@ -23763,7 +24174,7 @@ function advFrame(dt, ts) {
 function advCam(t, f, A, L, dt, rd) {
   const lk = advLook(t), C = [A.x, A.y, A.z]; let eye, dir = advDir(ADV.yaw, ADV.pit), D = lk.D;
   if (ADV.fp) {
-    const b = mi3basis(A), h = [0, 1, 2].map(i => C[i] + b.U[i] * 0.42 * f.L + dir[i] * 0.12); eye = h; MI3.hide = f.id;
+    const b = mi3basis(A), h = [0, 1, 2].map(i => C[i] + b.U[i] * 0.42 * f.L + dir[i] * 0.12); eye = h; MI3.hide = f.id; if (rd) lk.fov += (LW > LH ? 8 : 10) * clamp(A.rk || 0, 0, 1);   // 魚に乗っているときは広いレンズ（手と魚の頭まで見えるように）
   } else {
     const up = rd ? 0.5 + rd.L * 0.10 : 0.95, T = [C[0], Math.min(C[1] + up, G.yW - 0.7), C[2]], q = ADV.tg || (ADV.tg = T.slice()), k = 1 - Math.exp(-dt * 9); if (Math.hypot(q[0] - T[0], q[1] - T[1], q[2] - T[2]) > 12) ADV.tg = T.slice(); else for (let i = 0; i < 3; i++) q[i] += (T[i] - q[i]) * k;
     const w0 = (LW > LH ? 7.6 : 8.8) * ADV.z + (rd ? rd.L * 0.85 : 0), g = ADV.tg, reach = d => {   // うしろへ、ガラス・砂・飾りの手前まで
@@ -23779,8 +24190,8 @@ function advCam(t, f, A, L, dt, rd) {
   { const M = MI3.fade || (MI3.fade = new Map()), v = [C[0] - eye[0], C[1] - eye[1], C[2] - eye[2]], l = Math.hypot(...v) || 1, on = new Set(); if (!ADV.fp) for (const m of t.fish) { if (m === rd || m.dead || SPECIES[m.sp].crit) continue; const Q = ANIM.get(m.id); if (!Q) continue; const r = m.L * 0.36, w = [Q.x - eye[0], Q.y - eye[1], Q.z - eye[2]], s = (w[0] * v[0] + w[1] * v[1] + w[2] * v[2]) / l; if (s < -r || s > l - 0.4) continue; const k = clamp(s / l, 0, 1), d = Math.hypot(w[0] - v[0] * k, w[1] - v[1] * k, w[2] - v[2] * k); if (d < r + 0.5) on.add(m.id); }
     for (const id of on) if (!M.has(id)) M.set(id, 1); for (const [id, k] of M) { const n = clamp(k + (on.has(id) ? -3.2 : 2.4) * dt, 0.24, 1); if (n >= 1 && !on.has(id)) M.delete(id); else M.set(id, n); } }
   const nearK = ADV.fp ? 0 : clamp(1 - ADV.dist / 6, 0, 1); lk.fov += nearK * 15;   // ガラスぎわでカメラが近いときは、広く写す
-  V360.cam.ext = { eye, tgt: [eye[0] + dir[0] * 10, eye[1] + dir[1] * 10, eye[2] + dir[2] * 10], fov: lk.fov, haze: lk.haze, uv: typeof LIVE !== 'undefined' && LIVE.on ? LIVE_BLK : uvOn(t) };
-  CAM_OBS = { x: eye[0], y: eye[1], z: eye[2], r: ADV.fp ? 1.2 : 1.7, fx: dir[0], fy: dir[1], fz: dir[2], far: D * 1.5, c2: 0.3 }; P3.eye = { x: eye[0], y: eye[1], z: eye[2], r: D * 1.15 };
+  V360.cam.ext = { eye, tgt: [eye[0] + dir[0] * 10, eye[1] + dir[1] * 10, eye[2] + dir[2] * 10], fov: lk.fov, haze: lk.haze, uv: typeof LIVE !== 'undefined' && LIVE.on ? LIVE_BLK : uvOn(t), slow: !!ADV.ready, near: ADV.fp && rd ? 0.3 : 0, seg: ADV.fp ? null : [C[0], C[1], C[2], rd ? Math.max(1.8, Math.min(5, rd.L * 0.3)) : 1.8] };   // seg：カメラと人のあいだの葉をうすく（view360.html）
+  CAM_OBS = { x: eye[0], y: eye[1], z: eye[2], r: ADV.fp ? 1.2 : 1.7, fx: dir[0], fy: dir[1], fz: dir[2], far: D * 1.5, c2: 0.3, rd: rd && ADV.fp ? rd.id : null }; P3.eye = { x: eye[0], y: eye[1], z: eye[2], r: D * 1.15 };
 }
 function advHud(A) {
   if (typeof LIVE !== 'undefined' && LIVE.on) { const nm = esc(ADV.f.name || 'ちびダイバー'), q = `🤿 ${nm}${ADV_AI && ADV_AI.auto() && !LIVE.yt ? '<small>💬「ジャンプ」「のって」「そうじ」「たから」で うごくよ</small>' : ''}`; if (ADV.whoH !== q) { ADV.whoH = q; advEl('who').innerHTML = q; } return; }   // 配信：名前と、コメントでの動かし方だけ（自動・手動の表示は、いらないと言われた）
