@@ -9348,7 +9348,7 @@ function drawScene(g, t, opt) {
     const A = ANIM.get(f.id);
     if (!A || (f.dead && f.dead.out)) continue;
     if (wide) { const p = G.proj(A.x, A.y, A.z), r = f.L * 1.2 * G.ppc; if (p.X + r < wx0 || p.X - r > wx1) continue; }
-    const it = { z: typeof fishDecoZ === 'function' && G.w <= 200 ? fishDecoZ(A, f, L) : A.z, fish: f, hb: null };
+    const it = { z: A.mag ? -5 : typeof fishDecoZ === 'function' && G.w <= 200 ? fishDecoZ(A, f, L) : A.z, fish: f, hb: null };   // A.mag：レンズの目の前に大きく映しているもの（live.html の liveShow）。いちばん手前
     it.draw = () => {
       let hb = null;
       // 1匹でまちがいが起きても、その魚だけ描かない（ほかの魚・手前の水草・名札まで描けなくならないように）
@@ -9810,11 +9810,11 @@ function sideSlot(C, k0, lo2) {
 }
 // 魚を奥から順に並べる。重なって見える2匹の順は、はなれるまで変えない。返す F：[{ it, id, z（描く奥行き）, x, y, hx, hy（画面の絵の単位）, th（体の厚み cm）}]
 function orderFish(fit) {
-  const F = fit.map(it => { const A = ANIM.get(it.fish.id), l = it.fish.L, P = G.proj(A.x, A.y, A.z), k = G.ppc * P.s, c = Math.abs(Math.cos(A.yaw || 0) * Math.cos(A.pitch || 0)), h = FHH[it.fish.sp] || 0.17; if (it.fish.sp === 'micro') return { it, id: it.fish.id, z: it.z, x: P.X, y: P.Y, hx: l * k * 0.6, hy: l * k * 0.6, th: 0.4 }; return { it, id: it.fish.id, z: it.z, x: P.X, y: P.Y, hx: l * k * (0.5 * c + 0.1), hy: l * k * (h + 0.4 * Math.abs(Math.sin(A.pitch || 0)) + 0.03), th: Math.min(2.2, l * 0.09) }; }).sort((a, b) => b.z - a.z);
+  const F = fit.map(it => { const A = ANIM.get(it.fish.id), l = it.fish.L, P = G.proj(A.x, A.y, A.z), k = G.ppc * P.s, c = Math.abs(Math.cos(A.yaw || 0) * Math.cos(A.pitch || 0)), h = FHH[it.fish.sp] || 0.17; if (A.mag) return { it, id: it.fish.id, z: it.z, x: P.X, y: P.Y, hx: 1e4, hy: 1e4, th: 0.4, mag: true }; if (it.fish.sp === 'micro') return { it, id: it.fish.id, z: it.z, x: P.X, y: P.Y, hx: l * k * 0.6, hy: l * k * 0.6, th: 0.4 }; return { it, id: it.fish.id, z: it.z, x: P.X, y: P.Y, hx: l * k * (0.5 * c + 0.1), hy: l * k * (h + 0.4 * Math.abs(Math.sin(A.pitch || 0)) + 0.03), th: Math.min(2.2, l * 0.09) }; }).sort((a, b) => b.z - a.z);
   const n = F.length, N = new Map(), back = F.map(() => []);   // back[i]：i より先に描く魚
   for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
     const a = F[i], b = F[j]; if (Math.abs(a.x - b.x) > a.hx + b.hx || Math.abs(a.y - b.y) > a.hy + b.hy) continue;
-    const s = a.id < b.id, key = s ? a.id + '|' + b.id : b.id + '|' + a.id, cur = s ? 1 : -1, use = G.w > 200 && Math.abs(a.z - b.z) > 2.5 ? cur : FISH_ORD.get(key) || cur; N.set(key, use);   // 1：番号の小さいほうが奥
+    const s = a.id < b.id, key = s ? a.id + '|' + b.id : b.id + '|' + a.id, cur = s ? 1 : -1, use = a.mag || b.mag || G.w > 200 && Math.abs(a.z - b.z) > 2.5 ? cur : FISH_ORD.get(key) || cur; N.set(key, use);   // 1：番号の小さいほうが奥
     if ((use === 1) === s) back[j].push(i); else back[i].push(j);
   }
   FISH_ORD = N;
@@ -12353,8 +12353,11 @@ const MI3AV = {
   astro: { n: '宇宙飛行士', i: '🧑‍🚀', price: 3000, id: 5, parts: ['av_astro'], glass: 'av_astro_g', pf: [0.017, 0.013], pal: [[0.76, 0.77, 0.78], [0.30, 0.33, 0.36], [0.90, 0.30, 0.05], [0.85, 0.85, 0.85]], hd: [0.70, 0.71, 0.72], gl: [0.36, 0.38, 0.41], a1: [0.90, 0.32, 0.06], a2: [0.12, 0.38, 0.78], d: '白い宇宙服。まるいヘルメット' },
   brass: { n: 'むかしの潜水士', i: '⚓', price: 4000, id: 6, parts: ['av_brass'], glass: 'av_brass_g', pf: [0.013, 0.011], pal: [[0.40, 0.30, 0.170], [0.20, 0.120, 0.062], [0.52, 0.42, 0.28], [0.85, 0.85, 0.85]], hd: [0.24, 0.150, 0.080], gl: [0.20, 0.110, 0.055], a1: [0.52, 0.36, 0.16], a2: [0.62, 0.34, 0.12], d: '真ちゅうのヘルメットと、鉛のくつ' },
   king: { n: '王さま', i: '👑', price: 5000, id: 7, parts: ['av_king'], pf: [0.005, 0.003], pal: [[0.050, 0.075, 0.30], [0.80, 0.79, 0.75], [0.56, 0.018, 0.050], [0.90, 0.89, 0.85]], gl: [0.84, 0.83, 0.79], a1: [0.55, 0.03, 0.06], a2: [0.86, 0.62, 0.18], d: '金のかんむりと、赤いマント' },
+  // own：衣装でなく、体そのものがちがう（alumi3d.html。写真をはった体。ボンベ・フィン・マスクはなし）
+  alumi: { n: 'アルミノイド君', i: '🦾', price: 3000, id: 8, own: 'noid', parts: [], pf: [0, 0], pal: [[0.7, 0.7, 0.7], [0.4, 0.4, 0.4], [0.5, 0.5, 0.5], [0.8, 0.8, 0.8]], hd: [0.7, 0.7, 0.7], gl: [0.6, 0.6, 0.6], a1: [0.55, 0.57, 0.60], a2: [0.30, 0.32, 0.36], d: 'アルミホイルの きん肉ボディ。目が光る。6色' },
+  almuse: { n: 'アルミューズノイド君', i: '🪩', price: 3000, id: 9, own: 'muse', parts: [], pf: [0, 0], pal: [[0.7, 0.7, 0.7], [0.4, 0.4, 0.4], [0.5, 0.5, 0.5], [0.8, 0.8, 0.8]], hd: [0.7, 0.7, 0.7], gl: [0.6, 0.6, 0.6], a1: [0.55, 0.57, 0.60], a2: [0.30, 0.32, 0.36], sz: 0.58, d: 'もこもこ銀色スーツ。身長は アルミノイド君の 腰まで' },
 };
-const MI3AV_ORDER = ['diver', 'santa', 'deer', 'ninja', 'shark', 'astro', 'brass', 'king'];
+const MI3AV_ORDER = ['diver', 'santa', 'alumi', 'almuse', 'deer', 'ninja', 'shark', 'astro', 'brass', 'king'];
 const avOf = f => MI3AV[f && f.av] || MI3AV.diver;
 const avGift = k => { const d = MI3AV[k].gift; return !!d && gameNow() < Date.parse(d + 'T23:59:59+09:00'); };
 const avPrice = k => MI3AV[k].price && !avGift(k) ? MI3AV[k].price : 0;
@@ -12514,14 +12517,16 @@ function openAvatar(id) {
     ${f && L.length > 1 ? `<div style="display:flex; gap:5px; flex-wrap:wrap; margin-bottom:8px;">${L.map(m => `<button class="gray" style="height:32px; padding:0 12px; font-size:12.5px; ${m === f ? 'outline:2px solid #7fe3f2;' : ''}" onclick="openAvatar(${m.id})">${esc(m.name || '')}</button>`).join('')}</div>` : ''}
     <div style="display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:8px;">${MI3AV_ORDER.map(k => { const d = MI3AV[k], own = avHas(k), p = avPrice(k), gift = avGift(k) && !own, on = cur === k;
       return `<div class="item" style="flex-direction:column; align-items:stretch; gap:5px; margin:0; padding:8px;${on ? ' border-color:#7fe3f2;' : gift ? ' border-color:#e0a420;' : ''}"><canvas width="240" height="250" data-av="${k}" style="width:100%; aspect-ratio:240/250; border-radius:10px;"></canvas>
-        <div style="font-size:13.5px; font-weight:800;">${d.i} ${d.n}</div><div style="font-size:11px; min-height:30px; opacity:0.85;">${gift ? `🎁 ${Number(d.gift.slice(5, 7))}月${Number(d.gift.slice(8))}日まで プレゼント中！` : d.d || 'スーツの色は 8色からえらべます'}</div>
+        <div style="font-size:13.5px; font-weight:800;">${d.i} ${d.n}</div><div style="font-size:11px; min-height:30px; opacity:0.85;">${gift ? `🎁 ${Number(d.gift.slice(5, 7))}月${Number(d.gift.slice(8))}日まで プレゼント中！` : d.d || 'スーツの色は 8色からえらべます'}</div>${k === 'alumi' && f ? al3cols(f, 21) : ''}
         ${on ? '<button class="gray" disabled style="height:36px;">着ています</button>' : own ? `<button style="height:36px;" ${f ? '' : 'disabled'} onclick="avWear(${f ? f.id : 0}, '${k}')">着せる</button>` : `<button style="height:36px;${gift ? ' background:linear-gradient(180deg,#e0a420,#9a6a08);' : ''}" ${S.coins >= p ? '' : 'disabled'} onclick="avBuy(${f ? f.id : 0}, '${k}')">${p ? '🪙' + p.toLocaleString() : '🎁 もらう'}</button>`}</div>`; }).join('')}</div>
     <button class="big sub" onclick="openMicro(${f ? f.id : ''})">🤿 ちびダイバーの画面へ</button><button class="close" onclick="closeModal()">閉じる</button>`);
-  mi3pics([...document.querySelectorAll('#modal-body canvas[data-av]')].map((c, i) => [c, Object.assign(mi3new({ seed: f ? f.seed : 20261225, suit: f ? f.suit : 0 }), { av: c.dataset.av }), { t: 0.4 + i * 0.13 }]));
+  mi3pics([...document.querySelectorAll('#modal-body canvas[data-av]')].map((c, i) => [c, Object.assign(mi3new({ seed: f ? f.seed : 20261225, suit: f ? f.suit : 0, al: f ? f.al : 0 }), { av: c.dataset.av }), { t: 0.4 + i * 0.13 }]));
 }
-function avWear(id, k) { const f = (S.tank.micro || []).find(m => m.id === id); if (!f || !avHas(k)) return; if (k === 'diver') delete f.av; else f.av = k; save(); openAvatar(id); toast(`${MI3AV[k].i} ${f.name} が「${MI3AV[k].n}」に 着がえました`); }
+// 衣装によって身長がかわる人（sz：もとの身長の何倍か。アルミューズノイド君は、アルミノイド君の腰まで）。もとの身長は f.L0 にとっておく
+function avFit(f) { const V = f.av && MI3AV[f.av], k = V && V.sz || 1; if (k !== 1) { if (f.L0 == null) f.L0 = f.L; f.L = +(f.L0 * k).toFixed(2); } else if (f.L0 != null) { f.L = f.L0; delete f.L0; } return f; }
+function avWear(id, k) { const f = (S.tank.micro || []).find(m => m.id === id); if (!f || !avHas(k)) return; if (k === 'diver') delete f.av; else f.av = k; avFit(f); save(); openAvatar(id); toast(`${MI3AV[k].i} ${f.name} が「${MI3AV[k].n}」に 着がえました`); }
 function avBuy(id, k) {
-  const p = avPrice(k); if (!MI3AV[k] || avHas(k) || S.coins < p) return; S.coins -= p; S.owned.av = S.owned.av || {}; S.owned.av[k] = true; const f = (S.tank.micro || []).find(m => m.id === id); if (f) f.av = k;
+  const p = avPrice(k); if (!MI3AV[k] || avHas(k) || S.coins < p) return; S.coins -= p; S.owned.av = S.owned.av || {}; S.owned.av[k] = true; const f = (S.tank.micro || []).find(m => m.id === id); if (f) { f.av = k; avFit(f); }
   if (typeof sndFX === 'function') sndFX('water'); save(); renderAll(); openAvatar(id); toast(p ? `${MI3AV[k].i} 「${MI3AV[k].n}」を 買いました` : `🎁 「${MI3AV[k].n}」を もらいました！${f ? '' : ' 🤿 でちびダイバーを入れると 着せられます'}`, 3600);
 }
 const avGiftNew = () => S ? MI3AV_ORDER.find(k => avGift(k) && !avHas(k)) : null;   // まだもらっていない配布の衣装
@@ -13010,7 +13015,7 @@ function mi3pose(f, A, opt) {
   const ms = opt.t != null ? opt.t * 1000 : MI3.now != null ? MI3.now : performance.now(), B = mi3basis(A), t = ms / 1000, q = A.q || mi3want(A.an || 'hover', A.ph || 0, t, A);
   const Bn = mi3bones(q); let dy = 0;
   if (A.gk > 0.01) { const gt = A.sl ? mi3gt(A, B, f.L) : null; let lo = 1e9, l0 = 1e9; for (const [b, x, y, z] of MI3GP) { const o = b * 12, R = i => Bn[o + i] * x + Bn[o + i + 1] * y + Bn[o + i + 2] * z + Bn[o + i + 3], w = R(4), v = w - (gt ? gt(R(0), R(8)) : 0); if (v < lo) lo = v; if (w < l0) l0 = w; } dy = ((A.kn > 0 && A.kn < 1 ? Math.max(0, mi3key(MI3KB, A.kn)[0] - 0.512 + l0) : 0) - lo) * f.L * A.gk; }   // 坂や砂の山の上では、その点の地面から（しゃがむとちゅうは、少し浮く）
-  const sx = (q[37] || 0) * f.L, sf = (q[38] || 0) * f.L; return { C: [A.x + B.S[0] * sx + B.F[0] * sf, A.y + dy + B.S[1] * sx + B.F[1] * sf, A.z + B.S[2] * sx + B.F[2] * sf], F: B.F, U: B.U, S: B.S, L: f.L, tool: A.tool, hw: A.hw && A.mt > 0.16 ? A.hw : null, cam: A.cmK > 0.05 ? A : null, B: Bn, t: t % 1000, lamp: A.lamp || 0, blink: A.shut || Math.sin(t * 0.9 + (f.seed % 13)) > 0.985 ? 0.12 : 1, look: Math.sin(t * 0.6 + (f.seed % 7)) * 0.6, vy: A.hvy || 0, vx: A.hvx || 0 };
+  const sx = (q[37] || 0) * f.L, sf = (q[38] || 0) * f.L; return { C: [A.x + B.S[0] * sx + B.F[0] * sf, A.y + dy + B.S[1] * sx + B.F[1] * sf, A.z + B.S[2] * sx + B.F[2] * sf], F: B.F, U: B.U, S: B.S, L: f.L, q, an: A.an || 'hover', cp: miCp(f), tool: A.tool, hw: A.hw && A.mt > 0.16 ? A.hw : null, cam: A.cmK > 0.05 ? A : null, B: Bn, t: t % 1000, lamp: A.lamp || 0, blink: A.shut || Math.sin(t * 0.9 + (f.seed % 13)) > 0.985 ? 0.12 : 1, look: Math.sin(t * 0.6 + (f.seed % 7)) * 0.6, vy: A.hvy || 0, vx: A.hvx || 0 };
 }
 // 1人を描く（VP：cm → 画面・eye：見る向き（w 0）か目の場所（w 1）・lt：明るさ・fg：かすみ・ca：光の網）
 function mi3uni(gl, H, C, F, U, S, L, VP, eye, lt, fg, ca) {
@@ -13065,6 +13070,7 @@ function mi3init() {
   } catch (e) { console.error('ミクロ人間', e); MI3.pend = null; MI3.bad = true; MI3.badT = performance.now(); { const x = GL0 && GL0.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); } return false; }
 }
 function mi3cell(f, A, V, opt) {
+  if (A.mag) V = A.mag(V);   // レンズのすぐ前に来たように、大きく描く（配信だけ。live.html の lshMag）
   const P = mi3pose(f, A, opt), L = P.L, C = P.C, e = 0.02 * L, q = V.proj(C[0], C[1], C[2]), d = [V.proj(C[0] + e, C[1], C[2]), V.proj(C[0], C[1] + e, C[2]), V.proj(C[0], C[1], C[2] + e)];
   const Mx = d.map(o => (o.X - q.X) * V.sx / e), My = d.map(o => (o.Y - q.Y) * V.sy / e), cx = V.ox + q.X * V.sx, cy = V.oy + q.Y * V.sy, k = Math.hypot(Mx[0], My[0]), R = L * 0.92 * k;
   const x0 = Math.floor(cx - R) - 2, y0 = Math.floor(cy - R) - 2, w = Math.ceil(R * 2) + 4; return { f, A, P, opt, Mx, My, cx, cy, x0, y0, w, h: w, px: L * k };
@@ -13200,9 +13206,11 @@ function mi3near0(L, x, y, z, R) {   // 流木と岩だけ
 }
 const mi3dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 // 体の3つの点（足・腰・頭）を、砂・ガラス・水面・流木・岩の外へ出す。足が上を向いた面についていたら true
+//   miK：体のつくりがちがうアバター（MI3AV の K。alumi3d.html のアルミューズノイド君）の数字。ふつうの人なら null
+const miK = f => { const V = f && f.av && MI3AV[f.av]; return V && V.K || null; };
 function mi3solid(L, G, f, A, V) {
-  const R = f.L * 0.085, U = mi3basis(A).U; let gr = false; A.touch = null;
-  for (const o of [-(MI3MID * f.L - R), -0.05 * f.L, 0.34 * f.L]) {
+  const K = miK(f), R = f.L * (K ? K.r : 0.085), U = mi3basis(A).U; let gr = false; A.touch = null;
+  for (const o of K ? K.so.map(v => v * f.L) : [-(MI3MID * f.L - R), -0.05 * f.L, 0.34 * f.L]) {
     const foot = o < -0.3 * f.L, p = [A.x + U[0] * o, A.y + U[1] * o, A.z + U[2] * o]; let mv = null;
     const hit = (n, d, k) => { A.x += n[0] * d; A.y += n[1] * d; A.z += n[2] * d; for (let i = 0; i < 3; i++) p[i] += n[i] * d; const w = mi3dot(V, n); if (w < 0) for (let i = 0; i < 3; i++) V[i] -= n[i] * w; if (k) A.touch = { k, n, p: p.slice() }; mv = 1; };
     const q = L && mi3near(L, p[0], p[1], p[2], R + 0.03); if (q) { if (q.d < R) hit(q.n, Math.min(R - q.d, 0.6), q.k); if (foot && q.n[1] > 0.45) { gr = true; A.on = q.k; A.gn = q.n; } }
@@ -13217,8 +13225,10 @@ function mi3solid(L, G, f, A, V) {
 // 体の当たりの点：[骨, x, y, z（立っているときの場所）, 太さ, 足か]。手足・ひれ・タンク・頭まで見る（前は体のまん中の線だけで、手足が岩や流木に入っていた）
 const MI3CP = [[4, 0.036, 0.935, 0, 0.084], [2, 0.005, 0.735, 0, 0.088], [2, 0, 0.785, 0.100, 0.050], [2, 0, 0.785, -0.100, 0.050], [2, -0.112, 0.700, 0, 0.056], [0, -0.005, 0.530, 0, 0.082], [6, 0, 0.677, 0.208, 0.030], [9, 0, 0.677, -0.208, 0.030], [7, 0, 0.520, 0.337, 0.036], [10, 0, 0.520, -0.337, 0.036], [12, 0.008, 0.285, 0.057, 0.040, 1], [16, 0.008, 0.285, -0.057, 0.040, 1], [13, 0, 0.040, 0.060, 0.032, 1], [17, 0, 0.040, -0.060, 0.032, 1], [14, 0.215, 0.016, 0.068, 0.022, 1], [18, 0.215, 0.016, -0.068, 0.022, 1],
   [7, 0, 0.600, 0.272, 0.030], [10, 0, 0.600, -0.272, 0.030], [11, 0.005, 0.405, 0.055, 0.050, 1], [15, 0.005, 0.405, -0.055, 0.050, 1], [14, 0.108, 0.018, 0.066, 0.026, 1], [18, 0.108, 0.018, -0.066, 0.026, 1]];   // 前腕・もも・ひれのまん中（2026-12-27）
+const miCp = f => { const V = f.av && MI3AV[f.av]; return V && V.cp || null; };   // 当たりの点が人とちがうアバター（ひれ・ボンベのない アルミノイド君）
+function mi3rig(f, A, q) { return { B: mi3bones(q), cp: miCp(f) }; }   // 角度 → 骨（体のつくりがちがうアバターは、その体の骨 K も。alumi3d.html）
 function mi3cpts(P) {   // P：mi3pose・rdPose の形 → 水槽の中での場所
-  const B = P.B, L = P.L; return MI3CP.map(c => { const o = c[0] * 12, x = B[o] * c[1] + B[o + 1] * c[2] + B[o + 2] * c[3] + B[o + 3], y = B[o + 4] * c[1] + B[o + 5] * c[2] + B[o + 6] * c[3] + B[o + 7] - MI3MID, z = B[o + 8] * c[1] + B[o + 9] * c[2] + B[o + 10] * c[3] + B[o + 11]; return [P.C[0] + (P.F[0] * x + P.U[0] * y + P.S[0] * z) * L, P.C[1] + (P.F[1] * x + P.U[1] * y + P.S[1] * z) * L, P.C[2] + (P.F[2] * x + P.U[2] * y + P.S[2] * z) * L, c[4] * L, c[5], c[0] > 4 && c[0] < 8 ? 1 : c[0] > 7 && c[0] < 11 ? 2 : 0]; });
+  const B = (P.K || P).B, L = P.L; return (P.K ? P.K.cp : P.cp || MI3CP).map(c => { const o = c[0] * 12, x = B[o] * c[1] + B[o + 1] * c[2] + B[o + 2] * c[3] + B[o + 3], y = B[o + 4] * c[1] + B[o + 5] * c[2] + B[o + 6] * c[3] + B[o + 7] - MI3MID, z = B[o + 8] * c[1] + B[o + 9] * c[2] + B[o + 10] * c[3] + B[o + 11]; return [P.C[0] + (P.F[0] * x + P.U[0] * y + P.S[0] * z) * L, P.C[1] + (P.F[1] * x + P.U[1] * y + P.S[1] * z) * L, P.C[2] + (P.F[2] * x + P.U[2] * y + P.S[2] * z) * L, c[4] * L, c[5], c[0] > 4 && c[0] < 8 ? 1 : c[0] > 7 && c[0] < 11 ? 2 : 0]; });
 }
 // 手足・ひれ・タンクを、物・砂・ガラスの外へ（体ごと少しずつずらす）。P：体の点（動かしたぶん、いっしょにずらす）
 function mi3limbs(L, G, A, V, P, dt) {
@@ -13260,7 +13270,7 @@ function mi3bump(t, f, A, V, P, dt, live, walk) {
 // 水草の葉：葉は、人にふれたところがよけて（plant3d.html の p3dyn・uL）、よけきれないぶんは人がおし返される。かたい葉ほど強く。やわらかい草むらでは少しおそく
 //   K：おし返す強さ。よけたあとの葉（いま見えている形）と、体の線（頭〜足）でくらべる（2026-12-27）
 const MI3LF = { vallis: 0.35, rotala: 0.45, sword: 0.80, javafern: 0.85, anubias: 1 };
-const mi3line = (f, A) => { const b = A.be == null ? 1.2 : A.be, c = Math.cos(b); return { id: f.id, L: f.L * 0.95, t0: 0.60, t1: 0.52, pk: 0.9, x: A.x, y: A.y, z: A.z, ax: Math.cos(A.yaw) * c, ay: Math.sin(b), az: Math.sin(A.yaw) * c, hh: f.L * 0.14, th: f.L * 0.14 }; };   // 頭〜足の線
+const mi3line = (f, A) => { const b = A.be == null ? 1.2 : A.be, c = Math.cos(b); return { id: f.id, L: f.L * 0.95, t0: 0.60, t1: 0.52, pk: 0.9, x: A.x, y: A.y, z: A.z, ax: Math.cos(A.yaw) * c, ay: Math.sin(b), az: Math.sin(A.yaw) * c, hh: f.L * (miK(f) || MI3LN).ln, th: f.L * (miK(f) || MI3LN).ln }; }, MI3LN = { ln: 0.14 };   // 頭〜足の線
 function mi3leaves(t, f, A, V, L, P, dt) {
   if (!t.plants.length || !L) return; let st = 0, bx = 0, by = 0, bz = 0, bd = 0, ds = 0; const F = mi3line(f, A), R = F.th + 0.1, far = f.L * 0.6 + 1.2;
   for (const p of t.plants) {
@@ -13282,7 +13292,8 @@ function mi3step(t, f, A, G, L, dt, I, T, live) {
   if (A.ride != null) { mi3mount(t, f, A, dt, T, L, I.ra); mi3bump(t, f, A, V, mi3cpts(mi3pose(f, A, { t: T })), dt, live, false); mi3breath(f, A, dt); A.lamp += ((I.lamp || 0) - A.lamp) * (1 - Math.exp(-dt * 6)); return; }
   if (A.rdP) rdLeave(A); A.rk = 0; A.raw = 0; A.raK = null; A.grT = Math.max(0, (A.grT || 0) - dt); A.jT = Math.max(0, (A.jT || 0) - dt); const L0 = L; if (L && !mi3near(L, A.x, A.y, A.z, 0.66 * f.L + 0.8 + (Math.hypot(...V) + 0.6) * dt)) L = null;   // まわりに何もなければ、流木や石とのくらべは とばす（砂とガラスだけ）
   if (walk) {
-    const k = 1 - Math.exp(-dt * (A.gr ? 9 : 2.4)), up = 1 - 0.92 * mi3ss(0, 0.5, A.kn || 0); V[0] += (I.v[0] * up - V[0]) * k; V[2] += (I.v[2] * up - V[2]) * k;   // ひざまずいていたら、立ち上がってから歩く
+    const k = 1 - Math.exp(-dt * (A.gr ? 9 : 2.4)), up = (1 - 0.92 * mi3ss(0, 0.5, A.kn || 0)) * (f.L0 ? Math.pow(f.L / f.L0, 0.55) : 1);   // 小さい人は、少しゆっくり歩く（足が速く動きすぎない）
+    V[0] += (I.v[0] * up - V[0]) * k; V[2] += (I.v[2] * up - V[2]) * k;   // ひざまずいていたら、立ち上がってから歩く
    
     if (I.jump && A.grT > 0 && A.jT <= 0) { V[1] = 11; A.gr = false; A.grT = 0; A.jT = 0.3; A.jumped = true; }
     V[1] = Math.max(V[1] - (V[1] > 0 && I.hold ? 9.5 : 16) * dt, -8);
@@ -13297,7 +13308,7 @@ function mi3step(t, f, A, G, L, dt, I, T, live) {
   const yT = I.face != null ? I.face : ws > 0.25 ? Math.atan2(I.v[2], I.v[0]) : null, yr = yT == null ? 0 : clamp(angDiff(yT, A.yaw) * 6.5, -lim, lim);
   A.yv = lerp(A.yv || 0, yr, 1 - Math.exp(-dt * 14)); if (I.bd && I.bd.yaw != null) A.yv = 0; A.yaw = angDiff(A.yaw + A.yv * dt, 0); A.yr = lerp(A.yr || 0, yr, 1 - Math.exp(-dt * 6));   // yv：回りはじめも なめらかに
   const sk = walk ? 0 : mi3ss(0.6, 2.4, s) * (I.an && I.an !== 'swim' ? 0 : 1), pit = Math.atan2(V[1], Math.max(0.25, hs));
-  const bd = I.bd || {}, tb = walk ? Math.PI / 2 : lerp(1.24, clamp(pit, -1.2, 1.42), sk), tr = clamp((A.yr || 0) * 0.20, -0.6, 0.6) * sk, nz = (v, w) => v - 6.283185 * Math.round((v - w) / 6.283185);   // bd：アクションが決める体の向き（宙返りは be が 2π ふえる・きりもみは ro。おわったら、同じ向きの 近い数にもどす）
+  const bd = I.bd || {}, KB = miK(f), tb = walk ? Math.PI / 2 : KB ? lerp(1.30, clamp(Math.max(pit, -0.9) + KB.fly, -0.5, 1.42), sk) : lerp(1.24, clamp(pit, -1.2, 1.42), sk), tr = clamp((A.yr || 0) * 0.20, -0.6, 0.6) * sk, nz = (v, w) => v - 6.283185 * Math.round((v - w) / 6.283185);   // bd：アクションが決める体の向き（宙返りは be が 2π ふえる・きりもみは ro。おわったら、同じ向きの 近い数にもどす）
   const bv = A.bv || (A.bv = [0, 0, 0]), spr = (x, i, to, w) => { const o = x - to, c = bv[i] + w * o, e = Math.exp(-w * dt); bv[i] = (bv[i] - w * c * dt) * e; return to + (o + c * dt) * e; };   // 行きすぎない ばね（前は、泳ぎから立つときに 体が1コマで30度も起きた）
   if (bd.be != null) { A.be = bd.be; bv[0] = 0; } else { A.be = nz(A.be, tb); A.be = spr(A.be, 0, tb, walk ? 9 : 6.5); } if (bd.ro != null) { A.ro = bd.ro; bv[1] = 0; } else { A.ro = nz(A.ro, tr); A.ro = spr(A.ro, 1, tr, 6.5); } if (bd.yaw != null) A.yaw = angDiff(bd.yaw, 0);
   A.sw = clamp(s / 6, 0.25, 1); A.v = s;
@@ -13341,7 +13352,7 @@ function mi3foot(f, A, ik, kn) {
 // 足のひれは やわらかいゴム：先が砂・岩・ガラスに当たるときは、そこで曲がる（前は、ひれの先が砂や岩にささって見えた）
 const MI3FT = [[14, 0.30, 0.016, 0.066], [18, 0.30, 0.016, -0.066]], MI3FL = [0.30, 0.235, 0.17];   // MI3FL：ひれの先・まん中・根もと
 function mi3finBend(f, A, G, L, dt, T, fb) {
-  const P = mi3pose(f, A, { t: T }), B = P.B, k = 1 - Math.exp(-dt * 22 * (1 - 0.8 * mi3ss(0, 1, A.slk || 0)));
+  const P = mi3pose(f, A, { t: T }), B = P.B, k = 1 - Math.exp(-dt * 22 * (1 - 0.8 * mi3ss(0, 1, A.slk || 0))); if (f.av && MI3AV[f.av] && MI3AV[f.av].own) { fb[0] *= 1 - k; fb[1] *= 1 - k; return P; }   // はだしの2人（alumi3d.html）は、ひれがない
   MI3FT.forEach((c, i) => {
     const o = c[0] * 12, W = v => [0, 1, 2].map(j => P.F[j] * v[0] + P.U[j] * v[1] + P.S[j] * v[2]), u = W([B[o + 1], B[o + 5], B[o + 9]]), r = 0.012 * P.L; let w = 0;
     for (const x0 of MI3FL) {   // 先・まん中・根もとのうち、いちばん多く曲がるところに合わせる
@@ -13408,8 +13419,9 @@ function mi3seats(L, G, H, ms) {
   let Q = L.seats; if (!Q || Math.abs(Q.H - H) > 0.12) Q = L.seats = { a: [], n: 0, H }; if (!ms || Q.a.length >= 16 || Q.n >= 900) return Q.a; const T = performance.now(); if (decoObs(L).tmp || typeof v360rockWarm === 'function' && !v360rockWarm(L, ms)) return Q.a;
   do { Q.n++; const s = mi3seatTry(L, G, H); if (s && !Q.a.some(o => Math.hypot(o.p[0] - s.p[0], o.p[2] - s.p[2]) < 1.2)) Q.a.push(s); } while (performance.now() - T < ms && Q.a.length < 16 && Q.n < 900); return Q.a;
 }
-function mi3seat(L, G, H, A) {   // その中から：手前を向いて・かたむきが少なく・葉に かくれず・近い所。さっきすわった所は あとまわし
-  const c = mi3leafs(L.t); let b = null, bs = 1e9; for (const s of mi3seats(L, G, H, 0)) { const v = s.sc + (s.used || 0) * 0.5 + Math.random() * 0.8 + (A ? Math.hypot(s.p[0] - A.x, s.p[2] - A.z) / 45 : 0) + (c ? Math.min(1.5, mi3leafAt(c, s.p[0], s.p[1] + 0.4 * H, s.p[2]) * 8) : 0); if (v < bs) { bs = v; b = s; } } return b;
+function mi3seat(L, G, H, A, K) {   // K：体のつくりがちがうアバター。おなかと頭が、まわりの枝や岩に当たらない所だけ
+  const fit = s => !K || K.sit.every(([h, r]) => { const p = s.p, q = mi3near(L, p[0], p[1] + h * H, p[2], r * H); return !q && p[0] > r * H && p[0] < G.w - r * H && p[2] > r * H && p[2] < G.d - r * H && p[1] + (h + r) * H < G.yW; });   // その中から：手前を向いて・かたむきが少なく・葉に かくれず・近い所。さっきすわった所は あとまわし
+  const c = mi3leafs(L.t); let b = null, bs = 1e9; for (const s of mi3seats(L, G, H, 0)) { if (!fit(s)) continue; const v = s.sc + (s.used || 0) * 0.5 + Math.random() * 0.8 + (A ? Math.hypot(s.p[0] - A.x, s.p[2] - A.z) / 45 : 0) + (c ? Math.min(1.5, mi3leafAt(c, s.p[0], s.p[1] + 0.4 * H, s.p[2]) * 8) : 0); if (v < bs) { bs = v; b = s; } } return b;
 }
 // 葉のこさ（adventure.html の camGrid の表。葉の面積÷体積。0.1 くらいから「草むら」）
 function mi3leafAt(c, x, y, z) { const h = c.h, X = Math.round(x / h), Y = Math.round(y / h), Z = Math.round(z / h); return X < 0 || Y < 0 || Z < 0 || X >= c.nx || Y >= c.ny || Z >= c.nz ? 0 : c.F[(Y * c.nz + Z) * c.nx + X]; }
@@ -13422,12 +13434,30 @@ function mi3spot(t, f, A, G, L, lo, hi) {   // 行き先：物のそばでない
   }
   return b || [G.w / 2, lerp(G.subAt(G.w / 2, G.d / 2), G.yW, 0.6), G.d / 2];
 }
+// a から b まで、体が通れるか（はしは、いま立っている所・行き先のすきまに合わせて せまくてもよい）
+function mi3clear(L, a, b) {
+  const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l = Math.hypot(...d), n = Math.ceil(l / 0.9), g = p => { const q = mi3near(L, p[0], p[1], p[2], 1); return q ? Math.max(0.15, q.d - 0.06) : 1; }, ga = g(a), gb = g(b);
+  for (let i = 1; i < n; i++) { const u = i / n, q = mi3near(L, a[0] + d[0] * u, a[1] + d[1] * u, a[2] + d[2] * u, 1); if (q && q.d < Math.min(0.85, ga + 0.55 * u * l, gb + 0.55 * (1 - u) * l)) return false; } return true;
+}
+// まわり道：0.8秒 近づけなくて、まっすぐの道がふさがっていたら、枝や岩のむこうへ まわりこむ点を さがす（1コマに3つずつ）。返すのは その点（いらなければ null）
+function mi3via(L, G, A, B, p, dt) {
+  const P = [A.x, A.y, A.z];
+  if (B.via) { const q = B.via; if (Math.hypot(q[0] - A.x, q[1] - A.y, q[2] - A.z) > 1.1 && (B.vt -= dt) > 0) return q; B.via = null; B.lm = 1e9; }
+  if (B.lp !== B.p) { B.lp = B.p; B.lm = 1e9; B.vn = B.vk = 0; } if (B.d < B.lm - 0.4) { B.lm = B.d; B.lt = 0; return null; } if (B.d < 1 || (B.lt += dt) < 0.8) return null;
+  if (B.vk < 5 && B.vn < 150 && B.d < 30) {
+    if (B.vn % 30 === 0 && mi3clear(L, P, p)) { B.lt = 0; B.vn += B.id == null ? 30 : 0; return null; }   // 道は あいている（魚をよけている・ゆっくり近づいている）
+    for (let i = 0; i < 3; i++) { B.vn++; const a = Math.random() * 6.283, e = mi3rnd(-0.7, 1.1), r = mi3rnd(2, 4 + Math.min(9, B.d)), q = [A.x + Math.cos(a) * Math.cos(e) * r, A.y + Math.sin(e) * r, A.z + Math.sin(a) * Math.cos(e) * r]; if (q[0] < 1.4 || q[0] > G.w - 1.4 || q[2] < 1.3 || q[2] > G.d - 1.3 || q[1] > G.yW - 1.2 || q[1] < G.subAt(q[0], q[2]) + 1.2) continue;
+      const o = mi3near(L, q[0], q[1], q[2], 1); if (o && o.d < 0.95 || !mi3clear(L, P, q) || !mi3clear(L, q, p)) continue; B.via = q; B.vt = 1.5 + r / 2.4; B.vk++; B.lt = 0; B.stk = 0; return q; }
+    return null;
+  }
+  if (B.id == null && B.k !== 'goto' && B.lt > 2.5) { B.T = 0; if (B.s) B.s.used = (B.s.used || 0) + 3; } return null;
+}
 function mi3next(t, f, A, G, L, live, night, want) {   // want：することが きまっているとき（おねがい・配信の自動）
   const B = A.br, W = [['explore', 3], ['walk', 2.6], ['sit', L && !night ? 1.6 : 2.2], ['ride', night ? 0.6 : 2.2], ['watch', 1.6], ['wave', 0.8], ['clean', 1.3], ['act', night ? 2.4 : 3], ['buddy', t.micro.length > 1 ? 1 : 0]].filter(q => q[0] !== B.k); let r = Math.random() * W.reduce((a, q) => a + q[1], 0), k = 'explore';
   for (const q of W) { r -= q[1]; if (r <= 0) { k = q[0]; break; } } if (want) k = want;
-  Object.assign(B, { k, T: 26, st: 0, stk: 0, id: null, face: null, rt: 0, wr: null, hold: 0 }); A.armS = null;
+  Object.assign(B, { k, T: 26, st: 0, stk: 0, id: null, face: null, rt: 0, wr: null }); A.armS = null;
   if (k === 'ride' || k === 'watch') { const c = live.filter(m => mi3canRide(f, m) && !SPECIES[m.sp].bottom && (k === 'watch' || !t.micro.some(o => { const Q = ANIM.get(o.id); return Q && Q.ride === m.id; }))).map(m => [m, ANIM.get(m.id)]).filter(q => q[1]).map(q => [q[0], Math.hypot(q[1].x - A.x, q[1].y - A.y, q[1].z - A.z) - q[0].L * (k === 'ride' ? 1.2 : 0.3) + Math.random() * 14]).sort((a, b) => a[1] - b[1])[0]; if (c && c[1] < 60) B.id = c[0].id; else B.k = 'explore'; }
-  if (k === 'sit') { const s = L && mi3seat(L, G, f.L, A); if (s) { B.p = s.p; B.face = s.face; B.s = s; } else B.k = 'explore'; }
+  if (k === 'sit') { const s = L && mi3seat(L, G, f.L, A, miK(f)); if (s) { B.p = s.p; B.face = s.face; B.s = s; } else B.k = 'explore'; }
   if (k === 'wave') B.p = [clamp(A.x + mi3rnd(-10, 10), G.w * 0.15, G.w * 0.85), clamp(A.y, G.yW * 0.45, G.yW * 0.8), 2.2];
   if (k === 'clean') { B.p = [clamp(A.x + mi3rnd(-14, 14), 2, G.w - 2), mi3rnd(G.subAt(A.x, 1) + 3, G.yW - 2.4), 0.36 * f.L]; B.face = -Math.PI / 2; }
   if (k === 'buddy') { const o = t.micro.filter(m => m !== f)[Math.floor(Math.random() * (t.micro.length - 1))]; B.id = o && o.id; B.T = 14; }
@@ -13441,11 +13471,11 @@ function mi3pick(f, A, night) {
 }
 // アクションの場所をきめる：ask＝おねがいされた（手前・まん中のほうへ来る）。地面でするか、水の中でするか
 function mi3plan(t, f, A, G, k, ask, night, sc) {   // sc(p)：その場所の わるさ 0〜（配信の自動カメラ。live.html）。あるときは、今いる所の近くから
-  const B = A.br || (A.br = {}), front = ask || MI3FRONT.includes(k), L = typeof SCENE_LAYOUT !== 'undefined' && SCENE_LAYOUT && SCENE_LAYOUT.t === t && SCENE_LAYOUT.G === G ? SCENE_LAYOUT : null, gp = { lie: night ? 0.75 : 0.6, hand: 0.6, flip: 0.55, dance: 0.6, bow: 0.8, salute: 0.8, clap: 0.6, peace: 0.4, cheer: 0.4, zen: 0, spin: 0.45, ring: 0.25, photo: 0.35, dolph: 0 }[k], gd = !A.nxW && Math.random() < (gp == null ? 0.4 : gp) && (!sc || A.y - G.subAt(clamp(A.x, 0, G.w), clamp(A.z, 0, G.d)) < 14);
+  const B = A.br || (A.br = {}), front = ask || MI3FRONT.includes(k), L = typeof SCENE_LAYOUT !== 'undefined' && SCENE_LAYOUT && SCENE_LAYOUT.t === t && SCENE_LAYOUT.G === G ? SCENE_LAYOUT : null, gp = { lie: night ? 0.75 : 0.6, hand: 0.6, flip: 0.55, dance: 0.6, bow: 0.8, salute: 0.8, clap: 0.6, peace: 0.4, cheer: 0.4, zen: 0, spin: 0.45, ring: 0.25, photo: 0.35, dolph: 0 }[k], gd = Math.random() < (gp == null ? 0.4 : gp) && (!sc || A.y - G.subAt(clamp(A.x, 0, G.w), clamp(A.z, 0, G.d)) < 14);
   A.aL = [k].concat(A.aL || []).slice(0, 3); let p = null, bs = 1e9; for (let i = 0; i < 24; i++) {   // ひろくて、前のほうから見える所（流木や岩のうしろでない）
     const x = clamp(sc ? A.x + mi3rnd(-10, 10) : front ? A.x + clamp(lerp(A.x, G.w * 0.5, ask ? 0.6 : 0.25) + mi3rnd(-0.22, 0.22) * G.w - A.x, -30, 30) : mi3rnd(0.08, 0.92) * G.w, 2.4, G.w - 2.4), z = sc ? clamp(A.z + mi3rnd(-10, 10), 2.4, Math.max(2.5, G.d - 2.4)) : front ? mi3rnd(2.2, Math.min(G.d * 0.42, 9)) : mi3rnd(2.2, Math.max(3, G.d - 3)), g = G.subAt(x, z), y = gd ? g + 1.9 : clamp(sc ? A.y + mi3rnd(-5, 6) : mi3rnd(0.34, 0.80) * G.yW, g + 3.2, G.yW - 3), w = mi3gap(L, G, x, y, z, 4.5); if (gd && Math.abs(G.subAt(x + 0.8, z) - G.subAt(x - 0.8, z)) > 0.55) continue; let hid = sc ? sc([x, y, z]) * 1.3 : 0; if (L && !sc) for (let q = z - 2; q > 0.5 && hid < 2; q -= 2.2) { const e = mi3near(L, x, y, q, 1.2); if (e && e.d < 1.0) hid++; }
     const s = hid * 7 - w * 1.6 + z * (sc ? 0 : front ? 0.35 : 0.08) + Math.hypot(x - A.x, y - A.y, z - A.z) * 0.10 + Math.random() * 2; if (s < bs) { bs = s; p = [x, y, z]; } }
-  Object.assign(B, { k: 'act', a: k, st: 0, stk: 0, id: null, face: null, rt: 0, T: 26, p: p || [clamp(A.x, 3, G.w - 3), G.yW * 0.6, 3], gd: gd && !!p, E: null, z: 0, v: ask ? 6 : 3.8, wr: null, hold: 0, nap: night ? 2 : Math.random() < 0.4 ? 1 : 0 }); A.armS = null;
+  Object.assign(B, { k: 'act', a: k, st: 0, stk: 0, id: null, face: null, rt: 0, T: 26, p: p || [clamp(A.x, 3, G.w - 3), G.yW * 0.6, 3], gd: gd && !!p, E: null, z: 0, v: ask ? 6 : 3.8, wr: null, nap: night ? 2 : Math.random() < 0.4 ? 1 : 0 }); A.armS = null;
 }
 // 今していることを、きれいに終える（毎コマ呼ぶ）。→ true：つぎのことを してよい（さか立ちは おりてから・すわっていたら おし出して・ひざまずいていたら 立ち上がってから）
 function mi3free(A, B) {
@@ -13458,7 +13488,7 @@ function mi3ai(t, f, A, G, L, dt, T, live, light) {
   B.T -= dt;
   if (A.nxA) {   // おねがいされたこと（🤿 の画面・配信のコメント）：今していることを きれいに終えてから。魚に乗ったままできるものは そのまま
     const w = A.nxA, rq = w === 'ride' || w === 'surf'; if (A.ride != null && B.k === 'ride' && (rq || MI3ACT_RIDE.includes(w))) { if (A.an === 'ride' && A.rk >= 1) { A.nxA = null; B.ra = w === 'ride' ? null : w; B.rw = 0; B.rx = rq ? 99 : 6; B.T = Math.max(B.T, 13); } else if (B.T < 1) B.T = 1; }
-    else { if (A.ride != null) A.ride = null; if (mi3free(A, B)) { A.nxA = null; if (rq) { mi3next(t, f, A, G, L, live, night, 'ride'); B.wr = w === 'surf' ? w : null; } else mi3plan(t, f, A, G, w, true, night); A.nxW = false; } else if (B.T < 0.01) B.T = 0.01; }
+    else { if (A.ride != null) A.ride = null; if (mi3free(A, B)) { A.nxA = null; if (rq) { mi3next(t, f, A, G, L, live, night, 'ride'); B.wr = w === 'surf' ? w : null; } else mi3plan(t, f, A, G, w, true, night); } else if (B.T < 0.01) B.T = 0.01; }
   }
   if (B.T <= 0 && B.k === 'act' && B.st && mi3busy(B.E)) { mi3actStop(B.E); B.T = 0.5; } if (B.T <= 0 && B.k === 'walk' && A.gd && A.kn > 0.05 && B.st !== 3) { B.st = 3; B.T = 1.25; }   // ひざまずいていたら、立ち上がってから つぎへ
   if (B.T <= 0 || !B.k) { if (A.ride != null) A.ride = null; mi3next(t, f, A, G, L, live, night); }
@@ -13468,17 +13498,18 @@ function mi3ai(t, f, A, G, L, dt, T, live, light) {
     if (c && (W[4] -= dt) <= 0) { W[4] = 0.3; let b = 1e9; for (const o of MI3WY) { const y = y0 + o[0], e = clamp(p0 + o[1], -1.2, 1.2), v = [Math.cos(y) * Math.cos(e), Math.sin(e), Math.sin(y) * Math.cos(e)], X = A.x + v[0] * D * 0.6, Y = A.y + v[1] * D * 0.6, Z = A.z + v[2] * D * 0.6; let s = mi3leafWay(c, A.x, A.y, A.z, v, D) + Math.abs(o[0]) * 0.34 + Math.abs(o[1]) * 0.3 - (o[0] === W[2] && o[1] === W[3] ? 0.12 : 0); if (X < 1.5 || X > G.w - 1.5 || Z < 1.5 || Z > G.d - 1.5 || Y > G.yW - 1.2 || Y < G.subAt(X, Z) + 1) s += 3; if (s < b) { b = s; W[2] = o[0]; W[3] = o[1]; } } } else if (!c) W[2] = W[3] = 0;
     const e = 1 - Math.exp(-dt * 3); W[0] += (W[2] - W[0]) * e; W[1] += (W[3] - W[1]) * e; if (Math.abs(W[0]) + Math.abs(W[1]) > 0.02) { const y = y0 + W[0], q = clamp(p0 + W[1], -1.3, 1.3); k[0] = Math.cos(y) * Math.cos(q); k[1] = Math.sin(q); k[2] = Math.sin(y) * Math.cos(q); }
   };
-  // 行き先へ：流木・岩・ガラスの手前でよける
+  // 行き先へ：流木・岩・ガラスの手前でよける。枝やアーチにはばまれて近づけないとき（前は、同じ所で泳ぎつづけた）は まわり道 mi3via へ。道がなければ、あきらめて つぎのことへ
   const go = (p, v, stop) => {
-    const d = [p[0] - A.x, p[1] - A.y, p[2] - A.z], l = Math.hypot(...d) || 1e-3, k = [0, 1, 2].map(i => d[i] / l); mi3round(k, l); const q = L && mi3near(L, A.x + k[0] * 1.3, A.y + k[1] * 1.3, A.z + k[2] * 1.3, 1.5); B.d = l;
+    B.d = Math.hypot(p[0] - A.x, p[1] - A.y, p[2] - A.z); if (L) { const w = mi3via(L, G, A, B, p, dt); if (w) { p = w; stop = 1; } }
+    const d = [p[0] - A.x, p[1] - A.y, p[2] - A.z], l = Math.hypot(...d) || 1e-3, k = [0, 1, 2].map(i => d[i] / l); mi3round(k, l); const q = L && mi3near(L, A.x + k[0] * 1.3, A.y + k[1] * 1.3, A.z + k[2] * 1.3, 1.5);
     if (q && q.d < 1.1 && l > 1.8) { const w = mi3dot(k, q.n), a = clamp((1.1 - q.d) * 1.1, 0, 1.3); for (let i = 0; i < 3; i++) k[i] += q.n[i] * a - (w < 0 ? q.n[i] * w * 0.6 : 0); k[1] += 0.25 * a; const m = Math.hypot(...k) || 1; for (let i = 0; i < 3; i++) k[i] /= m; }
     for (const m of live) { if (m.sp === 'micro' || m.id === B.id || m.boxed || SPECIES[m.sp].crit) continue; const Q = ANIM.get(m.id), R = m.L * 0.5 + 3; if (!Q || Math.abs(Q.x - A.x) > R || Math.abs(Q.z - A.z) > R || Math.abs(Q.y - A.y) > R) continue; const c = f3axis({ x: A.x + k[0] * 0.9, y: A.y + k[1] * 0.9, z: A.z + k[2] * 0.9 }, Q, m.L), rr = m.L * 0.16 + 1.7; if (c.d < rr) { const a = (1 - c.d / rr) * 1.6 / c.d; k[0] += c.x * a; k[1] += c.y * a * 0.7; k[2] += c.z * a; const e = Math.hypot(...k) || 1; for (let i = 0; i < 3; i++) k[i] /= e; } }   // 魚の体もよけて通る
-    const s = v * pace * clamp(l / (stop || 2.2), 0.12, 1); B.stk = l > 1.5 && Math.hypot(...(A.V || [0, 0, 0])) < 0.5 ? (B.stk || 0) + dt : 0; if (B.stk > 2) B.T = 0; return { v: k.map(q => q * s), mode: 'swim', lamp };
+    const s = v * pace * clamp(l / (stop || 2.2), 0.12, 1); B.stk = l > 1.5 && Math.hypot(...(A.V || [0, 0, 0])) < 0.5 ? (B.stk || 0) + dt : 0; if (B.stk > 2.6) { B.T = 0; if (B.s) B.s.used = (B.s.used || 0) + 3; } return { v: k.map(q => q * s), mode: 'swim', lamp };
   };
   const at = m => { const Q = m && ANIM.get(m.id); return Q && Number.isFinite(Q.x + Q.y + Q.z) ? Q : null; };
   if (B.k === 'goto') { const I = go(B.p, B.v || 4.4, B.stop || 0.8); if (B.stk > 1.2) B.p = [B.p[0], Math.min(G.yW - 1, B.p[1] + 0.6), B.p[2]]; return I; }   // 冒険モードの自動（配信だけ。live.html）：宝物・ゴミ・コケのところへ
   if (B.k === 'act') {   // アクション：その場所へ行く → mi3do にまかせる
-    if (B.st === 0) { const w = B.a === 'dolph' ? null : go(B.p, B.v || 3.8, 1.2); if (!w || (B.d < 0.8 || B.gd && A.y - G.subAt(A.x, A.z) < f.L * 0.8 && B.d < 2.5) && (!B.gd || A.be > 0.9)) { if (w && B.hold > performance.now()) return { v: [0, 0, 0], mode: B.gd ? 'walk' : 'swim', an: B.gd ? null : 'hover', face: mi3viewYaw(A), lamp }; B.st = 1; B.E = mi3actNew(B.a, { nap: B.nap }); B.T = Math.min(MI3ACT[B.a].T, 60) + 14; } if (w) { if (B.gd && A.y - G.subAt(A.x, A.z) < f.L * 2.1) w.an = 'hover'; return w; } }   // 地面の近くでは、足を下にして下りる
+    if (B.st === 0) { const w = B.a === 'dolph' ? null : go(B.p, B.v || 3.8, 1.2); if (!w || (B.d < 0.8 || B.gd && A.y - G.subAt(A.x, A.z) < f.L * 0.8 && B.d < 2.5) && (!B.gd || A.be > 0.9)) { B.st = 1; B.E = mi3actNew(B.a, { nap: B.nap }); B.T = Math.min(MI3ACT[B.a].T, 60) + 14; } if (w) { if (B.gd && A.y - G.subAt(A.x, A.z) < f.L * 2.1) w.an = 'hover'; return w; } }   // 地面の近くでは、足を下にして下りる
     const I = { v: [0, 0, 0], mode: B.gd ? 'walk' : 'swim', lamp }; mi3do(t, f, A, G, L, dt, B.E, I, T); if (B.E.done) { if ((A.gd || A.gr) && A.kn > 0.05 && (B.z = (B.z || 0) + dt) < 1.6) return { v: [0, 0, 0], mode: 'walk', lamp }; B.T = 0; } return I;   // ひざまずいていたら、立ち上がってから つぎへ
   }
   if (B.k === 'explore') { const I = go(B.p, 3.6); if (B.d < 1.6) B.T = Math.min(B.T, Math.random() < 0.4 ? 0 : 2.2); A.armS = [null, 2, null, 1][(Math.floor(f.seed / 7) + Math.floor(T / 40)) % 4]; return I; }
@@ -13493,7 +13524,7 @@ function mi3ai(t, f, A, G, L, dt, T, live, light) {
   if (B.k === 'sit') {   // 枝・岩の少し前の上へ → 外を向いて、足を前へ出してから そっと腰を下ろす → しばらくしたら、すわった形のまま前へおし出して、泳ぎはじめる
     const Fx = Math.cos(B.face), Fz = Math.sin(B.face), H = f.L; if (B.st === 0) { const I = go([B.p[0] + Fx * 0.30 * H, B.p[1] + 0.86 * H, B.p[2] + Fz * 0.30 * H], 3.4); if (B.d < 4) I.face = B.face; if (B.d < 1) { B.st = 1; B.u = 0; B.T = mi3rnd(11, 21); B.V = (A.V || [0, 0, 0]).slice(); A.seat = B.s.st; B.s.used = (B.s.used || 0) + 1; } return I; }
     if (L && B.L !== L) { B.L = L; const y = mi3topY(L, B.p[0], B.p[1] + 0.4, B.p[2], 1); if (y == null || Math.abs(y - B.p[1]) > 0.4) B.T = Math.min(B.T, 0.89); }   // すわっている木や岩が動かされた・しまわれたら、泳ぎはじめる
-    if (B.st === 1 && B.T < 0.9) { B.st = 2; B.u = 0; } B.u += dt; const up = B.st === 2, w = (up ? 3.6 : 4.4) * mi3ss(0, up ? 0.3 : 0.6, B.u), dm = Math.max(3, 2 * w), P = [B.p[0] + (up ? Fx * 0.75 * H : 0), B.p[1] + (MI3MID - 0.462 + (up ? 0.65 : 0)) * H, B.p[2] + (up ? Fz * 0.75 * H : 0)];
+    if (B.st === 1 && B.T < 0.9) { B.st = 2; B.u = 0; } B.u += dt; const up = B.st === 2, w = (up ? 3.6 : 4.4) * mi3ss(0, up ? 0.3 : 0.6, B.u), dm = Math.max(3, 2 * w), P = [B.p[0] + (up ? Fx * 0.75 * H : 0), B.p[1] + (MI3MID - (miK(f) ? miK(f).seat : 0.462) + (up ? 0.65 : 0)) * H, B.p[2] + (up ? Fz * 0.75 * H : 0)];
     ['x', 'y', 'z'].forEach((c, i) => { B.V[i] += (w * w * (P[i] - A[c]) - dm * B.V[i]) * dt; A[c] += B.V[i] * dt; }); return { v: [0, 0, 0], V: B.V, mode: 'sit', an: up && B.u > 0.55 ? 'hover' : 'sit', face: B.face, lamp };
   }
   if (B.k === 'ride' || B.k === 'watch') {
@@ -13514,6 +13545,7 @@ function mi3ai(t, f, A, G, L, dt, T, live, light) {
 }
 const LIVE_ON = () => typeof LIVE !== 'undefined' && LIVE.on;
 function mi3brain(t, f, A, G, dt, now, live) {
+  if (!(f.av && MI3AV[f.av] && MI3AV[f.av].sz) !== (f.L0 == null)) avFit(f);   // 衣装がかわって、身長もかわる人
   // 岩の形の表（v360rock。はじめの1回だけ、岩ぜんぶで0.3〜0.5秒かかる）は、うしろで少しずつ作る。できるまでは、その場で待つ（前は、はじめに動くときに画面が一瞬止まった）
   const L = typeof SCENE_LAYOUT !== 'undefined' && SCENE_LAYOUT && SCENE_LAYOUT.t === t && SCENE_LAYOUT.G === G ? SCENE_LAYOUT : null, me = MI3.me && MI3.me.id === f.id;
   if (!L || me || typeof v360rockWarm !== 'function' || v360rockWarm(L, typeof MOVIE !== 'undefined' && MOVIE.busy ? 1e9 : A.br ? 2 : 5)) return mi3brain1(t, f, A, G, dt, now, live, L);
@@ -13528,7 +13560,7 @@ function mi3brain1(t, f, A, G, dt, now, live, L) {
 }
 // 1人の写真（カード・お店）
 function mi3portrait(g, f, W, H, opt) {
-  const t = opt.t == null ? performance.now() / 1000 : opt.t, h = opt.pose || 'wave', L = 1, ppc = H * (h === 'swim' ? 1.05 : 0.81), A = { x: 0, y: 0, z: 0, yaw: opt.yaw == null ? -1.15 : opt.yaw, be: h === 'swim' ? 0.18 : 1.5, an: h, ph: t * (h === 'swim' ? 7.5 : 2.8), mt: 3 + t % 1000, gk: 0, sw: 0.7, armS: 1, seed: f.seed, nf: !!(f.av && MI3AV[f.av] && MI3AV[f.av].id && !MI3AV[f.av].parts.includes('fins')) };
+  const t = opt.t == null ? performance.now() / 1000 : opt.t, h = opt.pose || 'wave', L = 1, ppc = H * (h === 'swim' ? 1.05 : 0.81), A = { x: 0, y: 0, z: 0, yaw: opt.yaw == null ? -1.15 : opt.yaw, be: h === 'swim' ? 0.18 : 1.5, an: h, ph: t * (h === 'swim' ? 7.5 : 2.8), mt: 3 + t % 1000, gk: 0, sw: 0.7, armS: 1, seed: f.seed, nf: !!(f.av && MI3AV[f.av] && MI3AV[f.av].id && !MI3AV[f.av].parts.includes('fins')) }; if (opt.be != null) A.be = opt.be;
   const V = { proj: (x, y, z) => ({ X: x * ppc, Y: -(y * 0.99 + z * 0.12) * ppc, s: 1 }), ox: W * 0.5, oy: H * (h === 'swim' ? 0.5 : 0.475), sx: 1, sy: 1, ppc }; mi3draw(g, Object.assign({}, f, { L }), A, V, { noShadow: true, t });
 }
 // ---- いいことをすると、お金がたまる（2026-12-25、「ミクロ人間がいいことをすることでお金もたまるように」と言われて）----
@@ -13554,7 +13586,7 @@ function mi3new(o) { const seed = Math.floor(Math.random() * 1e9), r = Math.rand
 function mi3away(t) { for (const q of S ? [S.tank].concat(S.tanks || []) : []) if (q && q !== t && q.micro && q.micro.length) return q.micro[0]; return S && S.microMe || null; }
 // 水槽から出す（その人は S.microMe に覚えておく）
 function mi3leave() { for (const q of S ? [S.tank].concat(S.tanks || []) : []) if (q && q.micro && q.micro.length) { S.microMe = q.micro[0]; for (const m of q.micro) ANIM.delete(m.id); q.micro = []; } }
-function mi3add(t, o) { t.micro = t.micro || []; if (t.micro.length >= MI3MAX) return null; const me = mi3away(t), f = mi3new(Object.assign({}, me, o)); mi3leave(); S.microMe = null; t.micro.push(f); if (G && S && S.tank === t) { const A = animFor(f, G); A.x = clamp(G.w * mi3rnd(0.3, 0.7), 2, G.w - 2); A.z = mi3rnd(1.5, Math.max(2, G.d * 0.35)); A.y = G.yW - 1.2; A.V = null; A.br = { k: 'explore', T: 7, p: [A.x, lerp(G.subAt(A.x, A.z), G.yW, 0.5), A.z] }; for (let i = 0; i < 26; i++) addBubble(A.x + mi3rnd(-0.7, 0.7), A.y - mi3rnd(-0.4, 1.4), A.z + mi3rnd(-0.6, 0.6), mi3rnd(0.02, 0.09), {}); } return f; }
+function mi3add(t, o) { t.micro = t.micro || []; if (t.micro.length >= MI3MAX) return null; const me = mi3away(t), f = mi3new(Object.assign({}, me, o)); avFit(f); mi3leave(); S.microMe = null; t.micro.push(f); if (G && S && S.tank === t) { const A = animFor(f, G); A.x = clamp(G.w * mi3rnd(0.3, 0.7), 2, G.w - 2); A.z = mi3rnd(1.5, Math.max(2, G.d * 0.35)); A.y = G.yW - 1.2; A.V = null; A.br = { k: 'explore', T: 7, p: [A.x, lerp(G.subAt(A.x, A.z), G.yW, 0.5), A.z] }; for (let i = 0; i < 26; i++) addBubble(A.x + mi3rnd(-0.7, 0.7), A.y - mi3rnd(-0.4, 1.4), A.z + mi3rnd(-0.6, 0.6), mi3rnd(0.02, 0.09), {}); } return f; }
 </script>
 
 <script>
@@ -13845,7 +13877,7 @@ function mi3blend(f, A, dt, T) {
 //   歩幅は速さで変わる（ゆっくり＝小またで、速い＝大また。1歩の速さは √速さ）。足の場面は、進んだぶんだけ進める → 地面についた足がすべらない
 function mi3phase(f, A, dt, s, an0) {
   const L = f.L, p0 = A.ph;
-  if (A.an === 'walk') { const v = Math.max(0.1, A.wv || 0), S = clamp(0.80 * Math.sqrt(v / 2.6 * 3 / L), 0.30, 0.95); A.str = A.str == null || an0 !== 'walk' ? S : lerp(A.str, S, 1 - Math.exp(-dt * 4)); if (an0 !== 'walk') { const u = ((A.ph / 6.28318) % 1 + 1) % 1; A.ph = 6.28318 * (Math.floor(A.ph / 6.28318) + (u < 0.5 ? 0.13 : 0.63)); } A.ph += dt * v / (A.str * L) * 6.28318; }   // 歩きはじめ：片足が上がるところから
+  if (A.an === 'walk') { const v = Math.max(0.1, A.wv || 0), S = clamp(0.80 * Math.sqrt(v / 2.6 * 3 / L), 0.30, 0.95); A.str = A.str == null || an0 !== 'walk' ? S : lerp(A.str, S, 1 - Math.exp(-dt * 4)); if (an0 !== 'walk') { const u = ((A.ph / 6.28318) % 1 + 1) % 1; A.ph = 6.28318 * (Math.floor(A.ph / 6.28318) + (u < 0.5 ? 0.13 : 0.63)); } A.ph += dt * v / (A.str * L * (miK(f) ? miK(f).str : 1)) * 6.28318; }   // 歩きはじめ：片足が上がるところから
   else A.ph += dt * 6.28318 * (A.an === 'swim' || A.an === 'tow' ? 0.90 + 0.075 * Math.min(s, 12) : A.gd ? 0.3 : 0.42);
   A.dph = A.ph - p0; if (Math.abs(A.dph) > 1) A.dph = 0; if (!(A.ag && A.an === 'lie')) A.kn = clamp((A.kn || 0) + dt * (!A.gd ? -6 : A.an === 'kneel' ? A.kf || 0.75 : A.an === 'stand' ? -0.85 : -1.6), 0, 1); if (!A.kn && !A.E) A.knq = false;   // knq：ひざまずいて、手を動かさない（ねころぶとちゅう）
  
@@ -13906,13 +13938,13 @@ function rdClear(B, us, p) {
 }
 // 乗り方を決める（魚と人の大きさごとに1回）
 function rdFit(m, f) {
-  const key = m.id + ':' + f.L.toFixed(2), k = Math.round(m.L * 6), now = performance.now(); let r = RD.fit.get(key); if (r && r.k === k && now < r.t) return r;
+  const KB = miK(f), key = m.id + ':' + f.L.toFixed(2) + (KB ? 'k' : ''), k = Math.round(m.L * 6), now = performance.now(); let r = RD.fit.get(key); if (r && r.k === k && now < r.t) return r;
   const B = rdShape(m); if (r && r.k === k && r.B.T && B.T && Math.abs(r.sg - rdSig(B)) < 1e-4) { r.t = now + 700; r.B = B; return r; }   // 写真が読みおわると体の形が少し変わるので、ときどき見直す
   const SL = B.SL, L = f.L, dir = (a, b, s) => [Math.sin(a), -Math.cos(a) * Math.cos(b), s * Math.cos(a) * Math.sin(b)];
-  const up = B.S.fins.filter(q => q.side === 'up' && q.k !== 'adipose'), ud = up.length ? Math.min(...up.map(q => q.base ? q.base[0] : q.edge[0][0])) : 0.5, eye = B.S.eye ? B.S.eye.u : 0.12, big = m.L >= L * 2.1;
+  const up = B.S.fins.filter(q => q.side === 'up' && q.k !== 'adipose'), ud = up.length ? Math.min(...up.map(q => q.base ? q.base[0] : q.edge[0][0])) : 0.5, eye = B.S.eye ? B.S.eye.u : 0.12, big = m.L >= L * (KB ? KB.big : 2.1);
   const finTop = u => { let h = -B.up(clamp(u, 0, 1)); for (const q of B.S.fins) { if (q.side !== 'up' && q.side !== 'tail') continue; for (let i = 1; i < q.edge.length; i++) { const a = q.edge[i - 1], b = q.edge[i], x0 = Math.min(a[0], b[0]) - 0.03, x1 = Math.max(a[0], b[0]) + 0.03; if (u >= x0 && u <= x1) h = Math.max(h, -Math.min(a[1], b[1])); } } return h * SL; };
   r = { k, sg: rdSig(B), t: now + (B.T ? 700 : 300), B, SL, L, sit: big, id: ++RD.n };
-  if (big) {
+  if (big && KB) rdFitK(r, B, KB, ud, eye); else if (big) {
     const us = r.us = clamp(ud - 0.05 * L / SL, Math.min(eye + 0.085, 0.34), 0.36), H = x => -B.up(clamp(us - x / SL, 0, 1)) * SL, th = Math.atan2(H(0.10 * L) - H(-0.10 * L), 0.20 * L), hip = 0.052 * L;
     // すわる高さ：おしりの下が鞍にふれて、足のつけ根が体にうまらない所
     let y = H(0) + 0.014 * L; for (let i = 0; i < 30 && rdClear(B, us, [0.02 * L, y + 0.020 * L, hip]) < 0.050 * L; i++) y += 0.006 * L; r.seat = [0, y, 0]; r.th = th;
@@ -13926,10 +13958,16 @@ function rdFit(m, f) {
     if (!r.dS) r.dS = dir(-0.3, 1.45, 1);
     r.bar = [0.245 * L, y + 0.080 * L, 0.066 * L]; r.sad = [us - 0.02 + 0.12 * L / SL, us + 0.34 * L / SL];
   } else {
-    const us = r.us = clamp(ud - 0.075, eye + 0.10, 0.32), H = -B.up(us) * SL; r.top = [0, H + 0.02 * L, 0]; let yb = H; for (let u = us; u < 1.35; u += 0.03) yb = Math.max(yb, finTop(u)); yb += 0.13 * L;
-    r.len = clamp((yb - r.top[1]) / Math.sin(0.80), 0.44 * L, 1.3 * L); r.al = Math.asin(clamp((yb - r.top[1]) / r.len, 0.15, 0.80)); r.sad = null;
+    const us = r.us = clamp(ud - 0.075, eye + 0.10, 0.32), H = -B.up(us) * SL; r.top = [0, H + 0.02 * L, 0]; let yb = H; for (let u = us; u < 1.35; u += 0.03) yb = Math.max(yb, finTop(u)); yb += (KB ? 0.13 + KB.tow[1] : 0.13) * L; r.kb = !!KB;   // まんまるの体は、バーの下に立った形でひかれる（水上スキー）ので、そのぶん高く
+    r.len = clamp((yb - r.top[1]) / Math.sin(0.80), 0.44 * L, (KB ? 1.7 : 1.3) * L); r.al = Math.asin(clamp((yb - r.top[1]) / r.len, 0.15, 0.80)); r.sad = null;
   }
   if (RD.fit.size > 60) RD.fit.clear(); RD.fit.set(key, r); return r;
+}
+// まんまるの体（K。alumi3d.html のアルミューズノイド君）：おしりを背中にのせて、みじかい足は前・横へ出す。取っ手は、おなかより前・高く
+function rdFitK(r, B, K, ud, eye) {
+  const L = r.L, SL = B.SL, us = r.us = clamp(ud - 0.12 * L / SL, Math.min(eye + 0.15, 0.34), 0.38), H = x => -B.up(clamp(us - x / SL, 0, 1)) * SL; let y = H(0) + 0.012 * L; for (const x of [-0.10, 0.10]) y = Math.max(y, H(x * L) - 0.026 * L); r.kb = true; r.seat = [0, y, 0]; r.th = 0;
+  let t = 0.32; for (; t < 1.2; t += 0.04) { const d = [Math.sin(0.95) * Math.cos(t), -Math.cos(0.95) * Math.cos(t), Math.sin(t)], h = [0.028 * L, y + 0.092 * L, 0.128 * L]; if (rdClear(B, us, rdA(h, d, 0.155 * L)) >= 0.066 * L && rdClear(B, us, rdA(h, d, 0.08 * L)) >= 0.070 * L) break; } r.kl = { ph: 0.95, th: t };
+  r.dT = [0.8, -0.6, 0.2]; r.dS = [0.3, -0.9, 0.2]; r.bar = [K.bar[0] * L, y + K.bar[1] * L, K.bar[2] * L]; r.sad = [us - 0.02 + 0.13 * L / SL, us + 0.44 * L / SL];
 }
 RD.n = 0;
 const rdSig = B => B.SL * 0.13 + B.up(0.2) * 3.1 + B.up(0.35) * 5.3 + B.lo(0.3) * 7.7 + B.w(0.3) * 11.9;
@@ -13956,15 +13994,15 @@ const rdFind = (f, A) => { const m = A.rdM; return m && m.id === A.ride && !m.de
 function rdPose(f, A, opt) {
   const m = rdFind(f, A), B = m && ANIM.get(m.id); if (!B || !Number.isFinite(B.x + B.y + B.z + B.yaw)) return null;
   const r = rdFit(m, f), Q = rdFrame(m, B, r), L = f.L, ms = opt && opt.t != null ? opt.t * 1000 : MI3.now != null ? MI3.now : performance.now(), t = ms / 1000, k = mi3ss(0, 1, A.rk || 0), q = (A.q || mi3want('ride', 0, t, A)).slice(); while (q.length < MI3N) q.push(0); const q0 = q.slice();   // q0：乗りうつる前の形（せなか・首もふくむ）
-  const W = p => [0, 1, 2].map(j => Q.O[j] + Q.X[j] * p[0] + Q.Y[j] * p[1] + Q.Z[j] * p[2]), V = (x, y, z) => [0, 1, 2].map(j => Q.X[j] * x + Q.Y[j] * y + Q.Z[j] * z), sp = clamp((A.v || 0) / 9, 0, 1), yr = A.rdYr || 0; let C, F, U, S, rope = null, arms, legs = null;
+  const W = p => [0, 1, 2].map(j => Q.O[j] + Q.X[j] * p[0] + Q.Y[j] * p[1] + Q.Z[j] * p[2]), V = (x, y, z) => [0, 1, 2].map(j => Q.X[j] * x + Q.Y[j] * y + Q.Z[j] * z), sp = clamp((A.v || 0) / 9, 0, 1), yr = A.rdYr || 0, KB = miK(f); let C, F, U, S, rope = null, arms, legs = null, lnK = 0;
   if (r.sit) {
-    const ln = (r.wide ? 0.08 : 0.20) + 0.16 * sp + 0.018 * Math.sin(t * 2.3) + clamp(B.pitch || 0, -0.6, 0.6) * 0.45, ro = clamp(yr * 0.16, -0.30, 0.30); U = rdN(V(Math.sin(ln), Math.cos(ln) * Math.cos(ro), Math.cos(ln) * Math.sin(ro))); F = rdN(rdA(V(1, 0, 0), U, -rd3(V(1, 0, 0), U))); S = rdX(F, U);
-    C = rdA(W([r.seat[0], r.seat[1] + 0.004 * L * Math.sin(t * 2.3 + 1), 0]), U, 0.058 * L); arms = [1, -1].map(s => W([r.bar[0], r.bar[1], r.bar[2] * s])); legs = [1, -1].map(s => [V(r.dT[0], r.dT[1], r.dT[2] * s), V(r.dS[0], r.dS[1], r.dS[2] * s)]);
+    const ln = lnK = (KB ? 0.24 : r.wide ? 0.08 : 0.20) + (KB ? 0.10 : 0.16) * sp + 0.018 * Math.sin(t * 2.3) + clamp(B.pitch || 0, -0.6, 0.6) * 0.45, ro = clamp(yr * 0.16, -0.30, 0.30); U = rdN(V(Math.sin(ln), Math.cos(ln) * Math.cos(ro), Math.cos(ln) * Math.sin(ro))); F = rdN(rdA(V(1, 0, 0), U, -rd3(V(1, 0, 0), U))); S = rdX(F, U);
+    C = rdA(W([r.seat[0], r.seat[1] + 0.004 * L * Math.sin(t * 2.3 + 1), 0]), U, (KB ? MI3MID - KB.seat : 0.058) * L); arms = [1, -1].map(s => W([r.bar[0], r.bar[1], r.bar[2] * s])); legs = [1, -1].map(s => [V(r.dT[0], r.dT[1], r.dT[2] * s), V(r.dS[0], r.dS[1], r.dS[2] * s)]);
     q[31] = r.wide ? -0.30 : 0; q[32] = 0; q[33] = 0; q[37] = 0; q[34] = -ro * 0.5; q[0] = (r.wide ? 0.42 : 0.12) + 0.10 * sp; q[1] = -ro * 0.5; q[2] = 0; q[3] = 0.10 + ln * 0.9; q[4] = clamp(yr * 0.45, -0.5, 0.5) + 0.18 * Math.sin(t * 0.5 + (f.seed % 11));
   } else {
-    const y = A.twY == null ? B.yaw : A.twY, c = Math.cos(y), s = Math.sin(y), al = r.al, Rp = W(r.top), Bp = [Rp[0] - c * Math.cos(al) * r.len, Rp[1] + Math.sin(al) * r.len, Rp[2] - s * Math.cos(al) * r.len]; if (typeof G !== 'undefined' && G && G.yW) Bp[1] = Math.min(Bp[1], G.yW - 0.42 * L);
-    const be = -0.30 * al + 0.05 * Math.sin(t * 1.7), ro = clamp(yr * 0.22, -0.5, 0.5); U = [c * Math.cos(be), Math.sin(be), s * Math.cos(be)]; const F0 = [c * Math.sin(be), -Math.cos(be), s * Math.sin(be)], S0 = rdX(F0, U); F = [0, 1, 2].map(j => F0[j] * Math.cos(ro) + S0[j] * Math.sin(ro)); S = rdX(F, U);
-    C = rdA(rdA(Bp, U, -0.605 * L), [0, 1, 0], 0.070 * L); arms = [1, -1].map(w => rdA(Bp, S, w * 0.062 * L)); rope = { a: Rp, b: Bp, S };
+    const y = A.twY == null ? B.yaw : A.twY, c = Math.cos(y), s = Math.sin(y), al = r.al, Rp = W(r.top), Bp = [Rp[0] - c * Math.cos(al) * r.len, Rp[1] + Math.sin(al) * r.len, Rp[2] - s * Math.cos(al) * r.len]; if (typeof G !== 'undefined' && G && G.yW) Bp[1] = Math.min(Bp[1], G.yW - (KB ? 0.62 : 0.42) * L);
+    const be = KB ? Math.PI / 2 + 0.30 + 0.12 * sp + 0.05 * Math.sin(t * 1.7) : -0.30 * al + 0.05 * Math.sin(t * 1.7), ro = clamp(yr * 0.22, -0.5, 0.5); U = [c * Math.cos(be), Math.sin(be), s * Math.cos(be)]; const F0 = [c * Math.sin(be), -Math.cos(be), s * Math.sin(be)], S0 = rdX(F0, U); F = [0, 1, 2].map(j => F0[j] * Math.cos(ro) + S0[j] * Math.sin(ro)); S = rdX(F, U);
+    C = KB ? rdA(rdA(Bp, F, -KB.tow[0] * L), U, (MI3MID - KB.tow[1]) * L) : rdA(rdA(Bp, U, -0.605 * L), [0, 1, 0], 0.070 * L); arms = [1, -1].map(w => rdA(Bp, S, w * (KB ? KB.bar[2] : 0.062) * L)); rope = { a: Rp, b: Bp, S, hz: KB ? 0.160 : 0.100 }; lnK = 0;
     q[0] = -0.05; q[3] = 0.62; q[4] = clamp(yr * 0.3, -0.4, 0.4);
   }
   const E = { C, F, U, S };   // すわったときの体。腕と足の角度は、乗りうつるとちゅうも これで決める（とちゅうの体の向きで決めると、足が1コマで ひっくりかえった。2026-12-27）
@@ -13974,9 +14012,13 @@ function rdPose(f, A, opt) {
   }
   const loc = v => [rd3(v, E.F), rd3(v, E.U), rd3(v, E.S)], pt = p => { const v = loc([p[0] - E.C[0], p[1] - E.C[1], p[2] - E.C[2]]); return [v[0] / L, v[1] / L + MI3MID, v[2] / L]; }, side = rope ? S : Q.Z, dn = rope ? [0, -1, 0] : Q.Y.map(v => -v);
   for (let i = 0; i < 2; i++) { const s = i ? -1 : 1; if (legs) rdLeg(q, i, loc(legs[i][0]), loc(legs[i][1]), (r.foot == null ? -0.62 : r.foot) + 0.05 * Math.sin(t * 2.1 + i), 0.10 * Math.sin(t * 2.6 + i * 1.3) - 0.10 * sp, r.dT[1] > 0.5 * Math.abs(r.dT[2])); rdArm(q, i, pt(arms[i]), loc([0, 1, 2].map(j => side[j] * s * (rope ? 0.9 : 0.22) + dn[j] * (rope ? 0.6 : 0.8) - Q.X[j] * (rope ? 0.1 : 0.45))), loc(side.map(v => -v * s))); }
-  const er = q.er; if (k < 1) mi3mix(q, q0, q.slice(), k); let hw = null, hold = k > 0.6; if (r.sit && A.raw > 0 && A.raK) { const o = rdAct(f, A, B, r, Q, t, { C, F, U, S, q, W, V, yr, sp }); C = o.C; F = o.F; U = o.U; S = o.S; hw = o.hw; if (A.raw > 0.35) hold = false; }
+  const er = q.er; if (k < 1) mi3mix(q, q0, q.slice(), k); let hw = null, hold = k > 0.6, ac = null, K = null; const C0 = [C, F, U, S]; if (r.sit && A.raw > 0 && A.raK) { const o = ac = rdAct(f, A, B, r, Q, t, { C, F, U, S, q, W, V, yr, sp }); C = o.C; F = o.F; U = o.U; S = o.S; hw = o.hw; if (A.raw > 0.35) hold = false; }
+  const Bn = mi3bones(q); if (KB) {   // まんまるの体：手は取っ手へ、足は前・横へ（アクションのあいだは、はなした手と 立つ足）
+    const wS = ac && A.raK === 'surf' ? ac.w : 0, w = [ac ? ac.w : 0, ac ? ac.w2 : 0], e = 0.030, kl = r.sit ? { ph: lerp(r.kl.ph + lnK, 0.02, wS), th: lerp(r.kl.th, 0.08, wS), w: k } : { ph: 0.62, th: 0.10, w: k }, n = [-0.28, -0.96, 0];
+    const kh = [0, 1].map(i => { const v = pt(arms[i]); return { p: [v[0] - n[0] * e, v[1] - n[1] * e, (i ? -1 : 1) * v[2]], n, w: k * (1 - w[i]) }; }); K = almRig(q, A, { hb: Bn, kh, kl, t }); A.kLs = { kh, kl };
+  }
   B.rdBy = A; B.rdT = performance.now(); B.sad = r.sad; B.sadK = r.sad ? k : 0; B.sadS = [r.us, L];
-  return { C, F, U, S, L, B: mi3bones(q), q, t: t % 1000, lamp: A.lamp || 0, blink: Math.sin(t * 0.9 + (f.seed % 13)) > 0.985 ? 0.12 : 1, look: Math.sin(t * 0.6 + (f.seed % 7)) * 0.6, vy: 0, vx: sp, hold, hw, rd: { r, Q, rope, k, m }, er };
+  return { C, F, U, S, L, B: Bn, K, q, cp: miCp(f), t: t % 1000, lamp: A.lamp || 0, blink: Math.sin(t * 0.9 + (f.seed % 13)) > 0.985 ? 0.12 : 1, look: Math.sin(t * 0.6 + (f.seed % 7)) * 0.6, vy: 0, vx: sp, hold, hw, rd: { r, Q, rope, k, m }, er };
 }
 // 乗りながらのアクション（2026-12-27。action3d.html の MI3ACT_RIDE）。A.raK＝何を・A.raw 0〜1：すわる → そのしぐさ・A.rat はじめてからの秒
 //   wave・peace・cheer：片手（ばんざいは両手）をはなす。のこりの手は取っ手をにぎったまま
@@ -13985,15 +14027,15 @@ function rdAct(f, A, B, r, Q, t, o) {
   const w = mi3ss(0, 1, A.raw), L = f.L, q = o.q, T = A.rat || 0; let { C, F, U, S } = o, hw = null;
   if (A.raK !== 'surf') {
     const z = q.slice(), c = { ph: 0, t, mt: T, A: { gd: false, aT: T, seed: f.seed, be: 1.4 } }; for (const j of [0, 1, 2, 3, 4, 31, 32, 33, 34, 35, 36, 37, 38]) z[j] = 0; (MI3MO[A.raK] || MI3MO.wave)(z, c); mi3rom(z); const two = A.raK === 'cheer' || A.raK === 'peace' && T > 2.6, R = [5, 6, 7, 8, 9, 27, 29, 35], l = [10, 11, 12, 13, 14, 28, 30, 36], w2 = A.raK === 'peace' ? w * mi3ss(2.6, 3.4, T) : w;
-    const qa = q.slice(); for (const j of R) q[j] = lerp(q[j], z[j], w); mi3mixS(q, qa, z, w, 5); if (two) { for (const j of l) q[j] = lerp(q[j], z[j], w2); mi3mixS(q, qa, z, w2, 10); } q[0] = lerp(q[0], -0.02, w); q[3] = lerp(q[3], 0.16, w); hw = A.raw > 0.35 ? [A.raK === 'peace' ? 'peace' : null, two && w2 > 0.35 ? (A.raK === 'peace' ? 'peace' : null) : 'grip'] : null; return { C, F, U, S, hw };
+    const qa = q.slice(); for (const j of R) q[j] = lerp(q[j], z[j], w); mi3mixS(q, qa, z, w, 5); if (two) { for (const j of l) q[j] = lerp(q[j], z[j], w2); mi3mixS(q, qa, z, w2, 10); } q[0] = lerp(q[0], -0.02, w); q[3] = lerp(q[3], 0.16, w); hw = A.raw > 0.35 ? [A.raK === 'peace' ? 'peace' : null, two && w2 > 0.35 ? (A.raK === 'peace' ? 'peace' : null) : 'grip'] : null; return { C, F, U, S, hw, w, w2: two ? w2 : 0 };
   }
   if (!(A.raS === 1 || A.raS === -1)) A.raS = 1; const sd = A.raS, H = x => -r.B.up(clamp(r.us - x / r.SL, 0, 1)) * r.SL, bc = Math.sin(t * 2.6), hp = 0.425 - 0.030 * o.sp + 0.012 * bc, tn = clamp(o.yr, -1.6, 1.6), ro = clamp(tn * 0.17, -0.30, 0.30) + 0.05 * Math.sin(t * 1.3 + 1), pi = 0.05 * Math.sin(t * 1.9) + 0.06 * o.sp, fA = [0.100, H(0.100 * L) / L + 0.0275, 0], rA = [-0.150, H(-0.150 * L) / L + 0.009, 0];   // 足の場所（鞍の座標・身長の単位）
-  const U1 = rdN(o.V(Math.sin(pi), Math.cos(pi) * Math.cos(ro), Math.cos(pi) * Math.sin(ro))), a = 0.38, F0 = o.V(Math.sin(a), 0, Math.cos(a) * sd), F1 = rdN(rdA(F0, U1, -rd3(F0, U1))), S1 = rdX(F1, U1), mid = o.W([(fA[0] + rA[0]) / 2 * L, (fA[1] + rA[1]) / 2 * L, 0]), C1 = rdA(mid, U1, (MI3MID - 0.512 + hp) * L);
+  const U1 = rdN(o.V(Math.sin(pi), Math.cos(pi) * Math.cos(ro), Math.cos(pi) * Math.sin(ro))), a = 0.38, F0 = o.V(Math.sin(a), 0, Math.cos(a) * sd), F1 = rdN(rdA(F0, U1, -rd3(F0, U1))), S1 = rdX(F1, U1), mid = o.W([(fA[0] + rA[0]) / 2 * L, (fA[1] + rA[1]) / 2 * L, 0]), C1 = rdA(mid, U1, (miK(f) ? MI3MID - 0.004 : MI3MID - 0.512 + hp) * L);
   C = rdA(rdL(C, C1, w), Q.Y, Math.sin(w * Math.PI) * 0.10 * L); U = rdN(rdL(U, U1, w)); F = rdL(F, F1, w); F = rdN(rdA(F, U, -rd3(F, U))); S = rdX(F, U);
   const loc = v => [rd3(v, F), rd3(v, U), rd3(v, S)], pt = p => { const v = loc([p[0] - C[0], p[1] - C[1], p[2] - C[2]]); return [v[0] / L, v[1] / L + MI3MID, v[2] / L]; }, n = loc(Q.Y), th = Math.atan2(-n[0], n[1]), z = new Array(MI3N).fill(0);
   z[31] = 0.16; z[0] = 0.20 + 0.03 * bc + 0.10 * o.sp; z[1] = -0.10 * sd * tn * 0.4; z[2] = 0.18 * sd; z[4] = 0.86 * sd; z[3] = 0.10; z[34] = -0.05 * sd; const hj = mi3hipAt(z);   // 前の足：体が右を向いていれば左足
   for (let i = 0; i < 2; i++) { const fr = (i === 1) === (sd > 0), p = pt(o.W((fr ? fA : rA).map((v, j) => v * L + (j === 1 ? MI3AH * L : 0)))); mi3legTo(z, i, p[0], p[1], i ? -p[2] : p[2], th, hj); z[25 + i] = -0.10; z[(i ? 20 : 15) + 4] = A.nf ? 0 : -0.16 + 0.05 * Math.sin(t * 3 + i); const ph = t * 1.7 + i * 2.2; mi3reach(z, i, [0.075 + 0.02 * Math.sin(ph * 1.3), 0.835 + 0.050 * Math.sin(ph) + (fr ? 0.05 : -0.02) - 0.07 * tn * (i ? -1 : 1), 0.352], [-0.35, -0.80, 0.2], mi3nm([0.25, -0.95, 0.05])); }
-  mi3rom(z); mi3mix(q, q.slice(), z, w); return { C, F, U, S, hw: null };
+  mi3rom(z); mi3mix(q, q.slice(), z, w); return { C, F, U, S, hw: null, w, w2: w };
 }
 // 鞍・腹帯・取っ手の網（単位は人の身長。材料は micro3d.html と同じ番号）
 function rdBuild(r) {
@@ -14004,21 +14046,21 @@ function rdBuild(r) {
   const sheet = (xs, ts, o, m, edge) => { const b = V.length / 12, nx = xs.length, nt = ts.length; for (let i = 0; i < nx; i++) for (let j = 0; j < nt; j++) { const ed = edge && (i === 0 || j === 0 || i === nx - 1 || j === nt - 1), a = at(xs[i], ts[j], ed ? 0.001 : o); put(a.p, a.n, i / (nx - 1), j / (nt - 1), m); } for (let i = 0; i < nx - 1; i++) for (let j = 0; j < nt - 1; j++) { const a = b + i * nt + j; I.push(a, a + nt, a + nt + 1, a, a + nt + 1, a + 1); } };
   const tube = (P, rad, seg, m) => { let ring = null; const n = P.length; for (let i = 0; i < n; i++) { const t = rdN([0, 1, 2].map(j => P[Math.min(n - 1, i + 1)][j] - P[Math.max(0, i - 1)][j])), a = rdN(rdX(t, Math.abs(t[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0])), b = rdX(a, t), rr = []; for (let k = 0; k <= seg; k++) { const w = k / seg * 6.28318, d = [0, 1, 2].map(j => a[j] * Math.cos(w) + b[j] * Math.sin(w)); rr.push(put(rdA(P[i], d, rad), d, k / seg, i / n, m)); } if (ring) for (let k = 0; k < seg; k++) I.push(ring[k], rr[k], rr[k + 1], ring[k], rr[k + 1], ring[k + 1]); ring = rr; } };
   // 背中から横へ、長さ s（人の身長の単位）だけ下りた所の t
-  const down = (x, s) => { let l = 0, a = at(x, 0, 0).p; for (let t = 0.02; t < 0.98; t += 0.02) { const b = at(x, t, 0).p; l += Math.hypot(b[1] - a[1], b[2] - a[2]); a = b; if (l >= s) return t; } return 0.98; };
+  const down = (x, s) => { let l = 0, a = at(x, 0, 0).p; for (let t = 0.02; t < 0.98; t += 0.02) { const b = at(x, t, 0).p, e = Math.hypot(b[1] - a[1], b[2] - a[2]); if (l + e >= s) return t - 0.02 * (l + e - s) / e; l += e; a = b; } return 0.98; };   // 目もりのあいだも なめらかに（前は 0.02 きざみで、大きな魚では鞍のふちが波打った）
   if (r.sit) {
-    const X0 = -0.115, X1 = 0.205, xs = Array.from({ length: 13 }, (_, i) => X0 + (X1 - X0) * i / 12), b0 = V.length / 12, nt = 15;
+    const kb = r.kb, X0 = kb ? -0.165 : -0.115, X1 = kb ? 0.375 : 0.205, xb = kb ? 0.325 : 0.158, hz = kb ? 0.158 : 0.093, xs = Array.from({ length: 13 }, (_, i) => X0 + (X1 - X0) * i / 12), b0 = V.length / 12, nt = 15;
     // 鞍：背中にそうクッション（ふちは丸く体へ下りる・かどは丸い）と、色のふちどり
-    xs.forEach((x, i) => { const tm = down(x, 0.132 * Math.sqrt(1 - 0.60 * Math.pow(Math.abs(i / 12 * 2 - 1), 4))); for (let j = 0; j < nt; j++) { const v = j / (nt - 1) * 2 - 1, e = i / 12 * 2 - 1, ed = Math.max(Math.abs(v), Math.abs(e)), o = 0.017 * Math.sqrt(Math.max(0, 1 - Math.pow(ed, 6))) + 0.0015, a = at(x - (e < 0 ? -0.030 : 0.052) * Math.pow(Math.abs(e), 3) * Math.pow(Math.abs(v), 2.4), v * tm, o); put(a.p, a.n, i / 12, j / (nt - 1), 21); } });
+    xs.forEach((x, i) => { const tm = down(x, (kb ? 0.170 : 0.132) * Math.sqrt(1 - 0.60 * Math.pow(Math.abs(i / 12 * 2 - 1), 4))); for (let j = 0; j < nt; j++) { const v = j / (nt - 1) * 2 - 1, e = i / 12 * 2 - 1, ed = Math.max(Math.abs(v), Math.abs(e)), o = 0.017 * Math.sqrt(Math.max(0, 1 - Math.pow(ed, 6))) + 0.0015, a = at(x - (e < 0 ? -0.030 : 0.052) * Math.pow(Math.abs(e), 3) * Math.pow(Math.abs(v), 2.4), v * tm, o); put(a.p, a.n, i / 12, j / (nt - 1), 21); } });
     for (let i = 0; i < 12; i++) for (let j = 0; j < nt - 1; j++) { const a = b0 + i * nt + j; I.push(a, a + nt, a + nt + 1, a, a + nt + 1, a + 1); }
     // 腹帯
     sA = I.length; for (const x of [-0.055]) sheet([x - 0.018, x - 0.013, x + 0.013, x + 0.018], Array.from({ length: 61 }, (_, i) => (i / 30 - 1) * 0.999), so, 11, false);
     for (const s of [1, -1]) { const b = at(-0.055, 0.5 * s, so + 0.003); tube([rdA(b.p, [0, 1, 0], -0.016), rdA(b.p, [0, 1, 0], 0.016)], 0.0075, 7, 9); }
     sB = I.length;
     // 取っ手：鞍の前のまん中から1本だけ立つ T字（2026-12-27、「乗る器具が足を貫通している」と言われて。前は両わきに柱のあるアーチで、柱が ひざ・すねの中を通っていた）
-    const G = [r.bar[0] / L, r.bar[1] / L, 0], a = at(0.158, 0, 0.012).p, h = G[1] - a[1], P = [], cs = [[a[0] - 0.002, a[1] - 0.006, 0], [a[0] + 0.004, a[1] + h * 0.30, 0], [lerp(a[0], G[0], 0.42), a[1] + h * 0.66, 0], [G[0] - 0.010, G[1] - 0.020, 0], [G[0], G[1], 0]];
+    const G = [r.bar[0] / L, r.bar[1] / L, 0], a = at(xb, 0, 0.012).p, h = G[1] - a[1], P = [], cs = [[a[0] - 0.002, a[1] - 0.006, 0], [a[0] + 0.004, a[1] + h * 0.30, 0], [lerp(a[0], G[0], 0.42), a[1] + h * 0.66, 0], [G[0] - 0.010, G[1] - 0.020, 0], [G[0], G[1], 0]];
     const sm = (u) => { const n = cs.length - 1, i = Math.min(n - 1, Math.floor(u * n)), f = u * n - i, g = j => cs[clamp(j, 0, n)]; return [0, 1, 2].map(j => { const p0 = g(i - 1)[j], p1 = g(i)[j], p2 = g(i + 1)[j], p3 = g(i + 2)[j]; return 0.5 * (2 * p1 + (p2 - p0) * f + (2 * p0 - 5 * p1 + 4 * p2 - p3) * f * f + (3 * p1 - p0 - 3 * p2 + p3) * f * f * f); }); };
     for (let i = 0; i <= 18; i++) P.push(sm(i / 18)); tube(P, 0.0092, 10, 9); tube([[a[0] - 0.004, a[1] - 0.010, 0], [a[0] - 0.001, a[1] + 0.006, 0]], 0.0200, 14, 9); tube([[a[0] - 0.001, a[1] + 0.006, 0], [a[0] + 0.002, a[1] + 0.012, 0]], 0.0140, 12, 9);   // 柱と、根もとの台
-    tube([[G[0], G[1], -0.093], [G[0], G[1], 0.093]], 0.0076, 9, 9); tube([[G[0], G[1], -0.014], [G[0], G[1], 0.014]], 0.0118, 10, 9); for (const s of [1, -1]) { tube([[G[0], G[1], 0.034 * s], [G[0], G[1], 0.091 * s]], 0.0102, 10, 4); tube([[G[0], G[1], 0.091 * s], [G[0], G[1], 0.096 * s]], 0.0130, 10, 4); }
+    tube([[G[0], G[1], -hz], [G[0], G[1], hz]], 0.0076, 9, 9); tube([[G[0], G[1], -0.014], [G[0], G[1], 0.014]], 0.0118, 10, 9); for (const s of [1, -1]) { tube([[G[0], G[1], 0.034 * s], [G[0], G[1], (hz - 0.002) * s]], 0.0102, 10, 4); tube([[G[0], G[1], (hz - 0.002) * s], [G[0], G[1], (hz + 0.003) * s]], 0.0130, 10, 4); }
   } else {
     sheet([-0.022, -0.017, 0.017, 0.022], Array.from({ length: 61 }, (_, i) => (i / 30 - 1) * 0.999), so, 11, false); sheet([-0.0075, 0.0075], Array.from({ length: 61 }, (_, i) => (i / 30 - 1) * 0.999), so + 0.0014, 6, false); sB = I.length;
     const h = r.top[1] / L; tube(Array.from({ length: 15 }, (_, i) => { const a = i / 14 * Math.PI; return [Math.cos(a) * 0.017, h - 0.014 + Math.sin(a) * 0.017, 0]; }), 0.0036, 7, 9);
@@ -14040,7 +14082,7 @@ function rdDraw(gl, H, P, eye) {
   { const e = eye[3] > 0.5 ? rdN([eye[0] - Q.O[0], eye[1] - Q.O[1], eye[2] - Q.O[2]]) : rdN([eye[0], eye[1], eye[2]]), s = Math.min(0.036, r.SL * 0.003); gl.uniform3f(u.uC, Q.O[0] + e[0] * s, Q.O[1] + e[1] * s, Q.O[2] + e[2] * s); D(h.sA, h.sB); gl.uniform3fv(u.uC, Q.O); }
   if (rope) {
     const rod = (a, b, rr, mt) => { const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], n = rdN(d), y = rdN(rdX(n, Math.abs(n[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0])), z = rdX(n, y); gl.uniform1f(u.uL, 1); gl.uniform3fv(u.uC, a); gl.uniform3fv(u.uF, d); gl.uniform3fv(u.uU, y.map(v => v * rr)); gl.uniform3fv(u.uS, z.map(v => v * rr)); gl.vertexAttrib1f(3, mt); gl.drawElements(gl.TRIANGLES, M.rod.n, gl.UNSIGNED_INT, 0); };
-    gl.bindVertexArray(M.rod.vao); gl.disableVertexAttribArray(3); const c = rdA(rope.a, [0, 1, 0], -0.004 * P.L), L = P.L, m = rdL(rope.a, rope.b, 0.80); rod(c, m, 0.0048 * L, 6); for (const s of [1, -1]) rod(m, rdA(rope.b, rope.S, s * 0.026 * L), 0.0044 * L, 6); rod(rdA(rope.b, rope.S, -0.100 * L), rdA(rope.b, rope.S, 0.100 * L), 0.0092 * L, 4); for (const s of [1, -1]) rod(rdA(rope.b, rope.S, s * 0.094 * L), rdA(rope.b, rope.S, s * 0.108 * L), 0.0135 * L, 6); gl.enableVertexAttribArray(3);
+    gl.bindVertexArray(M.rod.vao); gl.disableVertexAttribArray(3); const c = rdA(rope.a, [0, 1, 0], -0.004 * P.L), L = P.L, m = rdL(rope.a, rope.b, 0.80); rod(c, m, 0.0048 * L, 6); for (const s of [1, -1]) rod(m, rdA(rope.b, rope.S, s * 0.026 * L), 0.0044 * L, 6); const hz = rope.hz; rod(rdA(rope.b, rope.S, -hz * L), rdA(rope.b, rope.S, hz * L), 0.0092 * L, 4); for (const s of [1, -1]) rod(rdA(rope.b, rope.S, s * (hz - 0.006) * L), rdA(rope.b, rope.S, s * (hz + 0.008) * L), 0.0135 * L, 6); gl.enableVertexAttribArray(3);
   }
   gl.bindVertexArray(H.vao);
 }
@@ -14048,7 +14090,7 @@ function rdDraw(gl, H, P, eye) {
 function mi3mount(t, f, A, dt, T, L, ra) {   // ra：乗りながらのアクション（surf・wave・peace・cheer。なければ null）
   const m = t.fish.find(q => q.id === A.ride), B = m && ANIM.get(m.id); if (!m || !B || !mi3canRide(f, m) || !Number.isFinite(B.x + B.y + B.z + B.yaw)) { A.ride = null; return; }
   const r = rdFit(m, f), o = [A.x, A.y, A.z], kf = 1 - Math.exp(-dt * 7); if (A.rdM !== m || !(A.rk > 0) || !A.rd0) { const Q = rdFrame(m, B, r), b = mi3basis(A), lo = v => [rd3(v, Q.X), rd3(v, Q.Y), rd3(v, Q.Z)]; A.rdM = m; A.rk = 0; const pd = [A.x - Q.O[0], A.y - Q.O[1], A.z - Q.O[2]], rt = Math.min(1.7, 11 / (Math.hypot(...pd) + 0.1)), cb = Math.cos(B.pitch || 0) * (B.v || 0), W = A.V || [0, 0, 0]; A.rd0 = { p: lo(pd), F: lo(b.F), U: lo(b.U), w: lo([(W[0] - Math.cos(B.yaw) * cb) / rt, (W[1] - (B.vy || 0)) / rt, (W[2] - Math.sin(B.yaw) * cb) / rt]) }; A.twY = B.yaw; A.rdYr = 0; }
-  A.rk = Math.min(1, (A.rk || 0) + dt * Math.min(1.7, 11 / (Math.hypot(...A.rd0.p) + 0.1))); A.twY = angDiff(A.twY + angDiff(B.yaw, A.twY) * (1 - Math.exp(-dt * 4.5)), 0); A.rdYr = lerp(A.rdYr || 0, clamp(angDiff(B.yaw, A.rdY0 == null ? B.yaw : A.rdY0) / Math.max(dt, 1e-3), -3, 3), 1 - Math.exp(-dt * 3.5)); A.rdY0 = B.yaw; B.rdL = r.sit ? L ? f.L : f.L : 0;
+  A.rk = Math.min(1, (A.rk || 0) + dt * Math.min(1.7, 11 / (Math.hypot(...A.rd0.p) + 0.1))); A.twY = angDiff(A.twY + angDiff(B.yaw, A.twY) * (1 - Math.exp(-dt * 4.5)), 0); A.rdYr = lerp(A.rdYr || 0, clamp(angDiff(B.yaw, A.rdY0 == null ? B.yaw : A.rdY0) / Math.max(dt, 1e-3), -3, 3), 1 - Math.exp(-dt * 3.5)); A.rdY0 = B.yaw; B.rdL = r.sit ? f.L * (miK(f) ? miK(f).rdh : 1) : 0;
   { const k = r.sit && A.rk >= 1 && ra || null; if (A.raK !== k && A.raw > 0) A.raw = Math.max(0, A.raw - dt / 0.55); else { if (A.raK !== k) { A.raK = k; A.rat = 0; if (k === 'surf') { const vy = mi3viewYaw(A); A.raS = Math.cos(vy) * -Math.sin(B.yaw) + Math.sin(vy) * Math.cos(B.yaw) >= 0 ? 1 : -1; } } A.raw = k ? Math.min(1, (A.raw || 0) + dt / (k === 'surf' ? 0.85 : 0.40)) : 0; } A.rat = (A.rat || 0) + dt; }   // 立つ向き：見ている人のいる側へ
   A.an = r.sit ? 'ride' : 'tow'; A.ph += dt * 6.283 * 1.1; A.gk = 0; A.gr = false; A.tool = null; mi3blend(f, A, dt, T);
   const P = rdPose(f, A, { t: T }); if (!P) { A.ride = null; return; } A.rdP = P;
@@ -14273,7 +14315,7 @@ function mi3on0(A, E, I) { A.x = E.xs; A.y = E.ys; A.z = E.zs; A.gk = 1; A.gr = 
 // 見ている人（カメラ）のほうの向き。ふつうの画面は手前のガラス
 function mi3viewYaw(A) { if (typeof V360 !== 'undefined' && V360.on) { const c = V360.cam; if (c.pov === 4 && c.ext) return Math.atan2(c.ext.eye[2] - A.z, c.ext.eye[0] - A.x); const y = (c.yaw || 0) * Math.PI / 180; return Math.atan2(-Math.cos(y), Math.sin(y)); } return -Math.PI / 2; }
 // 体の骨 b についた点 v（体の座標）の、水槽の中での場所
-function mi3pt(f, A, b, v) { const B = mi3bones(A.q), o = b * 12, M = mi3basis(A), p = [0, 1, 2].map(j => B[o + j * 4] * v[0] + B[o + j * 4 + 1] * v[1] + B[o + j * 4 + 2] * v[2] + B[o + j * 4 + 3]); p[1] -= MI3MID; return [A.x, A.y, A.z].map((a, j) => a + (M.F[j] * p[0] + M.U[j] * p[1] + M.S[j] * p[2]) * f.L); }
+function mi3pt(f, A, b, v) { const P = mi3rig(f, A, A.q), K = P.K && miK(f), B = (P.K || P).B, o = b * 12; if (K && K.mp[b]) v = K.mp[b]; const M = mi3basis(A), p = [0, 1, 2].map(j => B[o + j * 4] * v[0] + B[o + j * 4 + 1] * v[1] + B[o + j * 4 + 2] * v[2] + B[o + j * 4 + 3]); p[1] -= MI3MID; return [A.x, A.y, A.z].map((a, j) => a + (M.F[j] * p[0] + M.U[j] * p[1] + M.S[j] * p[2]) * f.L); }
 // まわりのあき：点 (x, y, z) から、物・ガラス・砂・水面までのうち いちばん近いきょり（R まで）
 function mi3gap(L, G, x, y, z, R) { const q = L && mi3near(L, x, y, z, R); return Math.min(q ? q.d : R, x, G.w - x, z, G.d - z, G.yW - y, y - G.subAt(clamp(x, 0, G.w), clamp(z, 0, G.d))); }
 // そのアクションができるか（1 より大きければ できる）。fy：向き
@@ -14288,7 +14330,7 @@ function mi3place(L, G, A, H, k, fy, gd) {
   let b = null, bs = 1e9; for (const r of [0, 1.0, 2.0, 3.2, 4.6]) { for (let i = 0; i < (r ? 12 : 1); i++) { const a = i / 12 * 6.283 + r, x = A.x + Math.cos(a) * r, z = A.z + Math.sin(a) * r, y = gd ? A.y : A.y + (i % 3 - 1) * r * 0.7; if (x < 0.8 || x > G.w - 0.8 || z < 0.8 || z > G.d - 0.8) continue; const w = mi3fits(L, G, H, k, x, y, z, fy, gd); if (w < 1) continue; const s = r - Math.min(w, 1.6) * 0.5; if (s < bs) { bs = s; b = [x, y, z]; } } if (b) return b; } return null;
 }
 // 砂の面にのる高さ：体を P に置いたとき、どれだけ上げれば（負なら下げれば）砂にのるか。m 0：足とひれだけ（0より下にはしない）・1：うでとひれのほか ぜんぶ
-function mi3lift(f, A, G, P, be, yaw, m) { if (!A.q) return 0; const b = mi3basis({ yaw, be, ro: 0 }); let u = m ? -9 : 0; mi3cpts({ B: mi3bones(A.q), L: f.L, C: P, F: b.F, U: b.U, S: b.S }).forEach((c, i) => { if (m ? !c[5] && i !== 14 && i !== 15 && i !== 20 && i !== 21 : c[4]) u = Math.max(u, G.subAt(clamp(c[0], 0, G.w), clamp(c[2], 0, G.d)) + c[3] - c[1]); }); return u; }
+function mi3lift(f, A, G, P, be, yaw, m) { if (!A.q) return 0; const b = mi3basis({ yaw, be, ro: 0 }); let u = m ? -9 : 0; mi3cpts(Object.assign(mi3rig(f, A, A.q), { L: f.L, C: P, F: b.F, U: b.U, S: b.S })).forEach((c, i) => { if (m ? !c[5] && i !== 14 && i !== 15 && i !== 20 && i !== 21 : c[4]) u = Math.max(u, G.subAt(clamp(c[0], 0, G.w), clamp(c[2], 0, G.d)) + c[3] - c[1]); }); return u; }
 // 体のかたむき E.be を、なめらかに to へ（行きすぎない ばね）
 function mi3eb(E, to, w, dt) { const o = E.be - to, c = (E.bv || 0) + w * o, e = Math.exp(-w * dt); E.bv = ((E.bv || 0) - w * c * dt) * e; return E.be = to + (o + c * dt) * e; }
 function mi3do(t, f, A, G, L, dt, E, I, T) {
@@ -14321,7 +14363,7 @@ function mi3do(t, f, A, G, L, dt, E, I, T) {
     const S = mi3ss(gd ? 0.10 : 0, 1, E.u), hop = gd ? 0.34 * Math.pow(Math.sin(PI * clamp(E.u, 0, 1)), 1.6) * (1 - 0.35 * S) : 0, c = Math.cos(E.yw), s = Math.sin(E.yw), sw = mi3ss(0.9, 1, E.u) * (0.045 * Math.sin(E.t * 1.7) + 0.025 * Math.sin(E.t * 2.9 + 1)); A.hu = S;
     if (E.u > 0) {
       const be = (gd ? PI / 2 : lerp(E.be, PI / 2, mi3ss(0, 0.6, E.u))) - PI * S + sw; I.bd = { be, yaw: E.yw, ro: 0 }; I.face = null; if (gd) {
-        const px = E.x + c * 0.46 * H, pz = E.z + s * 0.46 * H, g1 = (gy(px - s * 0.118 * H, pz + c * 0.118 * H) + gy(px + s * 0.118 * H, pz - c * 0.118 * H)) / 2, Ux = Math.cos(be), Uy = Math.sin(be), r = 0.630 * H, B = [px - c * Ux * r, g1 + 0.020 * H - Uy * r, pz - s * Ux * r], P = [lerp(E.x, B[0], S), lerp(E.y, B[1], S) + hop * H, lerp(E.z, B[2], S)]; const up = S < 0.96 ? mi3lift(f, A, G, P, be, E.yw) : 0; E.up = up > (E.up || 0) ? up : lerp(E.up || 0, up, 1 - Math.exp(-dt * 9)); P[1] += E.up; I.mode = 'act'; go(P, 1 / dt, 15); A.pl = 2;
+        const px = E.x + c * 0.46 * H, pz = E.z + s * 0.46 * H, g1 = (gy(px - s * 0.118 * H, pz + c * 0.118 * H) + gy(px + s * 0.118 * H, pz - c * 0.118 * H)) / 2, Ux = Math.cos(be), Uy = Math.sin(be), r = (miK(f) ? miK(f).hs : 0.630) * H, B = [px - c * Ux * r, g1 + 0.020 * H - Uy * r, pz - s * Ux * r], P = [lerp(E.x, B[0], S), lerp(E.y, B[1], S) + hop * H, lerp(E.z, B[2], S)]; const up = S < 0.96 ? mi3lift(f, A, G, P, be, E.yw) : 0; E.up = up > (E.up || 0) ? up : lerp(E.up || 0, up, 1 - Math.exp(-dt * 9)); P[1] += E.up; I.mode = 'act'; go(P, 1 / dt, 15); A.pl = 2;
         const Q = mi3basis({ yaw: E.yw, be, ro: 0 }); A.hx = [1, -1].map(m => { const X = px - s * 0.118 * H * m, Z = pz + c * 0.118 * H * m, w = [X - P[0], gy(X, Z) + 0.020 * H - P[1], Z - P[2]]; return [mi3dot(w, Q.F) / H, mi3dot(w, Q.U) / H + MI3MID, mi3dot(w, Q.S) / H]; });
       } else { A.hx = null; I.v[1] = 0.5 * Math.sin(E.t * 1.3); }
     } else { A.pl = 0; A.hx = null; } if (E.e1 && E.hp <= 0 && E.t > E.e1 + 0.25) E.done = true; return I;
@@ -14350,7 +14392,7 @@ function mi3doLie(f, A, G, L, dt, E, I, gy, go, T) {
   if (back && E.u <= 0) { mi3on0(A, E, I); E.off = 0; I.an = null; E.done = true; return; }
   // 体の下の砂の面：頭のほう・足のほうの高さから かたむき、いちばん高い所にのる
   if (!E.g) { const px = E.x + cy * 0.42 * H, pz = E.z + sy * 0.42 * H, a = gy(px + cy * 0.32 * H, pz + sy * 0.32 * H), b = gy(px - cy * 0.36 * H, pz - sy * 0.36 * H), th = Math.atan2(a - b, 0.68 * H), r = Math.atan2(gy(px - sy * 0.12 * H, pz + cy * 0.12 * H) - gy(px + sy * 0.12 * H, pz - cy * 0.12 * H), 0.24 * H), m0 = b + (a - b) * 0.36 / 0.68; let up = 0; for (const o of [-0.36, -0.2, 0, 0.15, 0.32]) up = Math.max(up, gy(px + cy * o * H, pz + sy * o * H) - (m0 + Math.tan(th) * o * H)); E.g = { px, pz, th: clamp(th, -0.5, 0.5), r: clamp(r, -0.4, 0.4), y: m0 + up }; }
-  const g = E.g, be = lerp(PI / 2, g.th, S), P = [lerp(E.x, g.px, S), E.y, lerp(E.z, g.pz, S)]; { const h = E.y + mi3lift(f, A, G, P, be, E.yw, 1); if (E.d0 == null) E.d0 = E.y - h; P[1] = lerp(h + E.d0 * (1 - mi3ss(0, 0.5, S)), g.y + 0.078 * H / Math.cos(g.th), mi3ss(0.62, 1, S)); }
+  const g = E.g, be = lerp(PI / 2, g.th, S), P = [lerp(E.x, g.px, S), E.y, lerp(E.z, g.pz, S)]; { const h = E.y + mi3lift(f, A, G, P, be, E.yw, 1); if (E.d0 == null) E.d0 = E.y - h; P[1] = lerp(h + E.d0 * (1 - mi3ss(0, 0.5, S)), g.y + (miK(f) ? miK(f).lie : miCp(f) ? 0.105 : 0.078) * H / Math.cos(g.th), mi3ss(0.62, 1, S)); }
   I.bd = { be, yaw: E.yw, ro: g.r * S }; I.face = null; I.mode = 'act'; I.an = 'lie'; go(P, 1 / dt, 14); A.pl = 2;
   const Q = mi3basis({ yaw: E.yw, be, ro: g.r * S }); A.hn = [-Q.F[1], -Q.U[1], -Q.S[1]]; A.hx = [1, -1].map((m, i) => { const v = mi3ss(i ? 0 : 0.16, i ? 0.34 : 0.50, S), X = lerp(i ? 0.285 : 0.335, i ? 0.72 : 0.80, v), Z = lerp(i ? 0.135 : 0.090, 0.150, v) * m, wx = E.x + (cy * X - sy * Z) * H, wz = E.z + (sy * X + cy * Z) * H, d = [wx - P[0], gy(wx, wz) + (0.026 + 0.07 * Math.sin(PI * v)) * H - P[1], wz - P[2]]; return [mi3dot(d, Q.F) / H, mi3dot(d, Q.U) / H + MI3MID, mi3dot(d, Q.S) / H]; });
 }
@@ -14370,11 +14412,226 @@ function mi3ringGo(b, G, dt, now) {   // まだ輪なら true
 // ---- 近くの魚が見に来る：4匹まで。横とうしろに半円にならんで、こちらを向く（fish3d.html の f3swim から）----
 function mi3show(t, f, A, G, E) {
   const c = []; for (const m of t.fish) { const d = SPECIES[m.sp], Q = ANIM.get(m.id); if (!Q || m.dead || m.boxed || d.crit || d.bottom || isFry(m) || m.hp < 35 || m.L > 24) continue; const l = Math.hypot(Q.x - A.x, Q.y - A.y, Q.z - A.z); if (l < 32) c.push([l + Math.random() * 8, m]); } if (!c.length) return;
-  c.sort((a, b) => a[0] - b[0]); const an = [1.25, -1.25, 2.1, -2.1], g = c.slice(0, 4).map(([, m]) => { const Q = ANIM.get(m.id); return [m, angDiff(Math.atan2(Q.z - A.z, Q.x - A.x), E.vy)]; }).sort((a, b) => b[1] - a[1]), P = an.slice(0, g.length).sort((a, b) => b - a), m = new Map(); g.forEach(([q], i) => m.set(q.id, P[i])); MI3.show = { E, id: f.id, A, H: f.L, t: performance.now(), t0: performance.now(), vy: E.vy, m };
+  c.sort((a, b) => a[0] - b[0]); const an = E.nr ? [2.0, -2.0, 2.75, -2.75] : [1.25, -1.25, 2.1, -2.1], g = c.slice(0, 4).map(([, m]) => { const Q = ANIM.get(m.id); return [m, angDiff(Math.atan2(Q.z - A.z, Q.x - A.x), E.vy)]; }).sort((a, b) => b[1] - a[1]), P = an.slice(0, g.length).sort((a, b) => b - a), m = new Map(); g.forEach(([q], i) => m.set(q.id, P[i])); MI3.show = { E, id: f.id, A, H: f.L, t: performance.now(), t0: performance.now(), vy: E.vy, m };
 }
 function mi3seen(f, now, G) {   // この魚の行き先 [x, y, z, こちらを向く向き, きょり]。見に来ていなければ null
   const s = MI3.show; if (!s) return null; if (performance.now() - s.t > 400 || s.A.ride != null) { MI3.show = null; return null; } const a = s.m.get(f.id); if (a == null || performance.now() - s.t0 > 15000) return null;
   const r = 0.9 * s.H + 1.6 + f.L * 0.62, y = s.vy + a, x = clamp(s.A.x + Math.cos(y) * r, f.L * 0.4, G.w - f.L * 0.4), z = clamp(s.A.z + Math.sin(y) * r, 1, G.d - 1), h = clamp(s.A.y + (Math.abs(a) > 1.6 ? 1.7 : 0.6), G.subAt(x, z) + f.L * 0.35 + 0.6, G.yW - f.L * 0.3 - 0.6); return [x, h, z, Math.atan2(s.A.z - z, s.A.x - x)];
+}
+</script>
+
+<script>
+// ============================================================================
+// アルミノイド君・アルミューズノイド君（ちびダイバーのアバター。2026-12-27、「この2人も実装して。ボンベとか不要、このまま」「写真からレンダリングできない？」と言われて）
+//   ・ほかの衣装（avatar3d.html）は人の体の上に着せるもの。この2人は体そのものがちがうので、網も絵も別。体は、本人の写真・動画から切りとった絵を立体にはったもの
+//   ・網と絵は web/tank/alumi_*.json（スマホは _s）。着たとき・着がえの画面をひらいたときだけ読む。作り方は tools/alumiphoto（shape.js 形 → bake.py・bake_muse.py 写真をはる → webp.py → mesh.js）
+//   ・骨は人と同じ19本。アルミノイド君は motion3d.html の動きがそのまま使える
+//   ・アルミューズノイド君は 頭が大きく手足が短いので、人の形（関節の角度）を毎回つくってから、手・足・胴の「行きたい所」だけを読みとって、自分の体に合わせなおす（almRig）
+//   ・ほかのアバターの絵の計算（micro3d.html の MI3FS）には何も足さない。自分だけの短い計算（AL3FS）で描く
+// ============================================================================
+const AL3 = { st: {}, P: new WeakMap(), Pd: new WeakMap(), tx: new WeakMap(), base: 'tank/', ver: { noid: 'c93f8c', noid_s: '1ae002', muse: 'a3efe8', muse_s: 'e337b5' } };
+try { if (typeof SERVER_BOOT !== 'undefined' && SERVER_BOOT.web) AL3.base = SERVER_BOOT.web + 'tank/'; } catch (e) {}
+const al3own = f => { const V = f && f.av && MI3AV[f.av]; return V && V.own || null; };
+// アルミノイド君の6色：写真の明るさ（0.06・0.26・0.50・0.74・0.96）→ 色。いただいた6色の絵から、同じ場所の色をはかったもの。銀は写真の色のまま
+const AL3COL = [['銀', null, [196, 200, 206]], ['金', [[.161, .028, .008], [.331, .131, .033], [.551, .341, .179], [.876, .687, .468], [.969, .84, .613]], [205, 142, 62]], ['紫', [[.071, .003, .066], [.15, .026, .131], [.315, .162, .311], [.667, .485, .645], [.871, .704, .837]], [120, 52, 128]], ['青', [[.008, .05, .153], [.037, .143, .291], [.199, .351, .524], [.577, .736, .872], [.799, .909, .968]], [58, 112, 176]], ['緑', [[.007, .061, .02], [.02, .149, .078], [.104, .344, .255], [.449, .719, .592], [.709, .917, .79]], [32, 124, 78]], ['赤', [[.087, .006, .004], [.192, .015, .021], [.371, .122, .148], [.748, .457, .463], [.929, .69, .668]], [150, 34, 42]]];
+const al3color = f => (f.al == null ? 0 : f.al) % AL3COL.length;
+// 色のボタン（🤿 の画面と、着がえの画面）
+const al3cols = (f, w) => `<div style="display:flex; gap:4px; flex-wrap:wrap;">${AL3COL.map((c, i) => `<button title="${c[0]}" aria-label="${c[0]}" onclick="al3pick(${f.id}, ${i})" style="width:${w}px; height:${w}px; padding:0; border-radius:50%; background:linear-gradient(135deg, rgb(${c[2].map(v => Math.min(255, v + 60)).join(',')}), rgb(${c[2].join(',')}) 45%, rgb(${c[2].map(v => Math.round(v * 0.45)).join(',')})); border:${al3color(f) === i ? '3px solid #fff' : '1px solid rgba(255,255,255,0.35)'};"></button>`).join('')}</div>`;
+function al3pick(id, i) { const f = (S.tank.micro || []).find(m => m.id === id); if (!f) return; f.al = i; save(); if (document.querySelector('#modal-body canvas[data-av]')) openAvatar(id); else openMicro(id); }
+
+// ---- 網と絵を読む ----
+//   → true：描ける。まだなら読みはじめて false（読めなかったら、少し待ってもう一度）
+function al3load(who, ms) {
+  const s = AL3.st[who] || (AL3.st[who] = { s: 0, n: 0 }); if (s.s === 3) return true; if (s.s === 1) return false;
+  if (s.s === 2) { const T = performance.now(); try { do { const r = s.g.next(); if (r.done) { s.M = r.value; s.g = null; s.s = 3; return true; } } while (performance.now() - T < (ms == null ? 6 : ms)); } catch (e) { console.error('アルミの体', e); s.s = 4; s.t = performance.now() + 30000; } return false; }
+  if (s.s === 4 && performance.now() < s.t) return false; s.s = 1; const k = who + (typeof F3P !== 'undefined' && F3P.small ? '_s' : '');
+  (async () => { try { const r = await fetch(AL3.base + 'alumi_' + k + '.json?v=' + AL3.ver[k]); if (!r.ok) throw new Error(r.status); const J = await r.json(), im = new Image(); await new Promise((a, b) => { im.onload = a; im.onerror = () => b(new Error('絵')); im.src = J.img; }); J.img = null; s.im = im; s.g = al3dec(J); s.s = 2; } catch (e) { s.n++; s.s = 4; s.t = performance.now() + Math.min(60000, 3000 * s.n); if (s.n === 1) console.warn('アルミの体を読めませんでした', e); } })();
+  return false;
+}
+// 文字 → 数の列（mesh.js の enc の反対）→ GPU にわたす形。1点16バイト＝[場所 int16×3・向き int8×2・写真の場所 uint16×2・骨a・骨b・割合・すみの暗さ]。左の部品は、右を鏡うつし
+function* al3dec(J) {
+  const dec = (s, n, sum) => { const o = new Int32Array(n); let p = 0, k = 0; for (let i = 0; i < n; i++) { let v = 0, m = 1; for (;;) { let c = s.charCodeAt(p++); if (c > 92) c--; c -= 35; if (c < 45) { v += c * m; break; } v += (c - 45) * m; m *= 45; } const d = v & 1 ? -(v + 1) / 2 : v / 2; o[i] = sum ? k += d : d; } return o; };
+  let nv = 0, ni = 0; for (const p of J.parts) { nv += p.n * (p.mir ? 2 : 1); ni += p.m * (p.mir ? 2 : 1); } const B = new ArrayBuffer(nv * 16), S = new Int16Array(B), U = new Uint16Array(B), N = new Int8Array(B), C = new Uint8Array(B), I = new (nv < 65536 ? Uint16Array : Uint32Array)(ni), R = {}, lr = b => b >= 5 && b < 8 ? b + 3 : b >= 11 && b < 15 ? b + 4 : b; let v0 = 0, i0 = 0;
+  for (const p of J.parts) {
+    const n = p.n, P = p.p.map(s => dec(s, n, 1)), T = p.u.map(s => dec(s, n, 1)), Q = p.q.map(s => dec(s, n, 1)), K = dec(p.k, n, 1), W = dec(p.w, n, 1), A = p.a ? dec(p.a, n, 1) : null, D = dec(p.i, p.m), bk = p.b.split(';').map(s => s.split(',').map(Number)), key = p.g + (p.lo ? 'Lo' : ''); let hi = 0; for (let i = 0; i < p.m; i++) { const v = hi - D[i]; if (v >= hi) hi = v + 1; D[i] = v; }
+    const r = R[key] || (R[key] = [i0, 0]); for (let side = 0; side <= p.mir; side++) {
+      for (let i = 0; i < n; i++) { const v = v0 + i, a = v * 8, b = v * 16; let x = Q[0][i], y = Q[1][i]; S[a] = P[0][i]; S[a + 1] = P[1][i]; S[a + 2] = side ? -P[2][i] : P[2][i]; if (side) { const X = (120 - Math.abs(y)) * (x < 0 ? -1 : 1); y = (120 - Math.abs(x)) * (y < 0 ? -1 : 1); x = X; } N[b + 6] = x; N[b + 7] = y; U[a + 4] = T[0][i]; U[a + 5] = T[1][i]; const q = bk[K[i]]; C[b + 12] = side ? lr(q[0]) : q[0]; C[b + 13] = side ? lr(q[1]) : q[1]; C[b + 14] = W[i]; C[b + 15] = A ? A[i] : 255; }
+      for (let i = 0; i < p.m; i += 3) { I[i0 + i] = v0 + D[i]; I[i0 + i + 1] = v0 + D[i + (side ? 2 : 1)]; I[i0 + i + 2] = v0 + D[i + (side ? 1 : 2)]; } v0 += n; i0 += p.m;
+    } r[1] = i0 - r[0]; yield;
+  }
+  return { B, I, R };
+}
+
+// ---- 絵の計算（この2人だけ）：写真の色に、水の中のやわらかい光をかける。金属の強いつやは出さない（「そんなピカピカのキャラじゃない」）----
+//   uKd：[色かえ 0/1, 目をとじる（アルミューズノイド君）, 目の光（アルミノイド君）, 0]
+const AL3VS = `#version 300 es
+precision highp float;
+layout(location=0) in vec3 aP; layout(location=1) in vec2 aN; layout(location=2) in vec2 aU; layout(location=3) in vec4 aB;
+uniform mat4 uVP; uniform vec3 uC, uF, uU, uS; uniform float uL, uMid; uniform vec4 uB[57];
+out vec3 vW, vN, vU;
+void main() {
+  vec2 e = aN / 120.0; vec3 n = vec3(e, 1.0 - abs(e.x) - abs(e.y)); if (n.z < 0.0) n.xy = (1.0 - abs(e.yx)) * vec2(e.x < 0.0 ? -1.0 : 1.0, e.y < 0.0 ? -1.0 : 1.0);
+  int a = int(aB.x + 0.5) * 3, b = int(aB.y + 0.5) * 3; float w = aB.z / 255.0; vec4 q = vec4(aP * 0.0001, 1.0), r0 = mix(uB[a], uB[b], w), r1 = mix(uB[a + 1], uB[b + 1], w), r2 = mix(uB[a + 2], uB[b + 2], w);
+  vec3 p = vec3(dot(r0, q), dot(r1, q), dot(r2, q)); n = vec3(dot(r0.xyz, n), dot(r1.xyz, n), dot(r2.xyz, n)); p.y -= uMid;
+  vU = vec3(aU / vec2(4096.0, 3520.0), aB.w / 255.0); vW = uC + (uF * p.x + uU * p.y + uS * p.z) * uL; vN = uF * n.x + uU * n.y + uS * n.z; gl_Position = uVP * vec4(vW, 1.0);
+}`;
+const AL3FS = `#version 300 es
+precision highp float;
+in vec3 vW, vN, vU;
+uniform sampler2D uTx; uniform vec4 uEye, uFg, uKd, uEy; uniform vec3 uLt, uLd, uRm[5]; uniform float uCa, uT;
+out vec4 oC;
+float caus(vec2 p, float t) { vec2 q = p; float c = 0.0; for (int i = 0; i < 3; i++) { float k = float(i); q = p + vec2(cos(t - q.x * 1.1 + k) + sin(t * 0.8 + q.y), sin(t * 0.9 - q.y * 1.2 + k) + cos(t + q.x)); c += 1.0 / (0.35 + abs(sin(q.x) * cos(q.y)) * 5.0); } return clamp(c / 3.0 - 0.35, 0.0, 1.6); }
+void main0() {
+  vec3 V = normalize(uEye.w > 0.5 ? uEye.xyz - vW : uEye.xyz), N = normalize(vN); if (dot(N, V) < 0.0) N = -N;
+  vec2 dx = dFdx(vU.xy), dy = dFdy(vU.xy); vec3 t = textureGrad(uTx, vU.xy, dx, dy).rgb; float em = 0.0;
+  if (uKd.y > 0.01) for (int i = 0; i < 2; i++) {
+    vec2 e = vU.xy * vec2(1024.0, 880.0) - vec2(i == 0 ? 149.0 : 298.0, 171.0), d = min(e, 64.0 - e); float k = smoothstep(0.0, 7.0, min(d.x, d.y));
+    if (k > 0.0) t = mix(t, textureGrad(uTx, vU.xy + vec2(i == 0 ? 737.0 : 656.0, 581.0) / vec2(1024.0, 880.0), dx, dy).rgb, k * uKd.y);
+  }
+  if (uKd.x > 0.5) {
+    float y = dot(t, vec3(0.299, 0.587, 0.114)); vec3 c = mix(uRm[0], uRm[1], clamp((y - 0.06) * 5.0, 0.0, 1.0));
+    c = mix(c, uRm[2], clamp((y - 0.26) * 4.1667, 0.0, 1.0)); c = mix(c, uRm[3], clamp((y - 0.50) * 4.1667, 0.0, 1.0)); t = mix(c, uRm[4], clamp((y - 0.74) * 4.5455, 0.0, 1.0));
+  }
+  if (uKd.z > 0.0) { float d = length((vU.xy - uEy.xy) * uEy.zw); em = (1.0 - smoothstep(0.45, 1.10, d)) * uKd.z; t = mix(t, vec3(0.97), em); em += 0.16 * exp(-d * d * 0.22) * uKd.z; }
+  vec3 Ld = normalize(uLd); float nl = max(dot(N, Ld), 0.0), nv = max(dot(N, V), 0.0), lu = dot(t, vec3(0.299, 0.587, 0.114));
+  float ca = uCa > 0.0 ? caus(vW.xz * 1.15 + vW.y * 0.3, uT * 0.9) * uCa * smoothstep(-0.1, 0.7, N.y) : 0.0, l = 0.42 + 0.50 * nl * (1.0 + ca) + 0.22 * (N.y * 0.5 + 0.5) + 0.16 * nv;
+  vec3 c = pow(t, vec3(1.05)) * l * 1.22 * vU.z * vec3(0.975, 1.0, 1.005);
+  c += (t + 0.06) * pow(max(dot(reflect(-V, N), Ld), 0.0), 10.0) * smoothstep(0.30, 0.90, lu) * 0.26 * vU.z;
+  if (uEye.w > 0.5) c += smoothstep(13.0, 40.0, length(uEye.xyz - vW)) * (t * 0.10 + vec3(0.16, 0.22, 0.235) * pow(1.0 - nv, 2.0) * (0.45 + 0.55 * max(N.y, 0.0)));
+  c = c * uLt + em * vec3(0.62, 0.66, 0.68); c = mix(c, uFg.rgb, uFg.a * (1.0 - 0.6 * clamp(em, 0.0, 1.0))); oC = vec4(clamp(c, 0.0, 1.0), 1.0);
+}
+`;
+const AL3NU = { noid: 18, muse: 19 };   // 絵の番号（ほかの絵が使わない）
+function al3prog(gl, dz) {   // 組み立ては うしろで。できるまで null（mi3prog と同じ）
+  const PP = dz ? AL3.Pd : AL3.P; let H = PP.get(gl); if (H && H.U) return H; if (H && H.bad) return null;
+  if (!H) {
+    const X = gl.getExtension('KHR_parallel_shader_compile'), sh = (ty, src) => { const s = gl.createShader(ty); gl.shaderSource(s, src); gl.compileShader(s); return s; }, tail = MI3FS.slice(MI3FS.indexOf('#ifdef DZ')), fs = AL3FS + tail;   // 手前・奥を1点ずつ くらべる計算は、micro3d.html と同じもの
+    const p = gl.createProgram(), a = sh(gl.VERTEX_SHADER, AL3VS), b = sh(gl.FRAGMENT_SHADER, dz ? fs.replace('precision highp float;', '#define DZ 1\nprecision highp float;') : fs); gl.attachShader(p, a); gl.attachShader(p, b); gl.linkProgram(p); H = { pr: p, a, b, X, t: performance.now() }; PP.set(gl, H); if (X) return null;
+  }
+  if (H.X && performance.now() - H.t < 15000 && !gl.getProgramParameter(H.pr, H.X.COMPLETION_STATUS_KHR)) return null;
+  if (!gl.getProgramParameter(H.pr, gl.LINK_STATUS)) { const e = [gl.getProgramInfoLog(H.pr), gl.getShaderInfoLog(H.a), gl.getShaderInfoLog(H.b)].filter(Boolean).join(' / '); if (gl.isContextLost() || !e) PP.delete(gl); else { H.bad = true; console.error('アルミの絵', e); } return null; }
+  const U = {}, n = gl.getProgramParameter(H.pr, gl.ACTIVE_UNIFORMS); for (let i = 0; i < n; i++) { const k = gl.getActiveUniform(H.pr, i).name; U[k.replace('[0]', '')] = gl.getUniformLocation(H.pr, k); } H.U = U; H.vo = {}; return H;
+}
+function al3vao(gl, who) {   // 網と絵を GPU へ（GL ごとに1回）
+  let X = AL3.tx.get(gl); if (!X) AL3.tx.set(gl, X = {}); if (X[who]) return X[who]; const s = AL3.st[who], M = s.M, keep = gl.getParameter(gl.VERTEX_ARRAY_BINDING), vao = gl.createVertexArray(); if (!vao) return null;
+  gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, M.B, gl.STATIC_DRAW); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, M.I, gl.STATIC_DRAW);
+  [[0, 3, gl.SHORT, 0], [1, 2, gl.BYTE, 6], [2, 2, gl.UNSIGNED_SHORT, 8], [3, 4, gl.UNSIGNED_BYTE, 12]].forEach(([l, n, ty, o]) => { gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, n, ty, false, 16, o); }); gl.bindVertexArray(keep);
+  const at = gl.getParameter(gl.ACTIVE_TEXTURE), ani = gl.getExtension('EXT_texture_filter_anisotropic'); gl.activeTexture(gl.TEXTURE0 + AL3NU[who]); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB8, gl.RGB, gl.UNSIGNED_BYTE, s.im);
+  for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MAX_LEVEL, 4]]) gl.texParameteri(gl.TEXTURE_2D, k, v); gl.generateMipmap(gl.TEXTURE_2D); if (ani) gl.texParameterf(gl.TEXTURE_2D, ani.TEXTURE_MAX_ANISOTROPY_EXT, 4); gl.activeTexture(at);
+  return X[who] = { vao, R: M.R, ty: M.I.BYTES_PER_ELEMENT === 2 ? gl.UNSIGNED_SHORT : gl.UNSIGNED_INT, bs: M.I.BYTES_PER_ELEMENT };
+}
+// アルミノイド君の手：立つ・歩く・泳ぐ・にぎるときは こぶし（写真のとおり）。手をふる・おじぎなどは ひらいた手
+const AL3FI = new Set(['stand', 'walk', 'jump', 'swim', 'sit', 'ride', 'tow', 'surf', 'flip', 'spin', 'dance']);
+const al3hand = (P, i) => { const h = P.hw && P.hw[i]; return h ? h === 'grip' ? 'fist' : h : P.hold || AL3FI.has(P.an) ? 'fist' : 'hands'; };
+// 1人を描く（mi3drawOne から。H0：いま使っている micro3d.html の計算。カメラ・鞍・スポンジは、そのまま そちらで描く）
+function al3draw(gl, H0, P, col, VP, eye, lt, fg, px, o) {
+  const V = col.av, who = V.own, u0 = H0.U, K = P.K, ok = al3load(who); o = o || {}; const base = () => mi3uni(gl, H0, P.C, P.F, P.U, P.S, P.L, VP, eye, lt, fg, o.ca);
+  gl.uniform4f(u0.uTm, P.t, P.vy, P.vx, 0); gl.uniform3fv(u0.uA1, V.a1); gl.uniform3fv(u0.uA2, V.a2); gl.uniform3fv(u0.uSk, col.sk); gl.uniform3fv(u0.uHr, col.hr); gl.uniform1i(u0.uAv, 0); gl.uniform2f(u0.uPf, 0, 0);
+  if (P.cam && !o.fp && ok) mi3camDraw(gl, H0, K ? Object.assign({}, P, { B: K.shift(2, ALK.cam) }) : P, VP, eye, lt, fg, o.ca); gl.uniform4f(u0.uOp, 1, P.lamp, 1, 0);
+  if (P.rd) { base(); rdDraw(gl, H0, P, eye); }
+  if (P.tool === 'sponge' && ok) { base(); gl.uniform1f(u0.uMid, MI3MID); gl.uniform4fv(u0.uB, K ? K.shift(7, ALK.sponge) : P.B); gl.uniform4f(u0.uSh, 0, 0, 0, 0); const R = H0.R.sponge; gl.drawElements(gl.TRIANGLES, R[1], gl.UNSIGNED_INT, R[0] * 4); }
+  const H = ok && al3prog(gl, !!u0.uDz), M = H && al3vao(gl, who); if (!M) return; const u = H.U, R = M.R, lo = px < 70 && !o.fp;
+  const part = (k, i) => { const r = lo && R[k + 'Lo'] || R[k], n = i == null ? r[1] : r[1] / 2; gl.drawElements(gl.TRIANGLES, n, M.ty, (r[0] + (i || 0) * n) * M.bs); };
+  gl.useProgram(H.pr); gl.bindVertexArray(M.vao); mi3uni(gl, H, P.C, P.F, P.U, P.S, P.L, VP, eye, lt, fg, o.ca); gl.uniform1f(u.uMid, MI3MID); gl.uniform4fv(u.uB, K ? K.B : P.B); gl.uniform1i(u.uTx, AL3NU[who]); gl.uniform1f(u.uT, P.t);
+  if (u.uDz) { const q = H0.dz || [0, 0, 0, 0, null], v = q[4] || []; gl.uniform1i(u.uDz, 3); gl.uniform1f(u.uZk, 1 / DZ.k); gl.uniform4f(u.uDc, q[0], q[1], q[2], q[3]); gl.uniform4f(u.uOv, v[0] || 0, v[1] || 0, v[2] || 0, v[3] || 0); gl.uniform4f(u.uOw, v[4] || 0, v[5] || 0, v[6] || 0, v[7] || 0); }
+  const shut = P.blink < 0.5, c = who === 'noid' ? AL3COL[col.al || 0][1] : null; gl.uniform4f(u.uKd, c ? 1 : 0, who === 'muse' && shut ? 1 : 0, who === 'noid' ? (shut ? 0.12 : 1) : 0, 0); if (c) gl.uniform3fv(u.uRm, c.flat()); gl.uniform4fv(u.uEy, AL3.eye);
+  if (o.fp) { gl.enable(gl.CULL_FACE); gl.cullFace(gl.FRONT); gl.frontFace(gl.CCW); } part('body'); if (who === 'noid') { if (!o.fp) part('head'); for (let i = 0; i < 2; i++) part(al3hand(P, i), i); } else { if (!o.fp) part('head'); for (let i = 0; i < 2; i++) part(P.hold || P.hw && P.hw[i] === 'grip' ? 'armsG' : 'arms', i); } if (o.fp) gl.disable(gl.CULL_FACE);
+  gl.useProgram(H0.pr); gl.bindVertexArray(H0.vao);
+}
+AL3.eye = [0, 0, 1, 1];   // アルミノイド君の光る目：頭の図の中の場所と大きさ（下で計算）
+{ // 目のまん中 (0.049, 0.9423, 0.0208) を、頭の図（shape.js の hc と同じ開き方）に写す
+  const r = [0, 528, 292, 352], h = 0.9423 - 0.935, q = Math.hypot(0.049, 0.0208), v = Math.atan2(h, q) * 0.064, x = r[0] + 6 + Math.atan2(0.0208, 0.049) / Math.PI * (r[2] - 12), y = r[1] + 6 + (0.1005 - v) / 0.2125 * (r[3] - 12); AL3.eye = [x / 1024, y / 880, 1024 / 15.5, 880 / 9.9];
+}
+
+// ============================================================================
+// アルミューズノイド君の体：人の形（関節の角度 q）→ 短い手足・大きな頭の形
+// ============================================================================
+const ALK = (() => {
+  const c = 0.766, s = 0.643, S = [0, 0.505, 0.205], a = k => [0, S[1] - c * k, S[2] + s * k], L = p => [p[0], p[1], -p[2]], H = [0, 0.205, 0.128], K = [0.002, 0.125, 0.131], A = [0, 0.060, 0.134], T = [0.060, 0.030, 0.134], E = a(0.165), W = a(0.315);
+  return {
+    J: [[0, 0.220, 0], [0, 0.280, 0], [0, 0.380, 0], [0, 0.590, 0], [0, 0.640, 0], S, E, W, L(S), L(E), L(W), H, K, A, T, L(H), L(K), L(A), L(T)],
+    // 当たりの点（micro3d.html の MI3CP と同じ順番・同じ意味）：頭・胸・腰は大きな玉
+    cp: [[4, 0.000, 0.790, 0.045, 0.200], [2, 0.000, 0.465, 0, 0.172], [2, 0, 0.480, 0.095, 0.150], [2, 0, 0.480, -0.095, 0.150], [4, 0.000, 0.790, -0.045, 0.200], [0, 0.012, 0.268, 0, 0.180], [6, E[0], E[1], E[2], 0.056], [9, E[0], E[1], -E[2], 0.056], [7, 0, S[1] - c * 0.356, S[2] + s * 0.356, 0.052], [10, 0, S[1] - c * 0.356, -S[2] - s * 0.356, 0.052], [11, 0.010, 0.170, 0.130, 0.088, 1], [15, 0.010, 0.170, -0.130, 0.088, 1], [13, -0.030, 0.056, 0.134, 0.056, 1], [17, -0.030, 0.056, -0.134, 0.056, 1], [14, 0.058, 0.048, 0.134, 0.048, 1], [18, 0.058, 0.048, -0.134, 0.048, 1],
+      [6, 0, S[1] - c * 0.250, S[2] + s * 0.250, 0.054], [9, 0, S[1] - c * 0.250, -S[2] - s * 0.250, 0.054], [0, 0.012, 0.268, 0.085, 0.166, 0], [0, 0.012, 0.268, -0.085, 0.166, 0], [14, 0.020, 0.048, 0.180, 0.048, 1], [18, 0.020, 0.048, -0.180, 0.048, 1]],
+    r: 0.20, so: [-0.35, -0.10, 0.22],   // 体のまん中の線の玉（mi3solid）
+    ln: 0.245, seat: 0.108, str: 0.50, hs: 0.455, lie: 0.200, rdh: 1.2, eye: [0.215, 0.215, 0], fly: 0.60,   // 葉をおす太さ・おしりの高さ・歩幅の割合・さか立ち・ねころぶ高さ・乗ったときの頭まで・目・泳ぐときの起き上がり
+    sit: [[0.27, 0.17], [0.44, 0.17], [0.69, 0.20]], big: 2.7, bar: [0.40, 0.20, 0.10], tow: [0.30, 0.42],   // すわる所のまわり（高さ・太さ）・またがれる魚の大きさ（身長の何倍から）・取っ手・ひいてもらうときのバー
+    cam: [0.108, -0.288, 0], sponge: [0, 0, 0],   // カメラ・スポンジを、人の場所から どれだけずらすか
+    B1: [[0.012, 0.262, 0], [0.208, 0.168, 0.262], 2.35], B2: [[-0.004, 0.452, 0], [0.172, 0.180, 0.252], 2.7], B3: [[-0.006, 0.790, 0], [0.206, 0.213, 0.250], 2.3],   // おなか・胸・頭の形（shape.js と同じ）
+    mp: { 4: [0.225, 0.712, 0], 14: [0.10, 0.03, 0.134], 18: [0.10, 0.03, -0.134] },   // mi3pt の点：口・つま先
+  };
+})();
+MI3AV.almuse.K = ALK; { const W = ALK.J[7], V = MI3J.J[7]; ALK.sponge = [0.012, W[1] - V[1] - 0.030 * 0.643 - 0.020, W[2] - V[2] - 0.030 * 0.766 + 0.010]; }
+const almMir = R => [R[0], R[1], -R[2], R[3], R[4], -R[5], -R[6], -R[7], R[8]], almPT = (a, b) => { const v = mi3cr(a, b), c = Math.max(-0.96, mi3dot(a, b)), k = 1 / (1 + c), [x, y, z] = v; return [c + x * x * k, x * y * k - z, x * z * k + y, x * y * k + z, c + y * y * k, y * z * k - x, x * z * k - y, y * z * k + x, c + z * z * k]; };   // 左右を反対に・向き a を b へ最短で回す
+// 動きごとの重み（すっと変わらないように、少しずつ）：wk 歩く・si すわる・kn しゃがむ
+function almW(A, dt) { if (A.ride == null && A.kLs) { const s = A.kLs, e = Math.exp(-dt * 6); s.kl.w *= e; for (const h of s.kh) h.w *= e; if (s.kl.w < 0.01) A.kLs = null; } const w = A.kw || (A.kw = almW0(A)), k = 1 - Math.exp(-dt * 7), t = almW0(A); const n = w.kn; for (const j in t) w[j] += (t[j] - w[j]) * k; w.kn = clamp(t.kn, n - dt * 3.2, n + dt * 6); }
+const almW0 = A => ({ wk: A.an === 'walk' && A.gd !== false ? 1 : 0, si: A.an === 'sit' ? 1 : 0, kn: A.gd ? mi3ss(0, 1, A.kn || 0) : 0 });
+// o：{ hb 人の骨, gt 地面の高さ(x, z), kh 手を置く所 [右, 左]＝{ p, w }（左も右のつもりで）, kl 足 { ph, th, w } }
+function almRig(q, A, o) {
+  o = o || {}; const hb = o.hb || mi3bones(q), J = ALK.J, HJ = MI3J.J, w = A.kw || almW0(A), kn = w.kn, wk = w.wk, si = w.si, B = new Float32Array(228), cr = typeof mi3crouch === 'function' ? mi3crouch(A) : 0, sy = 1 - 0.15 * cr, sx = 1 + 0.07 * cr;
+  const add = (p, R, v) => [p[0] + R[0] * v[0] + R[1] * v[1] + R[2] * v[2], p[1] + R[3] * v[0] + R[4] * v[1] + R[5] * v[2], p[2] + R[6] * v[0] + R[7] * v[1] + R[8] * v[2]], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], sq = v => [v[0] * sx, v[1] * sy, v[2] * sx];
+  const set = (b, R, p, s) => { const j = J[b], n = b * 12, X = s ? sx : 1, Y = s ? sy : 1; for (let i = 0; i < 3; i++) { const r0 = R[i * 3] * X, r1 = R[i * 3 + 1] * Y, r2 = R[i * 3 + 2] * X; B[n + i * 4] = r0; B[n + i * 4 + 1] = r1; B[n + i * 4 + 2] = r2; B[n + i * 4 + 3] = p[i] - r0 * j[0] - r1 * j[1] - r2 * j[2]; } };
+  // 胴：人より小さく曲がる。歩くときは、体ぜんたいが 左右にゆれる（よちよち）
+  const g = new Array(MI3N).fill(0); g[31] = (q[31] || 0) * 0.8 + 0.30 * kn; g[32] = (q[32] || 0) * lerp(0.8, -1.9, wk); g[33] = (q[33] || 0) * 0.7; g[0] = q[0] * 0.45; g[1] = q[1] * 0.6; g[2] = q[2] * 0.6;
+  const R0 = mi3trunk(g, 0), Rt = mi3trunk(g, 1), R1 = mi3m(R0, Rt), R2 = mi3m(R1, Rt), p0 = J[0], p1 = add(p0, R0, sq(sub(J[1], J[0]))), p2 = add(p1, R1, sq(sub(J[2], J[1]))), p4 = add(p2, R2, sq(sub(J[4], J[2])));
+  const R4 = mi3m(R2, mi3m(mi3rot(MI3Y, clamp(q[4] * 0.7, -0.6, 0.6)), mi3m(mi3rot(MI3X, (q[34] || 0) * 0.8), mi3rot(MI3Z, clamp(q[3] * 0.5 + 0.15 * kn, -0.32, 0.36))))); set(0, R0, p0, 1); set(1, R1, p1, 1); set(2, R2, p2, 1); set(3, R4, add(p2, R2, sq(sub(J[3], J[2])))); set(4, R4, p4);
+  const el = (R, c, [, r, n]) => ({ R, c, r, n }), E3 = [el(R0, add(p0, R0, sq(sub(ALK.B1[0], J[0]))), ALK.B1), el(R2, add(p2, R2, sq(sub(ALK.B2[0], J[2]))), ALK.B2), el(R4, add(p4, R4, sub(ALK.B3[0], J[4])), ALK.B3)];
+  let lo = E3[0].c[1] - Math.hypot(R0[3] * ALK.B1[1][0], R0[4] * ALK.B1[1][1], R0[5] * ALK.B1[1][2]) * 0.985; if (o.gt) lo -= o.gt(E3[0].c[0], 0);
+  for (let i = 0; i < 2; i++) {
+    const m = i ? -1 : 1, M = i ? almMir : R => R, f = v => [v[0], v[1], v[2] * m], hv = (b, v) => { const n = b * 12, z = v[2] * m; return [hb[n] * v[0] + hb[n + 1] * v[1] + hb[n + 2] * z + hb[n + 3], hb[n + 4] * v[0] + hb[n + 5] * v[1] + hb[n + 6] * z + hb[n + 7], (hb[n + 8] * v[0] + hb[n + 9] * v[1] + hb[n + 10] * z + hb[n + 11]) * m]; };   // 左も、右のつもりで計算する（z を反対に）
+    // 足：ももと足首の向きだけ まねる。短い足なので、ひざはほとんど曲がらない
+    { const Q0 = M(R0), hp = add(f(p0), Q0, sub(J[11], J[0])), v = sub(hv(i ? 17 : 13, HJ[13]), hv(i ? 15 : 11, HJ[11])), l = Math.hypot(...v) || 1, r = l / 0.4605, k0 = q[(i ? 20 : 15) + 2], th0 = q[i ? 20 : 15], a = sub(hv(i ? 17 : 13, [1, 0.052, 0.060]), hv(i ? 17 : 13, [0, 0.052, 0.060])), z = mi3ss(0.30, 0.60, r); let ph = lerp(th0 * 0.55, Math.atan2(v[0], -v[1]), z) * (1 + 0.42 * wk), th = Math.asin(clamp(v[2] / l, -1, 1)) * 0.8 * z + 0.40 * kn, be = clamp(k0 * 0.30, 0, 0.55); ph = clamp(ph, -0.75, 1.5); th = clamp(th, -0.06, 0.60);
+      if (kn > 0) { ph = lerp(ph, 0.10 - 0.02 * i, kn); be *= 1 - kn; } if (si > 0.01) { ph = lerp(ph, 1.34 + 0.09 * Math.sin((o.t || 0) * 1.5 + i * 2.5), si); th = lerp(th, 0.14, si); be *= 1 - si; } if (o.kl) { const k = o.kl.w; ph = lerp(ph, o.kl.ph + 0.05 * Math.sin((o.t || 0) * 2.1 + i), k); th = lerp(th, o.kl.th, k); be *= 1 - k; }
+      let ps = Math.atan2(a[1], a[0]) * lerp(0.55, 1, A.gk || 0); if (Math.abs(ps) > 2) ps = -0.9; if (kn > 0) ps *= 1 - kn; ps = clamp(ps, ph - 1.0, ph + 0.5); if (si > 0.01) ps = lerp(ps, ph - 0.25, si); if (o.kl) ps = lerp(ps, ph - 0.45, o.kl.w);
+      const X = mi3rot(MI3X, -th), Q1 = mi3m(X, mi3rot(MI3Z, ph + be * 0.5)), Q2 = mi3m(Q1, mi3rot(MI3Z, -be)), Q3 = mi3m(mi3rot(MI3X, -th * lerp(0.6, 0.15, A.gk || 0)), mi3rot(MI3Z, ps)), kp = add(hp, Q1, sub(J[12], J[11])), ap = add(kp, Q2, sub(J[13], J[12])), tp = add(ap, Q3, sub(J[14], J[13])), n = i ? 15 : 11; set(n, M(Q1), f(hp)); set(n + 1, M(Q2), f(kp)); set(n + 2, M(Q3), f(ap)); set(n + 3, M(Q3), f(tp));
+      for (const [x, z2] of [[-0.085, 0.134], [0.108, 0.134], [0.02, 0.055], [0.02, 0.225]]) { const g0 = add(ap, Q3, [x, -J[13][1], z2 - J[13][2]]), y = g0[1] - (o.gt ? o.gt(g0[0], g0[2] * m) : 0); if (y < lo) lo = y; }
+    }
+  }
+  const armD = MI3J.D, armN = [0, -MI3J.ax[1], -MI3J.ax[2]], L1 = 0.165, L2 = 0.191;
+  for (let i = 0; i < 2; i++) {
+    const m = i ? -1 : 1, M = i ? almMir : R => R, f = v => [v[0], v[1], v[2] * m], b5 = i ? 8 : 5, hv = (b, v, d) => { const n = b * 12, z = v[2] * m, t = d ? 0 : 1; return [hb[n] * v[0] + hb[n + 1] * v[1] + hb[n + 2] * z + hb[n + 3] * t, hb[n + 4] * v[0] + hb[n + 5] * v[1] + hb[n + 6] * z + hb[n + 7] * t, (hb[n + 8] * v[0] + hb[n + 9] * v[1] + hb[n + 10] * z + hb[n + 11] * t) * m]; }, el3 = E3.map(e => ({ R: M(e.R), c: f(e.c), r: e.r, n: e.n }));
+    const push = (p, r) => { for (const e of el3) { const v = mi3tr(e.R, sub(p, e.c)), k = Math.pow(Math.pow(Math.abs(v[0]) / (e.r[0] + r), e.n) + Math.pow(Math.abs(v[1]) / (e.r[1] + r), e.n) + Math.pow(Math.abs(v[2]) / (e.r[2] + r), e.n), 1 / e.n); if (k < 1) p = add(e.c, e.R, v.map(x => x / Math.max(k, 0.15))); } return p; };   // 体と頭の外へ
+    // 人の胸の座標で：手のひらの場所・向き、指の向き、ひじ
+    const RH = M([hb[24], hb[25], hb[26], hb[28], hb[29], hb[30], hb[32], hb[33], hb[34]]), S0 = hv(b5, HJ[5]), E0 = hv(b5 + 1, HJ[6]), W0 = hv(b5 + 2, HJ[7]), D7 = hv(b5 + 2, armD, 1), P0 = [0, 1, 2].map(j => W0[j] + D7[j] * MI3PC), v = mi3tr(RH, sub(P0, S0)), e = mi3tr(RH, sub(E0, S0)), nn = mi3tr(RH, hv(b5 + 2, armN, 1)), bd = sub(mi3tr(RH, D7), mi3nm(mi3tr(RH, sub(W0, E0))));
+    const Q2 = M(R2), up = mi3ss(0.02, 0.30, v[1]), S = add(f(p2), Q2, sq([J[5][0], J[5][1] + 0.030 * up + 0.04 * (q[35 + i] || 0), J[5][2]].map((x, j) => x - J[2][j]))), zh = v[2] + 0.102, z1 = zh + 0.103 * mi3ss(0.03, 0.16, zh); let P = add(S, Q2, [v[0], v[1] > 0 ? v[1] * 1.55 : v[1] * 1.02, z1 - 0.205]);
+    if (kn > 0.01) { const y0 = 0.512 - mi3key(MI3KB, A.kn == null ? 1 : A.kn)[0], d = i ? [P0[0] - 0.285, P0[1] - y0 - 0.040, P0[2] - 0.135] : [P0[0] - 0.335, P0[1] - y0 - 0.046, P0[2] - 0.085], t = [clamp(i ? 0.315 : 0.350, 0, 1) + clamp(d[0], -0.08, 0.08) * 0.8, lo + 0.055 + clamp(d[1], -0.03, 0.12), (i ? 0.205 : 0.165) + clamp(d[2], -0.1, 0.1) * 0.7], k = mi3ss(0.5, 1, kn); P = P.map((x, j) => lerp(x, t[j], k)); }   // しゃがんで砂をさわる
+    if (A.cmK > 0.01) { const c = mi3cam(A), t = add(f(p2), Q2, sq([c[0] + ALK.cam[0] - 0.010, c[1] + ALK.cam[1] - J[2][1], 0.092])); P = P.map((x, j) => lerp(x, t[j], mi3ss(0, 1, A.cmK))); }   // カメラ
+    let N = add([0, 0, 0], Q2, nn), kh = o.kh && o.kh[i]; if (kh && kh.w > 0) { P = P.map((x, j) => lerp(x, kh.p[j], kh.w)); if (kh.n) N = N.map((x, j) => lerp(x, kh.n[j], kh.w)); }
+    const cl = p => { const d = sub(p, S), l = Math.hypot(...d) || 1e-3, k = l > L1 + L2 - 0.004 ? (L1 + L2 - 0.004) / l : l < 0.09 ? 0.09 / l : 1; return k === 1 ? p : [0, 1, 2].map(j => S[j] + d[j] * k); }; P = cl(push(P, kh && kh.w > 0.5 ? 0.036 : 0.050)); P = cl(push(P, 0.045));
+    // ひじ：人のひじの向きをもとに、体の外へ
+    const d = sub(P, S), l = Math.hypot(...d), n = d.map(x => x / l), ca = clamp((L1 * L1 + l * l - L2 * L2) / (2 * L1 * l), -1, 1), sa = Math.sqrt(1 - ca * ca), vv = mi3dot(v, v) || 1, ek = mi3dot(e, v) / vv, ec = [0, 1, 2].map(j => e[j] - v[j] * ek), en = Math.hypot(...ec), ek2 = mi3ss(0.006, 0.040, en), pc = [-0.3, -0.5, 0.8].map((x, j) => x * (1 - ek2) + ec[j] / Math.max(en, 1e-6) * ek2); let pole = add([0, 0, 0], Q2, [pc[0], pc[1], pc[2] + 0.45]), U = null, El = null;
+    for (let it = 0; it < 3; it++) { const k = mi3dot(pole, n); let b = [0, 1, 2].map(j => pole[j] - n[j] * k); if (Math.hypot(...b) < 0.05) b = mi3cr(n, [0.3, 0, 1]); b = mi3nm(b); U = [0, 1, 2].map(j => n[j] * ca + b[j] * sa); El = [0, 1, 2].map(j => S[j] + U[j] * L1); if (it === 2) break; const z = sub(push(El, 0.046), El); if (Math.hypot(...z) < 1e-3) break; pole = [0, 1, 2].map(j => b[j] + z[j] * 16); }
+    const Ed = mi3nm(sub(P, El)), Hd = mi3nm(add(Ed, Q2, bd.map(x => x * 0.35 * (1 - (kh ? kh.w : 0))))), k7 = mi3dot(N, Hd); let N1 = [0, 1, 2].map(j => N[j] - Hd[j] * k7); if (Math.hypot(...N1) < 0.05) N1 = mi3cr(Hd, [1, 0, 0.1]); N1 = mi3nm(N1); const X1 = mi3cr(Hd, N1), R7 = [0, 1, 2].flatMap(r => [X1[r], Hd[r] * armD[1] + N1[r] * armN[1], Hd[r] * armD[2] + N1[r] * armN[2]]), R6 = mi3m(almPT(Hd, Ed), R7), R5 = mi3m(almPT(Ed, U), R6);
+    set(b5, M(R5), f(S)); set(b5 + 1, M(R6), f(El)); set(b5 + 2, M(R7), f([0, 1, 2].map(j => El[j] + Ed[j] * 0.150)));
+  }
+  return { B, lo, cp: ALK.cp, shift: (b, d) => { const X = new Float32Array(B), n = b * 12; for (let i = 0; i < 3; i++) X[n + i * 4 + 3] += B[n + i * 4] * d[0] + B[n + i * 4 + 1] * d[1] + B[n + i * 4 + 2] * d[2]; return X; } };   // shift：その骨についた物を d だけずらす（人の手・胸に合わせて作った物を、この体に）
+}
+
+// ============================================================================
+// つなぎこみ
+// ============================================================================
+{
+  const d0 = mi3drawOne; mi3drawOne = function (gl, H, P, col, VP, eye, lt, fg, px, o) { return col.av && col.av.own ? al3draw(gl, H, P, col, VP, eye, lt, fg, px, o) : d0(gl, H, P, col, VP, eye, lt, fg, px, o); };
+  const c0 = mi3onCell; mi3onCell = function (gl, c, CH, H, P, f, B0, E, kz, dz, fg, ov) { H.dz = [c.x0 - c.ax, c.y0 + CH - c.ay, dz ? 1 / DZ.W : 0, dz ? 1 / DZ.H : 0, ov]; return c0(gl, c, CH, H, P, f, B0, E, kz, dz, fg, ov); };
+  const l0 = mi3col; mi3col = function (f) { const c = l0(f); if (c.av && c.av.own) c.al = al3color(f); return c; };
+  // 腕：アルミノイド君は胸と背中がひろいので、だらんと下げた腕を少し外へ
+  const w0 = mi3want; mi3want = function (an, ph, t, A) { const q = w0(an, ph, t, A); if (A.bk) for (const k of [5, 10]) q[k + 1] += A.bk * mi3ss(0.40, 0.18, q[k + 1]) * mi3ss(1.0, 0.55, Math.abs(q[k])); return q; };
+  const b0 = mi3blend; mi3blend = function (f, A, dt, T) { const w = al3own(f); A.bk = w === 'noid' ? 0.25 : 0; if (w === 'muse') almW(A, dt); else if (A.kw) A.kw = null; return b0(f, A, dt, T); };
+  // 形：アルミューズノイド君は、人の形から自分の体へ。地面には、自分の足の裏・おしりをつける
+  const r0 = mi3rig; mi3rig = function (f, A, q) { const P = r0(f, A, q); if (al3own(f) === 'muse') P.K = almRig(q, A, { hb: P.B }); return P; };
+  const p0 = mi3pose; mi3pose = function (f, A, opt) {
+    const w = al3own(f); if (w && !A.q) A.bk = w === 'noid' ? 0.25 : 0; const P = p0(f, A, opt); if (w !== 'muse' || P.K) return P;
+    const L = f.L, sx = (P.q[37] || 0) * L * 0.8, sf = (P.q[38] || 0) * L * 0.6, up = A.gk > 0.01, s = A.kLs || {}, K = P.K = almRig(P.q, A, { hb: P.B, t: P.t, kh: s.kh, kl: s.kl, gt: up && A.sl ? mi3gt(A, P, L) : null }); P.C = [0, 1, 2].map(j => [A.x, A.y, A.z][j] + P.S[j] * sx + P.F[j] * sf + (j === 1 && up ? -K.lo * L * A.gk : 0)); return P;
+  };
+  // アルミノイド君の当たりの点（MI3CP と同じ順番）：肩と胸がひろい・ボンベとひれはない（はだしの つま先まで）
+  MI3AV.alumi.cp = [[4, 0.000, 0.940, 0, 0.066], [2, 0.012, 0.745, 0, 0.080], [2, 0, 0.785, 0.118, 0.058], [2, 0, 0.785, -0.118, 0.058], [2, -0.030, 0.660, 0, 0.066], [0, 0.000, 0.540, 0, 0.078], [6, 0, 0.677, 0.208, 0.034], [9, 0, 0.677, -0.208, 0.034], [7, 0, 0.518, 0.339, 0.036], [10, 0, 0.518, -0.339, 0.036], [12, 0.010, 0.285, 0.057, 0.050, 1], [16, 0.010, 0.285, -0.057, 0.050, 1], [13, -0.014, 0.036, 0.060, 0.034, 1], [17, -0.014, 0.036, -0.060, 0.034, 1], [14, 0.090, 0.018, 0.070, 0.020, 1], [18, 0.090, 0.018, -0.070, 0.020, 1],
+    [7, 0, 0.600, 0.272, 0.036], [10, 0, 0.600, -0.272, 0.036], [11, 0.008, 0.405, 0.060, 0.058, 1], [15, 0.008, 0.405, -0.060, 0.058, 1], [13, 0.045, 0.024, 0.064, 0.026, 1], [17, 0.045, 0.024, -0.064, 0.026, 1]];
+  const n0 = mi3fins; mi3fins = function (f, A, b, dt) { n0(f, A, b, dt); if (al3own(f)) { A.q[19] *= 0.35; A.q[24] *= 0.35; } };   // ひれはないので、つま先は少しだけ しなる
+  const e0 = mi3breath; mi3breath = function (f, A, dt) { if (!al3own(f)) e0(f, A, dt); };   // ボンベはないので、息の泡も出さない
+  const i0 = mi3pics; mi3pics = function (list) {   // 着がえの画面・カードの写真：体を読みおわってから
+    const W = list.filter(q => al3own(q[1])), R = list.filter(q => !al3own(q[1])); if (R.length) i0(R); if (!W.length) return;
+    const go = () => { const L = W.filter(q => q[0].isConnected && !q.ok); if (!L.length) return; for (const q of L) if (al3load(al3own(q[1]), 8) && mi3ready(8) && (mi3init() || MI3.bad) && (MI3.bad || al3prog(MI3.gl))) { q.ok = true; i0([q]); } requestAnimationFrame(go); }; go();
+  };
 }
 </script>
 
@@ -15921,6 +16178,7 @@ function f3pectAng(A, M, sd) {
   const ph = (A.pphase || 0) * 1 + (sd ? 1.1 : 0); return { az: 0.75 + 0.28 * Math.sin(ph), el: 0.25, tw: 0.3 + 0.4 * Math.cos(ph), sp: 1, cu: 0.12 * Math.cos(ph) };
 }
 function f3cell(key, f, A, V, opt) {
+  if (A.mag) V = A.mag(V);   // レンズのすぐ前に来たように、大きく描く（配信だけ。live.html の lshMagFish）
   const L = f.L, q = V.proj(A.x, A.y, A.z), e = 0.02 * L, d = [V.proj(A.x + e, A.y, A.z), V.proj(A.x, A.y + e, A.z), V.proj(A.x, A.y, A.z + e)];
   const Mx = d.map(o => (o.X - q.X) * V.sx / e), My = d.map(o => (o.Y - q.Y) * V.sy / e), pxcm = Math.hypot(Mx[0], My[0]);
   const cx = V.ox + q.X * V.sx, cy = V.oy + q.Y * V.sy;
@@ -15954,9 +16212,9 @@ function f3render(list) {
     gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, F3.dzt);
     if (F3.dzF !== DZ.frame) { gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, DZ.c); F3.dzF = DZ.frame; }
   }
-  for (const c of list) {
+  const dz0 = dz; for (const c of list) {
     if (!c.ok) continue;
-    const { f, P } = c;
+    const { f, P } = c, dz = c.A.mag ? null : dz0;
     gl.viewport(c.ax, CH - c.ay - c.h, c.w, c.h); gl.scissor(c.ax, CH - c.ay - c.h, c.w, c.h); gl.enable(gl.SCISSOR_TEST);
     if (c.mi) { mi3inF3(gl, c, CH, dz); gl.disable(gl.SCISSOR_TEST); continue; }
     gl.uniform4f(U.uCell, c.x0 + c.w / 2 - c.cx, c.y0 + c.h / 2 - c.cy, c.w / 2, c.h / 2);
@@ -16047,9 +16305,9 @@ function f3scene(V, g) {
     if (SPECIES[f.sp].crit || (f.dead && f.dead.out) || F3P.wait(f)) continue;
     const A = ANIM.get(f.id); if (!A || !Number.isFinite(A.x + A.y + A.z + A.yaw)) continue; live.add(f.id);
     const q = V.proj(A.x, A.y, A.z), X = q.X * V.sx + V.ox, Y = q.Y * V.sy + V.oy, r = f.L * 1.5 * V.ppc * q.s * Math.abs(V.sx) + 12;
-    if (X + r < 0 || X - r > cw || Y + r < 0 || Y - r > ch) continue;
+    if (!A.mag && (X + r < 0 || X - r > cw || Y + r < 0 || Y - r > ch)) continue;
     const rd = A.rdBy && typeof rdOf === 'function' ? rdOf(t, f, A) : null, c = f3cell(f.id, f, A, V, { clip: [cw, ch], rd }); if (c) c.rd = rd; if (!c || c.w <= 0 || c.h <= 0) continue;
-    { const w = G && !f.dead ? V.proj(A.x, G.yW + 0.12, A.z) : null; c.wl = w ? w.Y * V.sy + V.oy : null; } list.push(c); F3.cells.set(f.id, c);
+    { const w = G && !f.dead && !A.mag ? V.proj(A.x, G.yW + 0.12, A.z) : null; c.wl = w ? w.Y * V.sy + V.oy : null; } list.push(c); F3.cells.set(f.id, c);
   }
   for (const k of F3.st.keys()) if (typeof k === 'number' && !live.has(k)) F3.st.delete(k);
   F3.dzUse = true; try { if (list.length && !f3render(list)) F3.cells.clear(); } finally { F3.dzUse = false; }
@@ -16424,6 +16682,9 @@ function f3fish(C, f, A, dt) {
   if (MI3.show && !A.food && !fry && !night && !(MI3.steer && MI3.steer.id === f.id)) { const w = mi3seen(f, now, G); if (w) { want = [w[0], w[1], w[2]]; const l = Math.hypot(want[0] - A.x, want[1] - A.y, want[2] - A.z), nr = l < Math.max(1, f.L * 0.3); hold = nr; wv = nr ? cruise * 0.12 : Math.min(maxV * 0.45, cruise * 0.8 + l * 0.9); faceYaw = nr ? w[3] : null; pitchT = null; act = 'lure'; A.aT = 0; } }   // ちびダイバーのアクションを見に来る（action3d.html）
   if (MI3.steer && MI3.steer.id === f.id && MI3.steer.d && !fry) { const d3 = MI3.steer.d; want = [clamp(A.x + d3[0] * 14, 1, G.w - 1), clamp(A.y + d3[1] * 14, yB + 1, yT - 1), clamp(A.z + d3[2] * 14, 1, G.d - 1)]; wv = Math.max(cruise * 1.1, Math.min(maxV * 0.62, 11 + f.L * 0.35)) * clamp(MI3.steer.k, 0.3, 1); fast = true; hold = false; faceYaw = null; pitchT = null; act = 'lure'; A.aT = 0; }   // ミクロ人間が乗って動かす（adventure.html）
   if (boxOn(t)) { const air = act === 'gasp' || A.mode === 'air' && act !== 'food'; boxWant(t, G, f, A, want, air, act === 'food' ? 0.25 : 0); if (!air && act !== 'food' && act !== 'lure') boxTarget(t, G, f, A); }   // 産卵箱の中へは行かない（swim.html の boxWant）
+  // 配信：ちびダイバーがカメラの目の前にいるあいだ（live.html の liveShow）、魚はカメラと人のあいだへ入らない（外へ向きを変えて、まわりこむ）
+  const cv = CAM_OBS && CAM_OBS.av > 0.02 && CAM_OBS.rd !== f.id ? CAM_OBS : null, cR = cv ? cv.r + f.L * 0.5 : 0, cx1 = cv ? A.x - cv.x : 0, cy1 = cv ? A.y - cv.y : 0, cz1 = cv ? A.z - cv.z : 0, cl = cv ? Math.hypot(cx1, cy1, cz1) || 1 : 1;
+  if (cv && Math.hypot(want[0] - cv.x, want[1] - cv.y, want[2] - cv.z) < cR) { const q = (cR + 2) / cl; want = [clamp(cv.x + cx1 * q, 1, G.w - 1), clamp(cv.y + cy1 * q, yB + 1, yT - 1), clamp(cv.z + cz1 * q, 1, G.d - 1)]; }
   // --- 行きたい向き ---
   let dx = want[0] - A.x, dy = want[1] - A.y, dz = want[2] - A.z; const dist = Math.hypot(dx, dy, dz) || 1; dx /= dist; dy /= dist; dz /= dist;
   if (dist < f.L * 0.5 && !A.food && !hold) wv *= clamp(dist / (f.L * 0.5), 0.25, 1);
@@ -16454,6 +16715,7 @@ function f3fish(C, f, A, dt) {
     }
   }
   { const C3 = A.cav || (A.cav = [0, 0, 0]), q = 1 - Math.exp(-dt * (cx0 || cz0 ? 6 : 3)); C3[0] = lerp(C3[0], cx0, q); C3[1] = lerp(C3[1], cy0, q); C3[2] = lerp(C3[2], cz0, q); const k3 = hold ? 0.12 : 1; fx += C3[0] * k3; fy += C3[1] * k3; fz += C3[2] * k3; }
+  if (cv) { const u = clamp((cR * 1.35 + 2 - cl) / (cR * 0.35 + 2), 0, 1) * cv.av; if (u > 0) { fx += cx1 / cl * u * 5; fy += cy1 / cl * u * 2.5; fz += cz1 / cl * u * 5; if (u > 0.5) { hold = false; faceYaw = null; wv = Math.max(wv, cruise * 0.8); } } }
   if (faceYaw != null && hold) { const q = Math.min(1, dist / f.L) * 0.6; dx = Math.cos(faceYaw) * 0.8 + dx * q; dz = Math.sin(faceYaw) * 0.8 + dz * q; }
   dx += fx * 0.35; dy += fy * 0.35; dz += fz * 0.35;
   // ガラス・飾りをよける（頭の先まで見る）
@@ -19641,12 +19903,12 @@ float outLod(float px, float ci) { return log2(max(px * 700.0 * ci / sqrt(max(1.
 vec3 tankAt(vec3 P, vec3 R, float px) {
   vec3 lo = vec3(0.0, min(uCd.w, P.y - 0.15), 0.0), hi = vec3(uBox.x, uBox.z, uBox.y), a = vec3(0.0), h = P; float k = 1.0, d = 0.0;
   for (int i = 0; i < 4; i++) {
-    h = bxH(P, R, lo, hi); d += length(h - P); vec4 c = textureLod(uCT, h - uCd.xyz, 0.4);
+    h = bxH(P, R, lo, hi); d += length(h - P); vec3 e = abs(h - mix(lo, hi, step(vec3(0.0), R))) / max(abs(R), vec3(1e-3)), n = e.x < e.y && e.x < e.z ? vec3(-sign(R.x), 0.0, 0.0) : e.y < e.z ? vec3(0.0, -sign(R.y), 0.0) : vec3(0.0, 0.0, -sign(R.z)); float ci = clamp(-dot(R, n), 0.0, 1.0), F = frW(ci); vec4 c = textureLod(uCT, h - uCd.xyz, 0.4);
+    if (n.y < -0.5) c *= 1.0 - F;   // 水面の裏：全反射する向きでは、上のライトは見えない（前は、水面のすぐ下のガラスに白い三角がうつった）
     if (h.y < lo.y + 0.05 && c.a < 0.99) c = mix(textureLod(uCT, h - vec3(0.0, 6.0, 0.0) - uCd.xyz, 1.0), c, c.a);   // 底のはし：砂の絵のつづき
     float f = hz(d); vec3 w = hzc(h.y); a += k * (mix(c.rgb, w * c.a, f) + (1.0 - c.a) * f * w); k *= (1.0 - c.a) * (1.0 - f);
-    vec3 e = abs(h - mix(lo, hi, step(vec3(0.0), R))) / max(abs(R), vec3(1e-3)), n = e.x < e.y && e.x < e.z ? vec3(-sign(R.x), 0.0, 0.0) : e.y < e.z ? vec3(0.0, -sign(R.y), 0.0) : vec3(0.0, 0.0, -sign(R.z));
     if (k < 0.02 || uCk.x <= 0.0 || n.y > 0.5) break;
-    float ci = clamp(-dot(R, n), 0.0, 1.0), F = frW(ci); if (F < 0.999) a += k * (1.0 - F) * uCk.x * roomAt(h, refract(R, n, 1.333), outLod(px, ci)); k *= mix(1.0, F, uCk.x);
+    if (F < 0.999) a += k * (1.0 - F) * uCk.x * roomAt(h, refract(R, n, 1.333), outLod(px, ci)); k *= mix(1.0, F, uCk.x);
     P = h + n * 0.01; R = reflect(R, n);
   }
   if (k > 0.02) { vec4 m = textureLod(uCT, R, 6.0); a += k * mix(hzc(h.y) * 0.7, m.rgb / max(m.a, 0.2), 0.7); }   // まだ何にも当たらない光：水槽の中のおおよその色（水の色だけだと、角に青緑のかたまりが見えた）
@@ -21366,7 +21628,7 @@ function frame(ts, dt) {
       s3drawOne(gl, SU, { f: c.f, A: c.A, P, look, opt: {} }, E, X3.dot(P.Sd, E) < 0 ? 1 : 0, c.f.L * c.pxcm); calls += 20;
     } else if (c.k === 'mi') {
       if (!miH) continue; if (cur !== 'mi') { gl.useProgram(miH.pr); gl.bindVertexArray(miH.vao); cur = 'mi'; } gl.disable(gl.BLEND);
-      mi3drawOne(gl, miH, mi3pose(c.f, c.A, {}), mi3col(c.f), cam.VP, [eye[0], eye[1], eye[2], 1], null, miFog(c.A, c.d), c.f.L * c.pxcm, { ca: 0.5 * light, beam: dark > 0.25, fp: c.fp }); calls += 8;
+      mi3drawOne(gl, miH, mi3pose(c.f, c.A, {}), mi3col(c.f), cam.VP, [eye[0], eye[1], eye[2], 1], null, miFog(c.A, c.d), c.f.L * c.pxcm, { ca: 0.5 * light, beam: dark > 0.25, fp: c.fp }); calls += 8; gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);   // もどさないと、あとに描く手前の魚のふちが黒くなる（自分の描き方をもつ衣装 alumi3d.html・目線のとき）
     } else {
       const H = st.snail; if (cur !== 'sn') { gl.useProgram(H.pr); gl.bindVertexArray(H.vao); cur = 'sn'; }
       const P = sn3pose(c.f, c.A, {}); sn3drawOne(gl, H, P, sn3col(c.f, critLook(c.f)), cam.VP, [eye[0], eye[1], eye[2], 1], [1, 1, 1], [fog[0] * fogY(c.A.y), fog[1] * fogY(c.A.y), fog[2] * fogY(c.A.y), fogA(c.d)], c.f.L * c.pxcm < 40); calls += 5;
@@ -21850,7 +22112,7 @@ function applyAutoLayout(style, reroll) {
 // ============================================================================
 // game.html：セーブ・時計・天気・画面・手入れ・お店・魚の一覧・図鑑・設定・コイン連携・起動
 // ============================================================================
-const GAME_VERSION = 'v0.30.0';
+const GAME_VERSION = 'v0.31.0';
 const GAME_TITLE = 'おてんきアクアリウム';
 const SAVE_KEY = 'aqua_save';
 const ID_KEY = 'aqua_id';
@@ -25140,7 +25402,7 @@ function movieShare() {
   #adv-x { left: calc(10px + env(safe-area-inset-left)); } #adv-pov { right: calc(10px + env(safe-area-inset-right)); } #adv-lamp { right: calc(58px + env(safe-area-inset-right)); } #adv-pose { right: calc(106px + env(safe-area-inset-right)); } #adv-rec { right: calc(154px + env(safe-area-inset-right)); } #adv-cam { right: calc(202px + env(safe-area-inset-right)); }
   .adv-coin { position: absolute; left: 50%; top: 46%; transform: translate(-50%, 0); font-size: 24px; font-weight: 900; color: #ffe27a; text-shadow: 0 0 4px #3a2400, 0 2px 4px #3a2400; pointer-events: none; animation: advCoin 1.25s ease-out forwards; }
   @keyframes advCoin { from { opacity: 0; margin-top: 12px; } 18% { opacity: 1; } to { opacity: 0; margin-top: -70px; } }
-  #adv-who { display: none; position: absolute; left: 8.5%; top: 13%; padding: 0.35em 0.9em; border-radius: 14px; max-width: 50%; box-sizing: border-box; background: rgba(8,26,34,0.55); color: #eafcff; font-weight: 900; font-size: max(12px, 2.4vmin); line-height: 1.5; pointer-events: none; }
+  #adv-who { display: none; transition: opacity 0.3s; position: absolute; left: 8.5%; top: 13%; padding: 0.35em 0.9em; border-radius: 14px; max-width: 50%; box-sizing: border-box; background: rgba(8,26,34,0.55); color: #eafcff; font-weight: 900; font-size: max(12px, 2.4vmin); line-height: 1.5; pointer-events: none; }
   #adv-who small { display: block; font-size: 0.82em; font-weight: 700; color: #bfeaf2; }
   body.live.adv #adv-who { display: block; }
   #adv-rec.on { background: rgba(200,30,40,0.88); border-color: #ffb0b0; font-size: 12px; }
@@ -25391,7 +25653,7 @@ function advFrame(dt, ts) {
   if (auto) { const q = ADV_AI.step(t, f, A, L, dt); I.v = q.v || [0, 0, 0]; I.mode = q.mode || 'swim'; I.an = q.an || null; I.face = q.face == null ? null : q.face; I.jump = !!q.jump; I.hold = false; I.E = q.E || null; I.bd = q.bd || null; I.ra = q.ra || null; I.lk = q.lk; I.kf = q.kf; if (q.tool) I.tool = q.tool; } else if (A.br) A.br = null;
   if (!auto && sw && B.down && A.y - G.subAt(clamp(A.x, 0, G.w), clamp(A.z, 0, G.d)) < f.L * 0.62) { ADV.mode = 'walk'; advBtns(); }   // 底についたら歩く
   // 魚を動かす
-  const rd = A.ride != null ? t.fish.find(m => m.id === A.ride) : null; if (rd) { const q = d.slice(); if (B.down) q[1] -= 0.8; const l = Math.hypot(...q); MI3.steer = l > 0.15 ? { id: rd.id, d: q.map(w => w / l), k: Math.min(1, l) } : null; } else MI3.steer = null;
+  const rd = A.ride != null ? t.fish.find(m => m.id === A.ride) : null; if (auto) {} else if (rd) { const q = d.slice(); if (B.down) q[1] -= 0.8; const l = Math.hypot(...q); MI3.steer = l > 0.15 ? { id: rd.id, d: q.map(w => w / l), k: Math.min(1, l) } : null; } else MI3.steer = null;
   if (ADV.wasR && !rd) { advBtns(); if (A.bump) { A.bump = 0; advMsg('💥 ぶつかって おちちゃった', 1600); } } ADV.wasR = !!rd;
   // アクション（動かすのは micro3d.html の mi3brain → mi3do）：動かしたら やめる・おわったら つぎへ
   if (!auto) {
@@ -25498,7 +25760,7 @@ function advCam(t, f, A, L, dt, rd) {
   const lk = advLook(t), C = [A.x, A.y, A.z]; let eye, dir = advDir(ADV.yaw, ADV.pit), D = lk.D;
   if (ADV.fp) {
     // 目の場所：体が起きているときは体のまっすぐ上。魚に乗っているあいだは、本当の顔（前へかがんだ背中・首の先）のところ
-    const b = mi3basis(A), rk = rd && A.q && A.q.length === MI3N && A.an === 'ride' ? A.rk || 0 : 0; let q = [0, 0.42, 0]; if (rk > 0) { const B = mi3bones(A.q), o = 4 * 12, w = j => B[o + j] * 0.062 + B[o + j + 1] * 0.925 + B[o + j + 3]; q = [w(0), w(4) - MI3MID, w(8)]; }
+    const b = mi3basis(A), rk = rd && A.q && A.q.length === MI3N && A.an === 'ride' ? A.rk || 0 : 0; const K = miK(f); let q = K ? K.eye.slice() : [0, 0.42, 0]; if (rk > 0) { const B = K ? A.rdP && A.rdP.K && A.rdP.K.B : mi3bones(A.q), o = 4 * 12, w = j => B[o + j] * (K ? 0.205 : 0.062) + B[o + j + 1] * (K ? 0.765 : 0.925) + B[o + j + 3]; if (B) q = [w(0), w(4) - MI3MID, w(8)]; }
     const eo = ADV.eo || (ADV.eo = q.slice()), ek = 1 - Math.exp(-dt * 7); for (let i = 0; i < 3; i++) eo[i] += (q[i] - eo[i]) * ek; const h = [0, 1, 2].map(i => C[i] + (b.F[i] * eo[0] + b.U[i] * eo[1] + b.S[i] * eo[2]) * f.L + dir[i] * 0.12); eye = h; MI3.hide = f.id; ADV.vw = ADV.yaw; ADV.tg = null; if (rd) lk.fov += (LW > LH ? 8 : 10) * clamp(A.rk || 0, 0, 1);   // 魚に乗っているときは広いレンズ（手と魚の頭まで見えるように）
   } else { const q = advOrbit(t, f, C, rd, dt, lk); eye = q.eye; dir = q.dir; }
   advFade(t, C, eye, rd, dt); advPut(t, C, eye, dir, lk, rd);
@@ -25582,7 +25844,7 @@ function openMicro(id) {
       <div class="tx" style="flex:1; min-width:150px;"><div style="display:flex; gap:5px; margin-bottom:5px;"><input id="mi-n-${f.id}" maxlength="10" value="${esc(f.name || '')}" placeholder="名前" style="flex:1; min-width:0; height:34px; font-size:14px; padding:2px 8px;" onchange="microName(${f.id})"></div>
         <div style="font-size:11.5px; margin-bottom:5px;">${d}${f.purse >= 1 ? `　<b style="color:#ffe27a">貯金 🪙${Math.floor(f.purse)}</b>` : ''}</div>
         <button style="width:100%; height:34px; margin-bottom:6px; font-size:13px;" onclick="openAvatar(${f.id})">👕 着がえ（${avOf(f).i} ${avOf(f).n}）</button>
-        <div style="display:${avOf(f).id ? 'none' : 'flex'}; gap:4px; flex-wrap:wrap;">${MI3SUIT.map((s, i) => `<button title="${s[0]}" aria-label="${s[0]}" onclick="microSuit(${f.id}, ${i})" style="width:26px; height:26px; padding:0; border-radius:50%; background:rgb(${s[1].map(v => Math.round(Math.pow(v, 0.7) * 255)).join(',')}); border:${mi3suit(f) === i ? '3px solid #fff' : '1px solid rgba(255,255,255,0.35)'};"></button>`).join('')}</div></div>
+        ${avOf(f).own === 'noid' ? al3cols(f, 26) : ''}<div style="display:${avOf(f).id ? 'none' : 'flex'}; gap:4px; flex-wrap:wrap;">${MI3SUIT.map((s, i) => `<button title="${s[0]}" aria-label="${s[0]}" onclick="microSuit(${f.id}, ${i})" style="width:26px; height:26px; padding:0; border-radius:50%; background:rgb(${s[1].map(v => Math.round(Math.pow(v, 0.7) * 255)).join(',')}); border:${mi3suit(f) === i ? '3px solid #fff' : '1px solid rgba(255,255,255,0.35)'};"></button>`).join('')}</div></div>
       <button class="big" style="width:100%; height:48px; margin:6px 0 0; font-size:15.5px;" ${ok3 ? '' : 'disabled'} onclick="advStart(${f.id})">🎮 冒険する（自分で動かす）</button>
       ${ok3 && A ? `<div style="width:100%; margin-top:8px; font-size:11.5px; color:#bfe6ee;">🎭 おねがいすると、水槽で やってくれます</div><div style="width:100%; display:grid; grid-template-columns:repeat(5, 1fr); gap:5px; margin-top:4px;">${MI3ACT_ORDER.concat('ride', 'surf').map(k => [k, MI3ACT[k] || MI3RIDE]).map(([k, D]) => `<button aria-label="${D.n}" style="height:46px; padding:0; font-size:19px; line-height:1.05; background:#1d4552; min-width:0;" onclick="microDo(${f.id}, '${k}')">${D.i}<span style="display:block; font-size:9.5px; margin-top:2px; white-space:nowrap; letter-spacing:-0.04em;">${D.n}</span></button>`).join('')}</div>` : ''}
       <button class="gray" style="width:100%; height:32px; font-size:12px; background:#34474d;" onclick="microOut(${f.id})">水槽から 出す</button></div>`; }).join('')}
