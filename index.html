@@ -10884,6 +10884,10 @@ const s3top = curveFn([[0.13, 0.024], [0.2, 0.034], [0.28, 0.05], [0.35, 0.070],
 const s3bot = curveFn([[0.13, -0.020], [0.2, -0.026], [0.28, -0.044], [0.33, -0.064], [0.38, -0.084], [0.44, -0.098], [0.5, -0.104], [0.55, -0.086], [0.585, -0.074], [0.62, -0.088], [0.68, -0.100], [0.74, -0.099], [0.79, -0.083], [0.83, -0.058], [0.87, -0.026], [0.9, -0.004]]);
 const s3wid = curveFn([[0.13, 0.015], [0.2, 0.022], [0.28, 0.035], [0.36, 0.048], [0.44, 0.058], [0.5, 0.061], [0.56, 0.060], [0.6, 0.062], [0.66, 0.068], [0.72, 0.066], [0.78, 0.058], [0.84, 0.044], [0.88, 0.034], [0.92, 0.024]]);
 const S3SEG = [[0.600, 0.540], [0.556, 0.468], [0.484, 0.398], [0.410, 0.333], [0.345, 0.272], [0.284, 0.138]];   // 腹の節（前 → 後ろ。少し重なる）
+// 三角ごとに1つの値（シェーダーの flat）を、三角のはじめの点からとる（2026-12-28）。三角の3つの点はどれも同じ値なので、絵は1点もかわらない
+//   ふつうの決まり（さいごの点から）のままだと、Windows のブラウザは「三角を1つずつ作り直す」手間を間にはさむので、点の多い水草・エビは描く時間が2〜3倍になっていた。on が false でふつうの決まりにもどす
+const GLFLAT = new WeakMap();
+function glFlat(gl, on) { let x = GLFLAT.get(gl); if (x === undefined) { x = gl.getExtension('WEBGL_provoking_vertex'); GLFLAT.set(gl, x); } if (x && !glFlat.off) x.provokingVertexWEBGL(on ? x.FIRST_VERTEX_CONVENTION_WEBGL : x.LAST_VERTEX_CONVENTION_WEBGL); }
 function s3mesh() {
   const V = [], R = {};       // V：頂点（15個ずつの数）、R：部品ごとの三角の範囲
   const I = [];
@@ -11443,7 +11447,7 @@ function s3init(wait) {
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, M.V, gl.STATIC_DRAW);
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, M.I, gl.STATIC_DRAW);
     [[0, 3, 0], [1, 3, 12], [2, 4, 24], [3, 2, 40]].forEach(([l, n, o]) => { gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, n, gl.FLOAT, false, 48, o); });
-    gl.useProgram(pr);
+    gl.useProgram(pr); glFlat(gl, true);
     const U = {}; const nu = gl.getProgramParameter(pr, gl.ACTIVE_UNIFORMS);
     for (let i = 0; i < nu; i++) { const n = gl.getActiveUniform(pr, i).name.replace('[0]', ''); U[n] = gl.getUniformLocation(pr, n); }
     gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.clearColor(0, 0, 0, 0);
@@ -15721,35 +15725,72 @@ function* f3texGen(f, ppu) {
   const area = (umax - umin) * (ymax - ymin);
   const mp = F3.maxPx || 1.0e6; if (area * ppu * ppu > mp) ppu = Math.sqrt(mp / area);
   const pad = 2, w = Math.ceil((umax - umin) * ppu + pad * 2), h = Math.ceil((ymax - ymin) * ppu + pad * 2);
+  const ichN = Math.round((f.ich || 0) * 0.7), l4 = !!ph && !ichN && !st.dead && !st.fry && !F3.no4;   // l4：元気な写真の魚。上に描き足すものがないので、写真から作った4枚だけ（f3upload）
+  if (l4) { const im = () => new ImageData(w, h), q = { iB: im(), iF: im(), iQ: im(), iT: im() }, P = { ppu, ox: pad - umin * ppu, oy: pad - ymin * ppu, w, h, S: S0, col, st, f, X: u => P.ox + u * ppu, Y: y => P.oy + y * ppu }, K = skinSetup(P); yield* F3P.paint(P, f, st, q); return f3texEnd(f, P, K, umin, umax, ymin, ymax, ph, true, [q.iB, null, null, q.iF, q.iQ, null, q.iT, null]); }
   const cB = makeCanvas(w, h), cF = makeCanvas(w, h), cQ = makeCanvas(w, h), cT = makeCanvas(w, h), opt = { willReadFrequently: true };
   const gB = cB.getContext('2d', opt), gF = cF.getContext('2d', opt), gQ = cQ.getContext('2d', opt), gT = cT.getContext('2d', opt);
   const P = { ppu, ox: pad - umin * ppu, oy: pad - ymin * ppu, w, h, S: S0, col, st, f, X: u => P.ox + u * ppu, Y: y => P.oy + y * ppu };
   const K = skinSetup(P);
   const iB = gB.createImageData(w, h), iM = gB.createImageData(w, h), iI = gB.createImageData(w, h), iF = gB.createImageData(w, h), iQ = gB.createImageData(w, h), iG = gB.createImageData(w, h), iT = gB.createImageData(w, h), iN = gB.createImageData(w, h);
   if (ph) yield* F3P.paint(P, f, st, { iB, iM, iI, iF, iQ, iT }); else yield* f3bodyMaps(P, K, iB, iM, iI);
-  const pair = fn => fn.k === 'pelvic' || fn.k === 'gono' || fn.k === 'pect';
-  const fins = S0.fins.filter(fn => !fn.back);
+  const pair = f3pair, fins = S0.fins.filter(fn => !fn.back);
   if (!ph) for (const fn of fins) yield* f3finPx(pair(fn) ? iQ : fn.side === 'tail' ? iT : iF, iG, iN, P, K, fn);
   gB.putImageData(iB, 0, 0); gF.putImageData(iF, 0, 0); gQ.putImageData(iQ, 0, 0); gT.putImageData(iT, 0, 0);
   if (st.fry) paintFryInside(gB, P);
-  const ichN = Math.round((f.ich || 0) * 0.7);
   if (ichN > 0) { paintIch(gB, P, ichN); { const c = makeCanvas(w, h), q = c.getContext('2d', opt); paintIch(q, P, ichN); const a = q.getImageData(0, 0, w, h).data; for (let i = 3; i < a.length; i += 4) if (a[i]) { const k = 1 - a[i] / 255; iM.data[i - 3] *= k; iI.data[i] *= k; } } for (const q of [gF, gT]) { q.globalCompositeOperation = 'source-atop'; paintIch(q, P, ichN); q.globalCompositeOperation = 'source-over'; } }
   if (st.dead) { deadify(gB, P); deadify(gF, P); deadify(gQ, P); deadify(gT, P); }
+  return f3texEnd(f, P, K, umin, umax, ymin, ymax, ph, false, [gB.getImageData(0, 0, w, h), iM, iI, gF.getImageData(0, 0, w, h), gQ.getImageData(0, 0, w, h), iG, gT.getImageData(0, 0, w, h), iN]);
+}
+const f3pair = fn => fn.k === 'pelvic' || fn.k === 'gono' || fn.k === 'pect';
+function f3texEnd(f, P, K, umin, umax, ymin, ymax, ph, l4, src) {
+  const { w, h, ppu, S: S0, col, st } = P, pair = f3pair, fins = S0.fins.filter(fn => !fn.back);
   // 体の上下と太さの表
   const bd = F3B[f.sp] || F3B.neon, wf = F3W[bd.w], PF = new Float32Array(256 * 4);
   const preg = f.sex === 'f' ? (f.preg || 0) : 0, thin = st.thin ? 0.8 : 1;
   for (let i = 0; i < 256; i++) { const u = Math.pow(i / 255, 2); PF[i * 4] = S0.up(u); PF[i * 4 + 1] = S0.lo(u); PF[i * 4 + 2] = S0.width * bd.k * (u < 0.05 ? wf(0.05) * Math.pow(u / 0.05, 0.48) : wf(u)) * (1 + preg * 0.35 * Math.exp(-Math.pow((u - 0.42) / 0.16, 2))) * (u > 0.2 && u < 0.7 ? thin : 1); PF[i * 4 + 3] = 1; }
   const box = fn => { const pts = finPoly(P, fn); let a = 1e9, b = 1e9, c = -1e9, e = -1e9; for (const [x, y] of pts) { a = Math.min(a, x); c = Math.max(c, x); b = Math.min(b, y); e = Math.max(e, y); } return [fn.side === 'tail' ? 0.955 : (a - P.ox) / ppu - 0.012, (b - P.oy) / ppu - 0.012, (c - P.ox) / ppu + 0.012, (e - P.oy) / ppu + 0.012]; };
-  return { w, h, ppu, ox: P.ox, oy: P.oy, S: S0, col, st, umin, umax, ymin, ymax, PF, K, src: [gB.getImageData(0, 0, w, h), iM, iI, gF.getImageData(0, 0, w, h), gQ.getImageData(0, 0, w, h), iG, gT.getImageData(0, 0, w, h), iN],
-    photo: ph, fins: fins.map(fn => ({ k: fn.k, side: fn.side, base: fn.base, box: ph ? F3P.box(fn, S0) : box(fn), pair: pair(fn), flow: fn.flow || 0 })) };
+  return { w, h, ppu, ox: P.ox, oy: P.oy, S: S0, col, st, umin, umax, ymin, ymax, PF, K, src,
+    photo: ph, l4, fins: fins.map(fn => ({ k: fn.k, side: fn.side, base: fn.base, box: ph ? F3P.box(fn, S0) : box(fn), pair: pair(fn), flow: fn.flow || 0 })) };
+}
+// 写真の魚（元気なもの）の4枚（体・ヒレ・腹のヒレ・尾びれ）を、使っている所だけ切りぬいて、1枚の絵にならべる（2026-12-28）
+//   わけ：Windows では、2枚より多い「束」の絵は、計算の約3倍のメモリを使う（はかった：900×700 の8枚が12匹ぶんで、計算 307MB → 本当は 864MB。1枚なら 1.35倍）。
+//   残りの4枚は「いつも同じ色」か「体の色から計算できる」ので送らない（シェーダーの txa が補う）→ 魚の絵のメモリは約10分の1。水族館の大水槽（200匹）では 1GB よりたくさんへる
+//   A：縮めた絵の、いちばん小さい段の1画素。A にそろえて切り、まわりに A より広いふち（ヒレはすきとおる・体は体の色）をとるので、小さく映しても となりの絵の色はまざらない
+function f3pack(T, lv) {
+  const A = 1 << (lv - 1), { w, h, ox, oy, ppu, S } = T, up = v => Math.ceil(v / A) * A, dn = v => Math.floor(v / A) * A, D = [0, 3, 4, 6].map(k => new Uint32Array(T.src[k].data.buffer));
+  const fit = b => { const x = dn(b[0] - A), y = dn(b[1] - A); return { x, y, w: up(b[2] + A) - x, h: up(b[3] + A) - y }; };
+  let a = 0, b = 0; for (let i = 0; i <= 50; i++) { a = Math.min(a, S.up(i / 50)); b = Math.max(b, S.lo(i / 50)); }
+  const ink = q => {   // 何か描いてある四角
+    const n = w * h; let i = 0; while (i < n && q[i] < 0x1000000) i++; if (i >= n) return null; let j = n - 1; while (q[j] < 0x1000000) j--;
+    const y0 = i / w | 0, y1 = j / w | 0; let x0 = w, x1 = -1; for (let y = y0; y <= y1; y++) { const r = y * w; let x = 0; while (x < x0 && q[r + x] < 0x1000000) x++; if (x < x0) x0 = x; x = w - 1; while (x > x1 && q[r + x] < 0x1000000) x--; if (x > x1) x1 = x; }
+    return fit([x0, y0, x1 + 1, y1 + 1]); };
+  const C = [fit([ox - 0.01 * ppu, oy + a * ppu - 2, ox + 1.02 * ppu, oy + b * ppu + 2]), ink(D[1]), ink(D[2]), ink(D[3])], [B, M, Q, Z] = C, wd = c => c ? c.w : 0, ht = c => c ? c.h : 0;
+  // 上から：体 → すきとおった帯（A）→ ヒレ → 尾びれと腹のヒレ（横にならべるか、上下か、小さくなるほう）
+  let W = Math.max(B.w, wd(M)); const y1 = B.h + A, y2 = y1 + ht(M), s = Math.max(W, wd(Z) + wd(Q)), v = Math.max(W, wd(Z), wd(Q)), hs = y2 + Math.max(ht(Z), ht(Q)), hv = y2 + ht(Z) + ht(Q), side = s * hs <= v * hv, H = side ? hs : hv; W = side ? s : v;
+  B.px = 0; B.py = 0; if (M) { M.px = 0; M.py = y1; } if (Z) { Z.px = 0; Z.py = y2; } if (Q) { Q.px = side ? wd(Z) : 0; Q.py = side ? y2 : y2 + ht(Z); }
+  const O = new Uint32Array(W * H), q0 = D[0];
+  for (let y = 0; y < B.h; y++) {   // 体：もとの絵の外は、はしの色をのばす
+    const r = clamp(B.y + y, 0, h - 1) * w, o = y * W, x0 = Math.max(0, -B.x), x1 = Math.min(W, w - B.x); O.fill(q0[r], o, o + x0); O.set(q0.subarray(r + B.x + x0, r + B.x + x1), o + x0); O.fill(q0[r + w - 1], o + x1, o + W); }
+  [M, Q, Z].forEach((c, k) => { if (!c) return; const q = D[k + 1], x0 = Math.max(0, c.x), x1 = Math.min(w, c.x + c.w), e = Math.min(h, c.y + c.h); for (let y = Math.max(0, c.y); y < e; y++) O.set(q.subarray(y * w + x0, y * w + x1), (c.py + y - c.y) * W + c.px + x0 - c.x); });
+  // 体のすけ具合のところには「青く光る所」のこさを入れる（前の2枚目の絵と同じ式）。T.im：その所の色の平均（小さく映ると細い線の色がまわりとまざるので、シェーダーがこの色へもどす）
+  let sr = 0, sg = 0, sb = 0, sm = 0; const m8 = new Uint8Array(O.buffer); for (let i = 0, e = W * B.h * 4; i < e; i += 4) { const r = m8[i], g = m8[i + 1], b = m8[i + 2]; let v = ((b < g + 30 ? b : g + 30) - r - 14) / 70; if (v > 0) { if (v > 1) v = 1; sm += v; sr += r * v; sg += g * v; sb += b * v; m8[i + 3] = v * 255 + 0.5; } else m8[i + 3] = 0; }
+  T.im = sm > 1 ? [sr / sm / 255, sg / sm / 255, sb / sm / 255] : [0.3, 0.7, 0.9];
+  // ヒレは、すけ具合を色にかけておく（縮めたとき、すきとおった所の色がふちにまざらないように）。体はかけない
+  for (let i = W * B.h * 4, e = m8.length; i < e; i += 4) { const a = m8[i + 3]; if (a < 255) { m8[i] = (m8[i] * a + 127) / 255; m8[i + 1] = (m8[i + 1] * a + 127) / 255; m8[i + 2] = (m8[i + 2] * a + 127) / 255; } }
+  T.pr = new Float32Array(16); T.po = new Float32Array(8); T.pw = W; T.ph = H;
+  C.forEach((c, k) => { if (c) { T.po.set([c.px - c.x, c.py - c.y], k * 2); T.pr.set([c.px + 0.5, c.py + 0.5, c.px + (k ? c.w : W) - 0.5, c.py + c.h - 0.5], k * 4); } else T.pr.set([0.5, B.h + A / 2, 0.5, B.h + A / 2], k * 4); });   // 描いてないヒレは、すきとおった帯を読む
+  return new ImageData(new Uint8ClampedArray(O.buffer), W, H);
 }
 function f3upload(T) {   // GPU へ
   const gl = F3.gl, tx = gl.createTexture();
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D_ARRAY, tx);
   const lv = Math.min(5, Math.floor(Math.log2(Math.max(T.w, T.h))));
-  gl.texStorage3D(gl.TEXTURE_2D_ARRAY, lv, gl.RGBA8, T.w, T.h, F3L);
+  const src = T.l4 ? [f3pack(T, lv)] : T.src, W = src[0].width, H = src[0].height;
+  gl.texStorage3D(gl.TEXTURE_2D_ARRAY, lv, gl.RGBA8, W, H, src.length);
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
-  T.src.forEach((im, i) => gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, i, T.w, T.h, 1, gl.RGBA, gl.UNSIGNED_BYTE, im));
+  if (T.l4) {   // 必ず1回で送る（体とヒレを2回に分けて送ると、Windows のブラウザは裏に写しをもう1つ作って、メモリが2倍になった。はかった：300枚で 251 → 495MB）
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, 0, W, H, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(src[0].data.buffer));
+  } else src.forEach((im, i) => gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, i, W, H, 1, gl.RGBA, gl.UNSIGNED_BYTE, im));
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
   gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
   gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
@@ -15783,7 +15824,9 @@ function f3texFor(f, lenPx, sync) {
   // とても大きな水槽（配信の水族館モード）：前に寄ったときの細かい絵があれば、引いたときもそのまま使う（カメラが動くたびに、何百匹ぶんも作り直さない）
   if (best && !sync && best.tier > tier && typeof G !== 'undefined' && G && G.w > 200) { best.used = now; return best; }
   if (!best) for (const [k, v] of F3.tex) if (k.startsWith(pre) && (!best || Math.abs(v.tier - tier) < Math.abs(best.tier - tier))) best = v;
-  const make = ti => { const it = f3texGen(f, TIERS[ti]); let r; do r = it.next(); while (!r.done); T = r.value; T.tier = ti; T.used = now; f3upload(T); F3.tex.set(texKey(f, ti), T); return T; };
+  const make = ti => { const it = f3texGen(f, TIERS[ti]); let r; do r = it.next(); while (!r.done); T = r.value; T.tier = ti; T.used = now; f3upload(T); if (T.photo) f3eye(f); F3.tex.set(texKey(f, ti), T); return T; };
+  // 写真を手ばなしてある（配信の画面だけ。F3P.sweep）：読み直しができるまでは、もうある絵で（1枚もなければ、まだ出さない）
+  if (!F3P.have(f)) { if (best) best.used = now; return best; }
   if (sync) return make(tier);
   // まだ1枚もない魚：1コマに25ミリ秒までは、その場で作る。それより多いときは順番待ち（絵ができるまで出さない。まとめて作ると、スマホで何秒も止まる）
   if (!best) {
@@ -15795,16 +15838,19 @@ function f3texFor(f, lenPx, sync) {
   if (!F3.queue.some(q => q.key === key) && !(F3.job && F3.job.key === key)) F3.queue.push({ key, f, tier });
   best.used = now; return best;
 }
+// 取りおきの上限を数えるときの、絵1つの重さ（画素）。4枚を1枚にまとめた絵（f3pack）は、8枚かさねる前の形の5分の1より小さいメモリですむので、3分の1と数える
+//   （2026-12-28。前は大水槽で上限に届いて、同じ魚の絵を捨てては作り直すのが、いつまでも続いていた。計算の1割）
+const f3cost = T => T.w * T.h * (T.l4 ? 1 / 3 : 1);
 function f3texWork(ms) {
   const t0 = performance.now(); if (!F3.gl) return;
   while (performance.now() - t0 < ms) {
-    if (!F3.job) { const q = F3.queue.shift(); if (!q) break; if (F3.tex.has(q.key)) continue; F3.job = { key: q.key, f: q.f, tier: q.tier, gen: f3texGen(q.f, TIERS[q.tier]) }; }
+    if (!F3.job) { const q = F3.queue.shift(); if (!q) break; if (F3.tex.has(q.key)) continue; if (!F3P.have(q.f)) { F3.queue.push(q); break; } F3.job = { key: q.key, f: q.f, tier: q.tier, gen: f3texGen(q.f, TIERS[q.tier]) }; }
     const r = F3.job.gen.next();
-    if (r.done) { const T = r.value; T.tier = F3.job.tier; T.used = performance.now(); f3upload(T); F3.tex.set(F3.job.key, T); const pre = f3pre(F3.job.f); F3.job = null; if (F3.redo.size) f3redo(pre); }
+    if (r.done) { const T = r.value; T.tier = F3.job.tier; T.used = performance.now(); f3upload(T); if (T.photo) f3eye(F3.job.f);   /* 目も、写真があるうちに */ F3.tex.set(F3.job.key, T); const pre = f3pre(F3.job.f); F3.job = null; if (F3.redo.size) f3redo(pre); }
   }
-  let px = 0; for (const T of F3.tex.values()) px += T.w * T.h; F3.stat.tex = px;
+  let px = 0; for (const T of F3.tex.values()) px += f3cost(T); F3.stat.tex = px;
   const wd = typeof G !== 'undefined' && G && G.w > 200, mx = wd ? 700 : 160, PX = wd ? Math.max(F3.TEX_PX, 11e6) : F3.TEX_PX;   // とても大きな水槽では、魚の数だけ取っておく（配信のパソコンだけ）
-  if (px > PX || F3.tex.size > mx) { const arr = [...F3.tex.entries()].sort((a, b) => a[1].used - b[1].used), now = performance.now(); for (const [k, T] of arr) { if ((px <= PX && F3.tex.size <= mx * 0.75) || now - T.used < 2000) break; px -= T.w * T.h; f3free(T); F3.tex.delete(k); } }
+  if (px > PX || F3.tex.size > mx) { const arr = [...F3.tex.entries()].sort((a, b) => a[1].used - b[1].used), now = performance.now(); for (const [k, T] of arr) { if ((px <= PX && F3.tex.size <= mx * 0.75) || now - T.used < 2000) break; px -= f3cost(T); f3free(T); F3.tex.delete(k); } }
 }
 // ---------------------------------------------------------------------------
 // 形（どの魚も同じ網。大きさ・形はシェーダーが、魚ごとの表を見て決める）
@@ -15930,7 +15976,15 @@ float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32);
 float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }
 const vec3 L = vec3(0.06, 0.78, -0.62);
 float caus() { vec2 p = (uPos.xz + vW.xz) * 0.5 + vec2(uMd.z * 0.10, uMd.z * -0.07); float a = vn(p * 1.7 + vec2(0.0, uMd.z * 0.2)), b = vn(p * 1.9 + 17.0 - vec2(uMd.z * 0.17, 0.0)); return pow(1.0 - abs(a - b), 8.0); }
-vec4 txa(vec2 r, float l) { vec4 c = texture(uTex, vec3((uMap.xy + r * uMap.z) / uWh, l)); if (c.a > 0.004) c.rgb /= c.a; return c; }
+// uPh が2：4枚を1枚にならべた写真の魚（f3pack）。1（光り方）と5・7（空っぽ）は決まった値、2（青い光の層）のこさは体のすけ具合のところに入っている（uIm：その色の平均）
+uniform vec4 uPr[4]; uniform vec2 uPo[4]; uniform vec3 uIm;
+vec4 txa(vec2 r, float l) {
+  vec2 q = uMap.xy + r * uMap.z; float k = l; bool one = uPh > 1.5, bd = one && l < 2.5;
+  if (one) { int i = l < 2.5 ? 0 : l < 3.5 ? 1 : l < 4.5 ? 2 : 3; q = clamp(q + uPo[i], uPr[i].xy, uPr[i].zw); k = 0.0; }
+  vec4 c = texture(uTex, vec3(q / uWh, k)); if (c.a > 0.004 && !bd) c.rgb /= c.a;
+  if (one) { if (l == 0.0) c.a = 1.0; if (l == 1.0) c = vec4(0.0, 0.50196, 0.50196, 1.0); if (l == 2.0) c.rgb = mix(uIm, c.rgb, c.a); if (l == 5.0 || l == 7.0) c = vec4(0.0); }
+  return c;
+}
 vec4 tx(float l) { return txa(RR, l); }
 // 写真の魚：写真には、上からの光のあたり方がもう写っている。なので「写真を撮ったときの向きの明るさ」と「今の向きの明るさ」のちがいだけをかける
 float lit(vec3 n) { float u = n.y * 0.5 + 0.5; return 0.50 * mix(0.62, 1.16, ss(0.05, 0.95, u)) + 0.50 * max(0.0, (dot(n, normalize(L)) + 0.30) / 1.30) * 1.16; }
@@ -16093,8 +16147,9 @@ function f3eye(f) {
   if (f.sp === 'guppy' && f.gen.v === 'albino') { ir = [[230, 90, 100], [150, 30, 40], null]; k += 'a'; }
   if (f.sp === 'discus' && f.gen.v === 'snowwhite') { ir = [[240, 60, 60], [150, 20, 20], null]; k += 's'; }
   const ph = f3ph(f); if (ph) k += 'p' + ph.key; let t = F3.eyes.get(k); if (t) return t;
+  const pe = ph && !F3P.opt[ph.key].eye3; if (pe && !F3P.have(f)) return F3.eyes.values().next().value || null;   // 写真を読み直しているあいだ（目は魚の絵といっしょに作るので、ふつうは起きない）
   const gl = F3.gl; t = gl.createTexture(); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, t);
-  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, ph && !F3P.opt[ph.key].eye3 ? F3P.eye(f) : f3eyePx(f.sp, ir)); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, pe ? F3P.eye(f) : f3eyePx(f.sp, ir)); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
   gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
   F3.eyes.set(k, t); return t;
 }
@@ -16237,11 +16292,11 @@ function f3drawOne(gl, U, c, E, nearS, tailNear, px) {
   const ey = f3eye(f); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, ey);
   gl.uniform3fv(U.uE, E); gl.uniform3fv(U.uF, P.F); gl.uniform3fv(U.uU, P.Up); gl.uniform3fv(U.uS, P.Sd); gl.uniform1f(U.uSL, P.SL);
   gl.uniform4fv(U.uSp, P.s.Sp); gl.uniform4fv(U.uSq, P.s.Sq); gl.uniform2f(U.uSr, P.u0, 1 / P.du);
-  gl.uniform2f(U.uSec, bd.e[0], bd.e[1]); gl.uniform4f(U.uMap, T.ox, T.oy, T.ppu, 0); gl.uniform2f(U.uWh, T.w, T.h);
+  gl.uniform2f(U.uSec, bd.e[0], bd.e[1]); gl.uniform4f(U.uMap, T.ox, T.oy, T.ppu, 0); gl.uniform2f(U.uWh, T.pw || T.w, T.ph || T.h); if (T.pr) { gl.uniform4fv(U.uPr, T.pr); gl.uniform2fv(U.uPo, T.po); gl.uniform3fv(U.uIm, T.im); }
   const K = A.brK == null ? 0.3 : A.brK, bp = A.brPh == null ? 0 : A.brPh, noM = f.sp === 'pleco' || f.sp === 'oto';
   const gape = dead ? 0.35 : noM ? 0 : Math.min(1, K * Math.max(0, Math.sin(bp)) * (f.sp === 'cory' ? 0.5 : 0.85) + (A.gulpT > 0 ? Math.sin(clamp(A.gulpT / 0.3, 0, 1) * Math.PI) : 0) + (A.gape || 0));
   const flare = dead ? 0.1 : Math.min(1.6, K * Math.max(0, Math.sin(bp - 1.7)) * 1.1 + (A.flareK || 0) * 1.5);
-  const ph = T.photo; gl.uniform1f(U.uPh, ph ? 1 : 0);
+  const ph = T.photo; gl.uniform1f(U.uPh, ph ? T.l4 ? 2 : 1 : 0);
   const my = ph ? ph.mouth * T.S.vk : f.sp === 'arowana' ? (S0.up(0) + S0.lo(0)) / 2 : (S0.up(0.012) + S0.lo(0.012)) / 2 + 0.004;
   gl.uniform4f(U.uBr, gape, flare, ph ? ph.oper : OPER_U[f.sp] || 0.22, my);
   gl.uniform4f(U.uSk, (sk.amb == null ? 0.38 : sk.amb) + 0.14, sk.gloss == null ? 1 : sk.gloss, sk.rim == null ? 0.22 : sk.rim, T.st.old ? 0.3 : 0);
@@ -16974,6 +17029,7 @@ setInterval(f3back, 20000);
   drawFish = function (g, f, A, V, opt) {
     if (F3.on && !F3.bad && !SPECIES[f.sp].crit) {
       const wt = F3P.wait(f); if (wt) { const inTank = F3.scene && ANIM.get(f.id) === A; if (!inTank) F3.redo.set(g.canvas, f3pre(f)); return wt === 1 ? null : df0(g, f, A, V, opt); }   // 写真を読んでいるところ
+      if (F3P.idle && !(F3.scene && ANIM.get(f.id) === A) && !F3P.have(f)) F3.redo.set(g.canvas, f3pre(f));   // 写真を手ばなしてあるとき：読み直したら、カードの絵を描き直す
       try { const hb = f3draw(g, f, A, V, opt || {}); if (hb === 0) return null; if (hb) return hb; } catch (e) { if (!F3.err) { F3.err = String(e && e.stack || e); console.error('立体の魚', e); } }
     }
     return df0(g, f, A, V, opt);
@@ -16991,23 +17047,34 @@ setInterval(f3back, 20000);
 //   写真は大きいので、ゲームが始まってから、水槽やお店にいる種類だけを fish/〇〇.json から読む（スマホは小さい fish/s/〇〇.json）。
 //   読めるまで・読めないとき（電波がない）は前の絵。★ このファイルは tools/fishphoto/photo.js と pack.js から作る（直接直さない）
 // ============================================================================
-const F3P = { on: true, d: {}, im: {}, e: new Map(), ld: {}, base: 'fish/', small: false,
+const F3P = { on: true, d: {}, im: {}, e: new Map(), ld: {}, base: 'fish/', small: false, idle: 0, ut: {}, z: {},   // idle：使っていない写真を手ばなすまでのミリ秒（0 は手ばなさない。配信の画面だけが入れる）
   key(f) { if (!this.on) return null; const k = (this.pick[f.sp] || (() => null))((f.gen && f.gen.v) || '', f); return k && this.ver[k] ? k : null; },
-  use(f) { const k = this.key(f); return k && this.im[k] ? this.d[k] : null; },
+  use(f) { const k = this.key(f); return k && this.d[k] ? this.d[k] : null; },
   // まだ写真がない魚：0 いらない・ある ／ 1 読んでいるところ ／ 2 読めなかった・時間がかかっている（前の絵を出す）
-  wait(f) { const k = this.key(f); if (!k || this.im[k]) return 0; const l = this.need(k); return l.err || performance.now() - l.t0 > 5000 ? 2 : 1; },
+  wait(f) { const k = this.key(f); if (!k || this.d[k]) return 0; const l = this.need(k); return l.err || performance.now() - l.t0 > 5000 ? 2 : 1; },
+  // 魚の絵を作る・目を写すには、写真そのものがいる。手ばなしてあったら読み直しをはじめて false（できたら作る。魚は、もうある絵で泳ぎつづける）
+  have(f) { const k = this.key(f); if (!k || !this.d[k]) return true; this.ut[k] = performance.now(); if (this.im[k]) return true; this.need(k); return false; },
+  // しばらく使っていない写真を手ばなす（2026-12-28。写真1種は広げると約14MB。大水槽の配信では25種で330MB＋縮めた写し140MBを、ずっと持っていた）
+  sweep() { const n = performance.now(); if (!this.idle) return; const no = new Set(F3.queue.map(q => this.key(q.f))); if (F3.job) no.add(this.key(F3.job.f)); for (const k of Object.keys(this.im)) if (!no.has(k) && n - (this.ut[k] || 0) > this.idle) { for (const c of Object.values(this.im[k])) c.width = c.height = 0; delete this.im[k]; } },
   need(k) {
     const l = this.ld[k] || (this.ld[k] = { t0: performance.now(), n: 0, at: 0, busy: false, err: 0 }), now = performance.now();
     if (l.busy || this.im[k] || l.n >= 6 || now < l.at) return l;
     l.busy = true; l.n++;
-    this.get(k).then(() => { l.err = 0; f3redo(); }).catch(e => { l.err = 1; l.at = performance.now() + 2500 * l.n * l.n; console.warn('魚の写真を読めませんでした', k, String(e)); f3redo(); }).finally(() => { l.busy = false; });
+    this.get(k).then(() => { l.err = 0; l.n = 0; this.ut[k] = performance.now(); f3redo(); }).catch(e => { l.err = 1; l.at = performance.now() + 2500 * l.n * l.n; console.warn('魚の写真を読めませんでした', k, String(e)); f3redo(); }).finally(() => { l.busy = false; });
     return l;
   },
   async get(k) {
+    if (this.idle) return this.getZ(k);
     const r = await fetch(this.base + (this.small ? 's/' : '') + k + '.json?v=' + this.ver[k]); if (!r.ok) throw new Error(r.status);
     const j = await r.json(), m = {};
     for (const [n, u] of Object.entries(j.img)) { const i = new Image(); await new Promise((ok, no) => { i.onload = ok; i.onerror = no; i.src = u; }); const c = makeCanvas(j.w, j.h); c.getContext('2d', { willReadFrequently: true }).drawImage(i, 0, 0); m[n] = c; }
     j.img = null; j.key = k; this.d[k] = j; this.im[k] = m;
+  },
+  // 手ばなす設定のとき：小さく圧縮したままの写真は持っておき（全部で約7MB）、広げるのは別の係（createImageBitmap）にまかせる。画面が止まらず、広げた写しも残らない
+  async getZ(k) {
+    let z = this.z[k]; if (!z) { const r = await fetch(this.base + (this.small ? 's/' : '') + k + '.json?v=' + this.ver[k]); if (!r.ok) throw new Error(r.status); const j = await r.json(); z = { j, p: [] }; for (const [n, u] of Object.entries(j.img)) z.p.push([n, await (await fetch(u)).blob()]); j.img = null; j.key = k; this.z[k] = z; }
+    const m = {}; for (const [n, b] of z.p) { const i = await createImageBitmap(b), c = makeCanvas(z.j.w, z.j.h); c.getContext('2d', { willReadFrequently: true }).drawImage(i, 0, 0); i.close(); m[n] = c; }
+    this.d[k] = z.j; this.im[k] = m;
   } };
 try { if (typeof SERVER_BOOT !== 'undefined' && SERVER_BOOT.web) F3P.base = SERVER_BOOT.web + 'fish/'; } catch (e) {}   // GAS 版は、アプリ版の住所から読む
 try { F3P.small = Math.min(screen.width, screen.height) < 700 || (navigator.deviceMemory || 8) <= 4; } catch (e) {}
@@ -17080,7 +17147,7 @@ F3P.vy = {   // a ゆがみの大きさ（体長に対して）・fq こまか�
 F3P.rn = (seed, k) => { const x = Math.sin((seed % 99991) * 0.7391 + k * 78.233) * 43758.5453; return x - Math.floor(x); };
 F3P.paint = function* (P, f, st, o) {
   const D = P.S.photo, K0 = D.key, m = F3P.im[K0], q = F3P.opt[K0], Y = F3P.vy[K0] || { a: 0.015, fq: 3.5, hd: 0.3, hu: 8 }, G0 = Object.assign({}, (q.vars || {})[f.gen && f.gen.v], q.vf && q.vf(f)), k = P.ppu / D.ppu, vk = P.S.vk, w = P.w, h = P.h, S = P.S, pale = st.pale || 0, sd = f.seed || 1, rn = i => F3P.rn(sd, i), rs = rn(1) - 0.5, rb = rn(2) - 0.5;
-  const get = n => { let s = m[n], sw = s.width, sh = s.height, kk = k, l = n; while (kk < 0.5) { l += '/'; sw /= 2; sh /= 2; kk *= 2; if (!m[l]) { const c = makeCanvas(Math.ceil(sw), Math.ceil(sh)); c.getContext('2d', { willReadFrequently: true }).drawImage(s, 0, 0, sw, sh); m[l] = c; } s = m[l]; } const c = makeCanvas(w, h), g = c.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high'; g.setTransform(kk, 0, 0, kk * vk, P.ox - D.ox * k, P.oy - D.oy * k * vk); g.drawImage(s, 0, 0); return g.getImageData(0, 0, w, h); };
+  const get = n => { let s = m[n], sw = s.width, sh = s.height, kk = k, l = n; while (kk < 0.5) { l += '/'; sw /= 2; sh /= 2; kk *= 2; if (!m[l]) { const c = makeCanvas(Math.ceil(sw), Math.ceil(sh)); c.getContext('2d', { willReadFrequently: true }).drawImage(s, 0, 0, sw, sh); m[l] = c; } s = m[l]; } const c = F3P.sc || (F3P.sc = makeCanvas(1, 1)); c.width = w; c.height = h; const g = c.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high'; g.setTransform(kk, 0, 0, kk * vk, P.ox - D.ox * k, P.oy - D.oy * k * vk); g.drawImage(s, 0, 0); return g.getImageData(0, 0, w, h); };
   // ゆがみの地図（8画素ごと）
   const st8 = 8, gw = Math.ceil(w / st8) + 2, gh = Math.ceil(h / st8) + 2, DX = new Float32Array(gw * gh), DY = new Float32Array(gw * gh), HM = new Float32Array(gw * gh), n0 = rn(3) * 200 + 7, oper = D.oper || 0.22, ey = S.eye, va = Y.a * (0.7 + 0.6 * rn(4)) * (1 - 0);
   const spots = (Y.sp || []).map((z, i) => ({ u: z[0] + (rn(10 + i) - 0.5) * 2 * z[5], y: z[1] + (rn(20 + i) - 0.5) * z[5], r: z[2], z: lerp(z[3], z[4], rn(30 + i)), du: (rn(10 + i) - 0.5) * 2 * z[5], dy: (rn(20 + i) - 0.5) * z[5] }));
@@ -17128,8 +17195,9 @@ F3P.paint = function* (P, f, st, o) {
       const isTF = tf && (a === FT.data || (a === FM.data && (y - P.oy) / P.ppu < 0));
       const wt = isTF ? sst(0.985, 1.07, a === FT.data ? (x - P.ox) / P.ppu : 1.1) * sst(12, 44, Math.max(r, g, b) - Math.min(r, g, b)) : tf ? 0.08 : hs ? sst(-4, 34, Math.max(g, b) - r) : 1, s2 = sat * (1 + rd * wt * 1.2) * (red < 1 ? lerp(red, 1, sst(0.16, 0.34, (x - P.ox) / P.ppu)) : 1), I = (0.596 * r - 0.274 * g - 0.322 * b) * s2, Q = (0.211 * r - 0.523 * g + 0.312 * b) * s2, I2 = lerp(I, I * cs - Q * sn, wt), Q2 = lerp(Q, I * sn + Q * cs, wt), yl = (0.299 * r + 0.587 * g + 0.114 * b) * (1 - rd * wt * 0.16); a[i] = yl + 0.956 * I2 + 0.621 * Q2; a[i + 1] = yl - 0.272 * I2 - 0.647 * Q2; a[i + 2] = yl - 1.106 * I2 + 1.703 * Q2; } } };
   yield* tone(B.data, true); o.iB.data.set(B.data);
-  const M = o.iM.data, I = o.iI.data, b = B.data; for (let i = 0; i < b.length; i += 4) {
-    M[i] = 0; M[i + 1] = M[i + 2] = 128; M[i + 3] = 255; b[i + 3] = 255; o.iB.data[i + 3] = 255;
+  const M = o.iM && o.iM.data, I = o.iI && o.iI.data, b = B.data; for (let i = 0; i < b.length; i += 4) {
+    b[i + 3] = 255; o.iB.data[i + 3] = 255; if (!M) continue;   // 絵が4枚だけのとき（fish3d.html の l4）は、下の2枚はシェーダーが同じ式で出す
+    M[i] = 0; M[i + 1] = M[i + 2] = 128; M[i + 3] = 255;
     // 見る向きで強さが変わる、青い光の層（写真の青・水色のところ）
     const r = b[i], g = b[i + 1], bl = b[i + 2], c = clamp((Math.min(bl, g + 30) - r - 14) / 70, 0, 1); I[i] = r; I[i + 1] = g; I[i + 2] = bl; I[i + 3] = c * 255; }
   // 尾ぐされ・けんか・死んだあと：ヒレが外がわからぼろぼろに短くなり、ふちが白くにごる
@@ -17518,7 +17586,7 @@ function p3init() {
     const sh = (ty, src) => { const s = gl.createShader(ty); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
     const pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, P3VS)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, P3FS)); gl.linkProgram(pr);
     if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(pr));
-    gl.useProgram(pr); const U = {}; for (const n of ['uV', 'uW', 'uG', 'uQ', 'uB', 'uS', 'uT', 'uM', 'uD', 'uK', 'uH', 'uF', 'uZm', 'uFg', 'uCurve', 'uEd', 'uL']) U[n] = gl.getUniformLocation(pr, n);
+    gl.useProgram(pr); if (typeof glFlat === 'function') glFlat(gl, true); const U = {}; for (const n of ['uV', 'uW', 'uG', 'uQ', 'uB', 'uS', 'uT', 'uM', 'uD', 'uK', 'uH', 'uF', 'uZm', 'uFg', 'uCurve', 'uEd', 'uL']) U[n] = gl.getUniformLocation(pr, n);
     const im = P3.im.leaf, tx = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tx); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, im); gl.generateMipmap(gl.TEXTURE_2D);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LEVEL, P3.small ? 3 : 4); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
@@ -17614,6 +17682,7 @@ function p3end() {
   let off = 0; [3, 2, 3, 3, 3, 4].forEach((c, i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, c, gl.FLOAT, false, P3F * 4, off); off += c * 4; });
   for (const q of lf) q.C = new Float32Array(q.C); const m = { vao, vb, ib, ni, cmd, lf, B: new Float32Array(256), L: new Float32Array(256) }; lf.forEach((q, i) => { if (i < 64) m.B[i * 4 + 3] = q.H; });
   const b = m.bb = { x0: 1e9, x1: -1e9, y0: 1e9, y1: -1e9, z0: 1e9, z1: -1e9 }; for (const q of lf) for (const a of q.S) { b.x0 = Math.min(b.x0, a[0] - q.hw); b.x1 = Math.max(b.x1, a[0] + q.hw); b.y0 = Math.min(b.y0, a[1] - q.hw); b.y1 = Math.max(b.y1, a[1] + q.hw); b.z0 = Math.min(b.z0, a[2]); b.z1 = Math.max(b.z1, a[2]); }
+  if (b.x0 > b.x1) for (let i = 0, e = P3B.n * P3F; i < e; i += P3F) { const x = V[i], y = V[i + 1], z = -V[i + 2]; b.x0 = Math.min(b.x0, x); b.x1 = Math.max(b.x1, x); b.y0 = Math.min(b.y0, y); b.y1 = Math.max(b.y1, y); b.z0 = Math.min(b.z0, z); b.z1 = Math.max(b.z1, z); }   // 前景草・モス：葉のまとまりがないので、点から（前は「はてしなく大きい」になっていて、水の中のカメラの画面の外でも全部描いていた。2026-12-28）
   return m;
 }
 function p3free(m) { const gl = P3.gl; if (gl && m) { gl.deleteVertexArray(m.vao); gl.deleteBuffer(m.vb); gl.deleteBuffer(m.ib); } }
@@ -19375,7 +19444,7 @@ function room2d(g, G, RL, th) {
 const V360 = {
   on: false, st: null, fail: 0, msg: '',
   cam: { yaw: 0, el: 7, dist: 0, yawTo: 0, elTo: 7, distTo: 0, tgt: null, tgtTo: null, fol: null, auto: false, idle: 0, pov: 3, lookYaw: 0, lookEl: 0, yawOff: 0, elOff: 6, povYaw: 0, povPitch: 0, povEye: null, povTgt: null, povInit: false, curFov: 36, zoomK: 1, eyeDist: 0 },
-  scale: 1, slow: 0, fast: 0, last: 0, stat: { ms: 0, fish: 0, calls: 0, W: 0, H: 0 }
+  scale: 1, slow: 0, fast: 0, last: 0, hold: 150, stat: { ms: 0, fish: 0, calls: 0, W: 0, H: 0 }
 };
 (() => {
 const X3 = {
@@ -19720,7 +19789,7 @@ void main() {
     // 接地アンビエントオクルージョン（石・流木・スポンジの下のやわらかな接触影）
     vec2 q = vU.xy * 2.0 - 1.0; float d = length(q);
     if (d > 1.0) discard;
-    float a = pow(1.0 - d, 1.65) * uA;
+    float a = pow(1.0 - d, 1.65) * vU.z;
     o = vec4(vec3(0.02, 0.04, 0.04) * a, a); return;
   }
   if (uK == 15) {
@@ -20944,15 +21013,15 @@ function build(t) {
       const u = upload(gl, g, st); st.panes.push(Object.assign(u, { n0: [0, 1, 0], c: [ox + w / 2, y, oz + d / 2], wh: [w, d], k, edge: isLid ? 4 : 0 }, o));
     };
     // 接地アンビエントオクルージョン（砂利の上の石・流木・スポンジの接触影）
-    st.ao = [];
+    // 1つの形にまとめて、1回で描く（2026-12-28。前は1つずつ別の形で、大きな流木のある水槽では2000回をこえた。こさは UV の3つ目に。重ねる順で色は変わらない）
+    const aoM = Mesh(); st.ao = [];
     const addAO = (cx, cz, rx, rz, a) => {
-      const m = Mesh(), nx = 4, nz = 4;
+      const m = aoM, n0 = m.n, nx = 4, nz = 4;
       for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
         const u = i / nx, v = j / nz, x = clamp(cx + (u * 2 - 1) * rx, 0.08, G.w - 0.08), z = clamp(cz + (v * 2 - 1) * rz, 0.08, G.d - 0.08);
-        pt(m, [x, G.subAt(x, z) + 0.055, z], [0, 1, 0], [u, v, 0]);
+        pt(m, [x, G.subAt(x, z) + 0.055, z], [0, 1, 0], [u, v, a]);
       }
-      for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const k0 = j * (nx + 1) + i; m.I.push(k0, k0 + nx + 1, k0 + 1, k0 + 1, k0 + nx + 1, k0 + nx + 2); }
-      const u = upload(gl, m, st); st.tri += m.I.length / 3; st.ao.push(Object.assign(u, { a }));
+      for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const k0 = n0 + j * (nx + 1) + i; m.I.push(k0, k0 + nx + 1, k0 + 1, k0 + 1, k0 + nx + 1, k0 + nx + 2); }
     };
     for (const R of L.rocks) addAO(R.x, R.z, Math.max(1.8, R.w * 0.78), Math.max(1.4, R.w * 0.58), 0.42);
     for (const co of L.corals || []) { if (co.it && co.it.up) continue; const B = (TANKTEX.corals.b || {})[co.k] || [0, 0.3]; addAO(co.x, co.z, Math.max(2.0, co.w * 0.66), Math.max(1.6, co.w * 0.56), 0.34); addAO(co.x, co.z, Math.max(1.1, co.w * B[1] * 1.7), Math.max(1.0, co.w * B[1] * 1.5), 0.42); }
@@ -20966,6 +21035,7 @@ function build(t) {
       if (p.k === 'montecarlo') addAO(base[0], base[2], 3.8 + p.g * 2.4, 2.8 + p.g * 1.8, 0.26);
       else if (!p.wid) addAO(base[0], base[2], 2.4 + p.g * 1.4, 2.0 + p.g * 1.2, 0.20);
     }
+    if (aoM.I.length) { st.ao.push(upload(gl, aoM, st)); st.tri += aoM.I.length / 3; }
     const w = G.w, d = G.d, h = G.h, yw = G.yW, rc = tankRC(G);
     pane([rc, 0, 0], [w - rc, 0, 0], [w - rc, h, 0], [rc, h, 0], [0, 0, -1], w - rc * 2, h, 5, { out: p => p[2] < 0, edge: 3 });
     curvePane(rc, rc, rc, h, Math.PI, Math.PI * 1.5, 14, { out: p => (p[0] - rc) + (p[2] - rc) < 0 });
@@ -21351,8 +21421,10 @@ function frame(ts, dt) {
     st = V360.st = r;
   }
   // 大きさ：スマホは約100万画素・パソコンは約200万画素まで。重いときは自動で小さく
-  const small = typeof F3P !== 'undefined' && F3P.small, budget = (small ? 1.0e6 : 2.1e6) * V360.scale * V360.scale;
-  const s = Math.min(1, Math.sqrt(budget / (cv.width * cv.height))), W = Math.max(64, Math.round(cv.width * s)), H = Math.max(64, Math.round(cv.height * s));
+  //   小さな画面（配信の窓は約50万画素）でも効くように、実際の大きさに V360.scale をかける。26万画素より小さくはしない（2026-12-28。前は、もともと小さい画面では何もかわらなかった）
+  const small = typeof F3P !== 'undefined' && F3P.small, area = cv.width * cv.height, top = Math.min(1, Math.sqrt((small ? 1.0e6 : 2.1e6) / area));
+  const s = Math.max(top * V360.scale, Math.min(top, Math.sqrt(2.6e5 / area))), W = Math.max(64, Math.round(cv.width * s)), H = Math.max(64, Math.round(cv.height * s));
+  const fine = top / s;   // 小さくした割合の逆数。形の細かさ・魚の絵の大きさは、小さくする前の大きさで選ぶ（切りかわったときに、サンゴのポリプや魚の絵がかわって見えないように）
   if (F3.cv.width !== W || F3.cv.height !== H) { F3.cv.width = W; F3.cv.height = H; F3.cellFrame = -1; }
   const asp = W / H, { eye, tgt } = camStep(dt, asp), pov = V360.cam.pov || 3, ext = pov === 4 ? V360.cam.ext : null, fovDeg = ext ? ext.fov : pov === 1 ? 58 : pov === 2 ? 44 : clamp(V360.cam.curFov || 36, 9, 60), nearC = ext ? ext.near || 0.5 : pov === 1 ? 0.35 : pov === 2 ? 0.6 : clamp((V360.cam.eyeDist || 10) * 0.04, 0.4, 2);
   const cam = camera(eye, tgt, fovDeg * Math.PI / 180, asp, nearC), pxu = cam.fy * H / 2;
@@ -21421,7 +21493,7 @@ function frame(ts, dt) {
   if (st.ao && st.ao.length) {
     gl.useProgram(so.p); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
     gl.uniform1i(U.uK, 14); gl.uniform4f(U.uBox, G.w, G.d, G.yW, 0);
-    for (const q of st.ao) { gl.uniform1f(U.uA, q.a); gl.bindVertexArray(q.vao); gl.drawElements(gl.TRIANGLES, q.n, gl.UNSIGNED_INT, 0); calls++; }
+    for (const q of st.ao) { gl.bindVertexArray(q.vao); gl.drawElements(gl.TRIANGLES, q.n, gl.UNSIGNED_INT, 0); calls++; }
     gl.disable(gl.BLEND); gl.depthMask(true);
   }
   if (RM) calls += rmDraw(gl, st, RE, cam, eye);
@@ -21467,6 +21539,7 @@ function frame(ts, dt) {
     gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, st.leafTx);
     if (aa) gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE); else { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); }
     const alg = clamp(((t.alg.film || 0) + (t.alg.diatom || 0) * 0.6) / 140, 0, 0.6), zero = new Float32Array(256), zeroL = new Float32Array(256);
+    glFlat(gl, true);
     for (const q of st.P) {
       if (ext) { const b = q.bs || (q.bs = plantBall(q)); if (b && !ballSeen(cam, eye, b, fogA)) continue; }
       const Lk = q.L, m2 = q.sway && P3.mesh && P3.mesh.get(q.p), B = m2 && m2.lf.length === q.m.lf.length ? m2.B : zero;
@@ -21478,7 +21551,7 @@ function frame(ts, dt) {
       gl.uniform4fv(PU.uB, B); if (PU.uL) gl.uniform4fv(PU.uL, B === zero ? zeroL : m2.L); gl.uniform4f(PU.uK, Lk.mono, Lk.con, Lk.bump, Lk.blur || 0); gl.uniform4f(PU.uH, clamp(1 - q.p.hp / 100, 0, 1), alg, Lk.trans, Lk.gloss);
       gl.bindVertexArray(q.m.vao); gl.drawElements(gl.TRIANGLES, q.m.ni, gl.UNSIGNED_INT, 0); calls++;
     }
-    gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE); }
+    glFlat(gl, false); gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE); }
   gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   };
   const IN = ext ? st.inner : null;   // 水の中のカメラでは、ガラス・水面・バックスクリーンは専用のシェーダー（INNER_FS）で
@@ -21516,7 +21589,7 @@ function frame(ts, dt) {
     f4('uCk', [outK, tk ? 1 : 0, 0.92 / lm, inW && caus ? light * (1 - (t.cloud || 0) * 0.5) * (uv ? 0.12 : 0.40) : 0]);
   }
   if (st.co3 && st.co3.length && CO3.Q.length) co3work(typeof MOVIE !== 'undefined' && MOVIE.busy ? 60 : ext && !ext.slow ? 16 : 4);   // 幕のあいだ・動画づくりは多めに
-  world(cam, eye, pxu, aaMain, RM, true); const aa = aaMain;
+  world(cam, eye, pxu * fine, aaMain, RM, true); const aa = aaMain;
   // 3) 遠いほうのガラス・バックスクリーン・（下から見るときの）水面（スネルの窓用に直前の背景をキャプチャ）
   const isOut = p => p.out(eye);
   const PG = IN || so, PV = PG.U; gl.useProgram(PG.p); gl.depthMask(false);
@@ -21537,16 +21610,16 @@ function frame(ts, dt) {
     if (f.dead && f.dead.out) continue;
     const fpv = MI3.hide === f.id, A = ANIM.get(f.id); if (hideFol != null && f.id === hideFol || fpv && !(ADV.fp && f.sp === 'micro' && A && A.ride != null && A.rk > 0.7 && Math.abs(angDiff(ADV.yaw, A.yaw)) < 0.9)) continue;   // 目線のカメラの人は描かない（魚に乗っているときだけ、手とひざ）
     if (!A || !Number.isFinite(A.x + A.y + A.z)) continue;
-    const d = Math.hypot(A.x - eye[0], A.y - eye[1], A.z - eye[2]), pxcm = pxu / Math.max(1, d), crit = SPECIES[f.sp].crit;
-    if (f.L * pxcm < 1.2 || (ext && fogA(d) > 0.93)) continue;
+    const d = Math.hypot(A.x - eye[0], A.y - eye[1], A.z - eye[2]), pxcm = pxu / Math.max(1, d), px1 = pxcm * fine, crit = SPECIES[f.sp].crit;
+    if (f.L * px1 < 1.2 || (ext && fogA(d) > 0.93)) continue;
     // 画面の外の魚は描かない
     const cx = X3.dot(cam.s, X3.sub([A.x, A.y, A.z], eye)), cy = X3.dot(cam.u, X3.sub([A.x, A.y, A.z], eye)), cz = X3.dot(cam.f, X3.sub([A.x, A.y, A.z], eye)), mg = f.L * 1.2;
     if (cz < -mg || Math.abs(cx) - mg > cz / cam.fx || Math.abs(cy) - mg > cz / cam.fy) continue;
-    if (ext && crit && f.L * pxcm < 9) continue;
+    if (ext && crit && f.L * px1 < 9) continue;
     if (crit === 'human') { list.push({ k: 'mi', f, A, d, pxcm, fp: fpv }); continue; }
     if (crit === 'snail') list.push({ k: 'sn', f, A, d, pxcm });
     else if (crit === 'shrimp') list.push({ k: 'sh', f, A, d, pxcm });
-    else { if (typeof F3P !== 'undefined' && F3P.wait(f) === 1) continue; if (!Number.isFinite(A.yaw)) continue; const TT = f3texFor(f, f.L * pxcm, false); if (!TT) continue; list.push({ k: 'f', f, A, T: TT, d, pxcm }); }
+    else { if (typeof F3P !== 'undefined' && F3P.wait(f) === 1) continue; if (!Number.isFinite(A.yaw)) continue; const TT = f3texFor(f, f.L * px1, false); if (!TT) continue; list.push({ k: 'f', f, A, T: TT, d, pxcm, px1 }); }
   }
   list.sort((a, b) => b.d - a.d);
   // 泡・えさ（遠い順）＋ろ過機の落ちる水/スポンジの泡（3Dアニメ）
@@ -21611,7 +21684,7 @@ function frame(ts, dt) {
       const P = f3pose(c.f.id, c.f, c.A, {}, c.T), E = X3.nm([eye[0] - c.A.x, eye[1] - c.A.y, eye[2] - c.A.z]);
       gl.uniform3f(FU.uMx, c.pxcm, 0, 0); gl.uniform3f(FU.uMy, 0, c.pxcm, 0); { const fy = fogY(c.A.y); gl.uniform4f(FU.uFog, fog[0] * fy, fog[1] * fy, fog[2] * fy, fogA(c.d)); }
       const fade = MI3.fade ? MI3.fade.get(c.f.id) : null; if (fade != null && fade < 0.98) { if (!aa) { if (fade < 0.5) continue; } else { gl.enable(gl.SAMPLE_COVERAGE); gl.sampleCoverage(fade, false); } }   // 冒険モード：カメラの前をふさぐ魚
-      f3drawOne(gl, FU, { f: c.f, A: c.A, T: c.T, P, lite: ext && (P.SL * c.pxcm < (G.w > 200 ? 60 : 34) || fogA(c.d) > 0.62) }, E, X3.dot(P.Sd, E) > 0 ? 1 : -1, X3.dot(P.F, E) < -0.25, P.SL * c.pxcm); calls += 12; if (fade != null && aa) gl.disable(gl.SAMPLE_COVERAGE);
+      f3drawOne(gl, FU, { f: c.f, A: c.A, T: c.T, P, lite: ext && (P.SL * c.px1 < (G.w > 200 ? 60 : 34) || fogA(c.d) > 0.62) }, E, X3.dot(P.Sd, E) > 0 ? 1 : -1, X3.dot(P.F, E) < -0.25, P.SL * c.px1); calls += 12; if (fade != null && aa) gl.disable(gl.SAMPLE_COVERAGE);
     } else if (c.k === 'sh') {
       if (cur !== 'sh') {
         gl.useProgram(sh.p); gl.uniformMatrix4fv(SU.uVP, false, cam.VP); gl.uniform4f(SU.uCell, 0, 0, 1, 1); gl.bindVertexArray(st.shrVao);
@@ -21625,7 +21698,7 @@ function frame(ts, dt) {
       }
       const look = critLook(c.f); look.s3 = look.s3 || s3look(c.f, look); const P = s3pose(c.f.id, c.f, c.A, {}, look), E = X3.nm([eye[0] - P.C[0], eye[1] - P.C[1], eye[2] - P.C[2]]);
       { const fy = fogY(c.A.y); gl.uniform4f(SU.uFg, fog[0] * fy, fog[1] * fy, fog[2] * fy, fogA(c.d)); }
-      s3drawOne(gl, SU, { f: c.f, A: c.A, P, look, opt: {} }, E, X3.dot(P.Sd, E) < 0 ? 1 : 0, c.f.L * c.pxcm); calls += 20;
+      glFlat(gl, true); s3drawOne(gl, SU, { f: c.f, A: c.A, P, look, opt: {} }, E, X3.dot(P.Sd, E) < 0 ? 1 : 0, c.f.L * c.pxcm); glFlat(gl, false); calls += 20;
     } else if (c.k === 'mi') {
       if (!miH) continue; if (cur !== 'mi') { gl.useProgram(miH.pr); gl.bindVertexArray(miH.vao); cur = 'mi'; } gl.disable(gl.BLEND);
       mi3drawOne(gl, miH, mi3pose(c.f, c.A, {}), mi3col(c.f), cam.VP, [eye[0], eye[1], eye[2], 1], null, miFog(c.A, c.d), c.f.L * c.pxcm, { ca: 0.5 * light, beam: dark > 0.25, fp: c.fp }); calls += 8; gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);   // もどさないと、あとに描く手前の魚のふちが黒くなる（自分の描き方をもつ衣装 alumi3d.html・目線のとき）
@@ -21682,9 +21755,13 @@ function frame(ts, dt) {
 // ---- 自動で軽く：1秒に22コマを下まわると小さく、28コマ以上が続くと大きく ----
 function perf(dtMs) {
   if (!(dtMs > 0) || dtMs > 400) return;
+  // はじまりの8秒と、まだ絵のない魚・サンゴの形を作っているあいだは数えない（重いのは作っているからで、絵を小さくしても速くならない。2026-12-28）
+  const now = performance.now(); if (V360.st !== V360.st0) { V360.st0 = V360.st; V360.at0 = now; }
+  if (now - V360.at0 < 8000 || (F3.queue[0] && F3.queue[0].first) || (typeof CO3 !== 'undefined' && CO3.Q.length)) { V360.slow = 0; return; }
   if (dtMs > 46) { V360.slow++; V360.fast = 0; } else if (dtMs < 36) { V360.fast++; V360.slow = 0; } else { V360.slow = Math.max(0, V360.slow - 1); }
-  if (V360.slow > 20) { V360.scale = Math.max(0.5, V360.scale * 0.85); V360.slow = 0; }
-  if (V360.fast > 150) { V360.scale = Math.min(1, V360.scale * 1.08); V360.fast = 0; }
+  // もどすのを待つ長さ（コマ）V360.hold：もどして20秒以内にまた重くなったら4倍、もどせたら半分（行ったり来たりしないように。2026-12-28）
+  if (V360.slow > 20) { if (now - (V360.up || -1e9) < 20000) V360.hold = Math.min(1800, V360.hold * 4); V360.scale = Math.max(0.5, V360.scale * 0.85); V360.slow = 0; }
+  if (V360.fast > V360.hold && V360.scale < 1) { V360.scale = Math.min(1, V360.scale * 1.08); V360.fast = 0; V360.up = now; V360.hold = Math.max(150, V360.hold / 2); }
 }
 
 // ---- 外から使うもの ----
@@ -22112,7 +22189,7 @@ function applyAutoLayout(style, reroll) {
 // ============================================================================
 // game.html：セーブ・時計・天気・画面・手入れ・お店・魚の一覧・図鑑・設定・コイン連携・起動
 // ============================================================================
-const GAME_VERSION = 'v0.31.0';
+const GAME_VERSION = 'v0.31.1';
 const GAME_TITLE = 'おてんきアクアリウム';
 const SAVE_KEY = 'aqua_save';
 const ID_KEY = 'aqua_id';
